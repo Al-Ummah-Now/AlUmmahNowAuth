@@ -365,7 +365,7 @@ describe('the passkey card after an invite sign-in', () => {
 		expect(card).toContain(`"continueWithout":${JSON.stringify(t.continueWithout)}`);
 		expect(card).toContain('"note":true');
 		// Two failures switch the second button; a dismiss only when nothing failed
-		expect(card).toContain('if(fails>=2&&skip)skip.textContent=C.t.continueWithout');
+		expect(card).toContain('if(fails>=2&&skip&&!C.staff)skip.textContent=C.t.continueWithout');
 		expect(card).toContain("var dismiss=C.mode==='card'&&!C.staff&&fails===0");
 		expect(card).toContain("post('/passkeys/prompt/failed',{reason:reason})");
 	});
