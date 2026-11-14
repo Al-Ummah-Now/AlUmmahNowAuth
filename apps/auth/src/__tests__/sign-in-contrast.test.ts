@@ -107,12 +107,12 @@ describe('staff passkey card: the code step', () => {
 
 	it('the Arabic sentence keeps its words around the address and ends with its full stop', async () => {
 		const html = await page('ar');
-		expect(html).toContain('أكّد هويتك أولًا: سنرسل رمزًا إلى <bdi dir="ltr">yusuf.rahman@alummahnow.net</bdi>.');
+		expect(html).toContain('سنرسل رمزًا من ٦ أرقام إلى <bdi dir="ltr">yusuf.rahman@alummahnow.net</bdi>.');
 	});
 
 	it('the code step has its own spacing and the title reads as a heading', async () => {
 		const html = await page('en');
-		expect(html).toContain('[data-page="passkey"] [data-slot="code"] { display:flex; flex-direction:column; gap:1rem; }');
-		expect(html).toContain('[data-page="passkey"] [data-component="title"] { font-size:1.25rem; font-weight:600;');
+		expect(html).toContain('[data-page="passkey"] [data-slot="step-body"] { grid-column:2; display:flex; flex-direction:column; gap:.75rem;');
+		expect(html).toContain('[data-page="passkey"] [data-component="title"] { margin:0; font-size:1.25rem; font-weight:600;');
 	});
 });
