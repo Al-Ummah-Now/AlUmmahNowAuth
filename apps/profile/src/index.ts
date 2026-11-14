@@ -717,6 +717,7 @@ const profile = {
         street: true,
         path: url.pathname + url.search,
         accountDeletion: await accountDeletionOn(env.AUTH_DB),
+        cookie: request.headers.get('Cookie'),
       });
 
       const headers = new Headers({
