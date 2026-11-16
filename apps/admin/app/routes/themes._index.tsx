@@ -22,6 +22,9 @@ import { swatchesOf, type Swatches } from "../lib/theme-builder";
 import { getCloudflare } from "../lib/cloudflare-context";
 import { adminCopy, pageTitle } from "../lib/admin-copy";
 import { withLang } from "../lib/shell-copy";
+import { translateEnabled, type TranslateEnv } from "../lib/translate.server";
+import { fieldTranslator } from "../lib/translate-client";
+import type { TranslateFn } from "../components/localized-pair";
 
 export const meta: MetaFunction = ({ location }) => {
   const lang = langOf(location.search);
@@ -39,6 +42,8 @@ type LoaderData = {
   user: { id: string; email: string };
   authServerUrl: string;
   error?: string;
+  /** Translate buttons on the en/ar names (off when the service isn't configured) */
+  translate?: boolean;
 };
 
 export async function loader({ request, context }: LoaderFunctionArgs): Promise<LoaderData> {
@@ -58,6 +63,7 @@ export async function loader({ request, context }: LoaderFunctionArgs): Promise<
       clients: isErrorResponse(clients) ? [] : clients.clients.map((c) => ({ id: c.client_id ?? c.id, name: c.name })),
       user,
       authServerUrl,
+      translate: translateEnabled(env as TranslateEnv),
     };
   } catch (error) {
     return { themes: [], authDefault: "fawanees", clientDefaults: {}, clients: [], user, authServerUrl, error: errorMessage(error) };
@@ -130,7 +136,7 @@ function ThemeSwatch({ swatches, label }: { swatches: Swatches | null; label: (s
 }
 
 export default function ThemesPage() {
-  const { themes, authDefault, clientDefaults, clients, user, authServerUrl, error } = useLoaderData<LoaderData>();
+  const { themes, authDefault, clientDefaults, clients, user, authServerUrl, error, translate: canTranslate } = useLoaderData<LoaderData>();
   const result = useActionData<ActionData>();
   const busy = useNavigation().state !== "idle";
   const [duplicateFrom, setDuplicateFrom] = useState<ThemeSummary | null>(null);
@@ -324,7 +330,7 @@ export default function ThemesPage() {
               <Input id="dup-id" name="id" required pattern="[a-z][a-z0-9\-]{1,39}" placeholder="eid-2027" dir="ltr" defaultValue={duplicateFrom ? `${duplicateFrom.id}-copy` : ""} />
               <p className="text-xs text-[var(--color-muted-foreground)]">{t.themeIdHelp}</p>
             </div>
-            {duplicateFrom && <DuplicateNames key={duplicateFrom.id} from={duplicateFrom} lang={lang} />}
+            {duplicateFrom && <DuplicateNames key={duplicateFrom.id} from={duplicateFrom} lang={lang} translate={fieldTranslator(canTranslate, "themes.name", lang)} />}
           </Form>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDuplicateFrom(null)}>{words.cancel}</Button>
@@ -383,7 +389,7 @@ export default function ThemesPage() {
 }
 
 /** The new theme's name in both languages (both required). */
-function DuplicateNames({ from, lang }: { from: ThemeSummary; lang: "en" | "ar" }) {
+function DuplicateNames({ from, lang, translate }: { from: ThemeSummary; lang: "en" | "ar"; translate?: TranslateFn }) {
   const [name, setName] = useState({ en: `${from.name.en} copy`, ar: `${from.name.ar} (نسخة)` });
-  return <LocalizedPair label={adminCopy(lang).common.name} required value={name} onChange={setName} names={{ en: "name_en", ar: "name_ar" }} uiLang={lang} />;
+  return <LocalizedPair label={adminCopy(lang).common.name} required value={name} onChange={setName} names={{ en: "name_en", ar: "name_ar" }} translate={translate} uiLang={lang} />;
 }
