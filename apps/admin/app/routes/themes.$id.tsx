@@ -36,6 +36,7 @@ import {
 import { AUTH_RADII, SECTIONS, type SlotDef } from "../../../../packages/ui/src/auth-theme/catalog.ts";
 import type { AuthThemeJson, SchemeValue } from "../../../../packages/ui/src/auth-theme/types.ts";
 import { validateTheme } from "../../../../packages/ui/src/auth-theme/validate.ts";
+import { LocalizedPair } from "../components/localized-pair";
 import { BASE } from "../../../../packages/ui/src/theme-packages/base.generated.ts";
 import { COMPONENT_PARTS } from "../../../../packages/ui/src/theme-packages/components.ts";
 import type { Issue } from "../../../../packages/ui/src/theme-packages/validate.ts";
@@ -178,6 +179,42 @@ function TextField({ value, onChange, disabled, label, placeholder, dir }: { val
         const text = e.target.value.trim();
         if (text !== (value ?? "")) onChange(text === "" ? undefined : text);
       }}
+    />
+  );
+}
+
+/**
+ * A theme text in English and Arabic (name, description, site title). Both are
+ * required; an optional one may be left out entirely (both empty). Errors come
+ * from validateTheme, which Auth runs again on save.
+ */
+function ThemePair({ label, hint, path, optional, value, theme, update, readOnly, issuesAt, className, uiLang }: {
+  label: string;
+  hint?: string;
+  path: string;
+  optional?: boolean;
+  value: { en?: string; ar?: string } | undefined;
+  theme: AuthThemeJson;
+  update: (next: AuthThemeJson) => void;
+  readOnly: boolean;
+  issuesAt: (prefix: string) => Issue[];
+  className?: string;
+  uiLang: "en" | "ar";
+}) {
+  const pair = { en: value?.en ?? "", ar: value?.ar ?? "" };
+  const errorOf = (l: "en" | "ar") => issuesAt(`${path}.${l}`)[0]?.message;
+  return (
+    <LocalizedPair
+      className={className}
+      uiLang={uiLang}
+      label={label}
+      hint={hint}
+      required={!optional}
+      flagMissing={!optional || !!(value?.en || value?.ar)}
+      disabled={readOnly}
+      value={pair}
+      errors={{ en: errorOf("en"), ar: errorOf("ar") }}
+      onChange={(v) => update(setPath(theme, path, optional && !v.en.trim() && !v.ar.trim() ? undefined : { en: v.en, ar: v.ar }))}
     />
   );
 }
@@ -743,8 +780,7 @@ export default function ThemeBuilderPage() {
                   <section>
                     <h3 className="mb-2 font-medium">{t.siteTitle}</h3>
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <TextField label={t.siteTitleEn} dir="ltr" disabled={readOnly} value={theme["x-auth"]?.title?.en} onChange={(v) => update(setPath(theme, "x-auth.title", v ? { en: v, ar: theme["x-auth"]?.title?.ar ?? v } : undefined))} />
-                      <TextField label={t.siteTitleAr} dir="rtl" disabled={readOnly} value={theme["x-auth"]?.title?.ar} onChange={(v) => update(setPath(theme, "x-auth.title", { en: theme["x-auth"]?.title?.en ?? "", ar: v ?? "" }))} />
+                      <ThemePair className="sm:col-span-2" label={t.siteTitleLabel} hint={t.siteTitleHint} path="x-auth.title" optional value={theme["x-auth"]?.title} theme={theme} update={update} readOnly={readOnly} issuesAt={issuesAt} uiLang={adminLang} />
                     </div>
                   </section>
                 </div>
@@ -839,10 +875,8 @@ export default function ThemeBuilderPage() {
               {tab === "details" && (
                 <div className="space-y-4">
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="space-y-1"><Label>{t.nameEn}</Label><TextField label={t.nameEn} dir="ltr" disabled={readOnly} value={theme.name.en} onChange={(v) => v && update(setPath(theme, "name.en", v))} /></div>
-                    <div className="space-y-1"><Label>{t.nameAr}</Label><TextField label={t.nameAr} dir="rtl" disabled={readOnly} value={theme.name.ar} onChange={(v) => v && update(setPath(theme, "name.ar", v))} /></div>
-                    <div className="space-y-1"><Label>{t.descriptionEn}</Label><TextField label={t.descriptionEn} dir="ltr" disabled={readOnly} value={theme.description?.en} onChange={(v) => update(setPath(theme, "description", v ? { en: v, ar: theme.description?.ar ?? v } : undefined))} /></div>
-                    <div className="space-y-1"><Label>{t.descriptionAr}</Label><TextField label={t.descriptionAr} dir="rtl" disabled={readOnly} value={theme.description?.ar} onChange={(v) => update(setPath(theme, "description", { en: theme.description?.en ?? "", ar: v ?? "" }))} /></div>
+                    <ThemePair className="sm:col-span-2" label={c.name} path="name" value={theme.name} theme={theme} update={update} readOnly={readOnly} issuesAt={issuesAt} uiLang={adminLang} />
+                    <ThemePair className="sm:col-span-2" label={c.description} hint={t.descriptionHint} path="description" optional value={theme.description} theme={theme} update={update} readOnly={readOnly} issuesAt={issuesAt} uiLang={adminLang} />
                     <div className="space-y-1"><Label>{t.version}</Label><TextField label={t.version} dir="ltr" disabled={readOnly} value={theme.version} onChange={(v) => v && update(setPath(theme, "version", v))} /></div>
                   </div>
                   <p className={`text-xs ${muted}`}>
