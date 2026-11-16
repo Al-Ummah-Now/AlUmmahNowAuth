@@ -6,6 +6,8 @@ import { useState } from "react";
 import { Copy, Download, Palette, Star, Trash2, Upload } from "lucide-react";
 import { AdminLayout } from "../components/admin-layout";
 import { Badge } from "../components/ui/badge";
+import { LocalizedPair } from "../components/localized-pair";
+import { missingLangs, missingLabel } from "../../../../packages/ui/src/l10n/localized";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../components/ui/dialog";
@@ -184,6 +186,11 @@ export default function ThemesPage() {
                       <code className="text-xs whitespace-nowrap" dir="ltr">{th.id}</code>
                       {th.version && <>{words.sep}<span dir="ltr" className="whitespace-nowrap">v{th.version}</span></>}
                     </CardDescription>
+                    {missingLangs(th.name).map((l) => (
+                      <Badge key={l} variant="outline" className="mt-1 border-[var(--color-warning-text)] text-[var(--color-warning-text)]">
+                        {missingLabel(l, lang)}
+                      </Badge>
+                    ))}
                   </div>
                   {th.isAuthDefault && (
                     <Badge title={t.authDefaultTitle}>
@@ -317,16 +324,7 @@ export default function ThemesPage() {
               <Input id="dup-id" name="id" required pattern="[a-z][a-z0-9\-]{1,39}" placeholder="eid-2027" dir="ltr" defaultValue={duplicateFrom ? `${duplicateFrom.id}-copy` : ""} />
               <p className="text-xs text-[var(--color-muted-foreground)]">{t.themeIdHelp}</p>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1">
-                <Label htmlFor="dup-en">{t.nameEn}</Label>
-                <Input id="dup-en" name="name_en" required dir="ltr" lang="en" defaultValue={duplicateFrom ? `${duplicateFrom.name.en} copy` : ""} />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="dup-ar">{t.nameAr}</Label>
-                <Input id="dup-ar" name="name_ar" required dir="rtl" lang="ar" defaultValue={duplicateFrom ? `${duplicateFrom.name.ar} (نسخة)` : ""} />
-              </div>
-            </div>
+            {duplicateFrom && <DuplicateNames key={duplicateFrom.id} from={duplicateFrom} lang={lang} />}
           </Form>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDuplicateFrom(null)}>{words.cancel}</Button>
@@ -382,4 +380,10 @@ export default function ThemesPage() {
       </Dialog>
     </AdminLayout>
   );
+}
+
+/** The new theme's name in both languages (both required). */
+function DuplicateNames({ from, lang }: { from: ThemeSummary; lang: "en" | "ar" }) {
+  const [name, setName] = useState({ en: `${from.name.en} copy`, ar: `${from.name.ar} (نسخة)` });
+  return <LocalizedPair label={adminCopy(lang).common.name} required value={name} onChange={setName} names={{ en: "name_en", ar: "name_ar" }} uiLang={lang} />;
 }
