@@ -19,8 +19,11 @@
 import { CODE_RANGE, CODE_USED_RANGE, DEVICE_RANGE, NATIVE_PASSKEY_RANGE } from '../storage/atomic-ranges';
 /** Rows deleted per statement */
 export const CLEANUP_BATCH_SIZE = 1000;
-/** Keep token usage analytics for 90 days */
-export const ANALYTICS_RETENTION_DAYS = 90;
+/**
+ * Keep token usage analytics for 30 days. The D1-4 growth estimate assumes token events
+ * are recorded. The current Auth issuer does not publish those events.
+ */
+export const ANALYTICS_RETENTION_DAYS = 30;
 /** Browser sessions inactive for longer than this are deleted (matches 7-day session lifetime) */
 export const BROWSER_SESSION_MAX_IDLE_MS = 7 * 24 * 60 * 60 * 1000;
 /** Time box for the whole cleanup run */
