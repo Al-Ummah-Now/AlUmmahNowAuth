@@ -50,9 +50,10 @@ describe('logger redaction', () => {
 	});
 
 	it('keeps request-controlled messages and context on a single log line', () => {
-		const out = captured(() => logger.warn('first\r\nsecond', { name: 'third\u2028fourth' }));
+		const out = captured(() => logger.warn('first\r\nsecond', { name: 'third\u2028fourth', details: 'fifth\u001bsixth' }));
 		expect(out).toContain('first second');
 		expect(out).toContain('third fourth');
+		expect(out).toContain('fifth sixth');
 		expect(out.split(/[\r\n\u2028]/)).toHaveLength(1);
 	});
 

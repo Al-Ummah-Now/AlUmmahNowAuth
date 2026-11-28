@@ -46,7 +46,8 @@ export function maskEmails(text: string): string {
 
 /** Keep an entire event on one line, including nested data from a request. */
 function logText(text: string): string {
-  return maskEmails(text).replace(/[\r\n\u0085\u2028\u2029]+/g, ' ');
+  // eslint-disable-next-line no-control-regex
+  return maskEmails(text).replace(/[\x00-\x1f\x7f-\x9f\u2028\u2029]+/g, ' ');
 }
 
 export function redactLogValue(value: unknown, depth = 0): unknown {
