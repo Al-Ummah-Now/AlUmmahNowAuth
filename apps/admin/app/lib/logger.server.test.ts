@@ -15,5 +15,6 @@ it('records callback parameter names and sanitizes nested diagnostics', () => {
   expect(output).toContain('"email":"***@example.com"');
   expect(output).toContain('first second');
   expect(output).toContain('value line');
-  expect(output).not.toMatch(/sample-code|sample-state|sample session|test\.person|[\r\n\u001b]/);
+  expect(output).not.toMatch(/sample-code|sample-state|sample session|test\.person|[\r\n]/);
+  expect(output).not.toContain(String.fromCharCode(27));
 });
