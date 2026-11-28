@@ -16,7 +16,7 @@ import { verifyAdminRequest } from '../auth-middleware';
 import { getClientIP, withinRateLimit } from '../rate-limit';
 import { enqueue } from './record';
 import { subscriber, subscribers } from './subscribers';
-import { accountEventsOn, type AccountEventType } from './types';
+import { accountEventsOn, type AccountEventsEnv, type AccountEventType } from './types';
 
 export const ACCOUNT_EVENTS_PATH = '/admin/settings/account-events';
 export const PAGE_SIZE = 50;
@@ -75,9 +75,10 @@ export const ADMIN_QUERIES = { LAST_DELIVERED_SQL, COUNT_SQL, NAME_SQL, LIST_SQL
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
-async function subscriberViews(db: D1Database): Promise<SubscriberView[]> {
+async function subscriberViews(env: AccountEventsEnv): Promise<SubscriberView[]> {
+	const db = env.AUTH_DB;
 	return Promise.all(
-		(await subscribers(db)).map(async (s) => {
+		(await subscribers(env)).map(async (s) => {
 			const count = (status: Status) =>
 				db
 					.prepare(COUNT_SQL)
@@ -153,7 +154,7 @@ export async function handleAccountEvents(request: Request, env: Env, ctx: Execu
 		const before = cursorOf(query.get('before'));
 		const client = query.get('client');
 		if (!STATUSES.includes(status) || before === undefined || (client !== null && !/^[A-Za-z0-9._-]{1,128}$/.test(client))) return json({ error: 'invalid_request' }, 400);
-		const [clients, page] = await Promise.all([subscriberViews(env.AUTH_DB), deliveries(env.AUTH_DB, status, client, before)]);
+		const [clients, page] = await Promise.all([subscriberViews(env), deliveries(env.AUTH_DB, status, client, before)]);
 		return json({ clients, status, deliveries: page.rows, next: page.next, countLimit: COUNT_LIMIT });
 	}
 
@@ -170,7 +171,7 @@ export async function handleAccountEvents(request: Request, env: Env, ctx: Execu
 		const failed = await env.AUTH_DB.prepare(FAILED_SQL).bind(body.jti).first<{ client_id: string; type: AccountEventType }>();
 		if (!failed) return json({ error: 'not_failed' }, 409);
 		// The client left, lost the scope or no longer takes this event: it would only fail again
-		const to = await subscriber(env.AUTH_DB, failed.client_id);
+		const to = await subscriber(env, failed.client_id);
 		if (!to?.types.includes(failed.type)) return json({ error: 'not_subscribed' }, 409);
 		const now = Date.now();
 		const row = await env.AUTH_DB.prepare(RESEND_SQL).bind(body.jti, now).first<{ client_id: string; user_id: string; seq: number }>();

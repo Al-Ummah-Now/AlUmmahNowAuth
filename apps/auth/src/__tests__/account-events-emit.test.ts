@@ -22,7 +22,7 @@ const db = () => E.AUTH_DB;
 const ADMIN = { userId: 'aee-admin', email: 'aee-admin@example.com' };
 const queued: string[] = [];
 const queue = { sendBatch: vi.fn(async (m: { body: { jti: string } }[]) => void queued.push(...m.map((x) => x.body.jti))) };
-const on = (over: Partial<Env> = {}) => ({ ...E, ACCOUNT_EVENTS: 'on', ACCOUNT_EVENTS_QUEUE: queue as unknown as Queue, ...over }) as Env;
+const on = (over: Partial<Env> = {}) => ({ ...E, ACCOUNT_EVENTS: 'on', ACCOUNT_EVENT_WEBHOOK_URLS: 'https://receiver.example.com/events', ACCOUNT_EVENTS_QUEUE: queue as unknown as Queue, ...over }) as Env;
 
 const events = async (userId: string) =>
 	(await db().prepare('SELECT type, reason FROM account_events WHERE user_id = ? ORDER BY seq').bind(userId).all<{ type: string; reason: string | null }>()).results.map((e) => (e.reason ? `${e.type}:${e.reason}` : e.type));

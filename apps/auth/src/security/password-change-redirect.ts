@@ -9,6 +9,7 @@
  *   (the same exact-match rule /authorize applies).
  * Anything else is replaced with the sign-in fallback (the Profile app).
  */
+import { isOAuthRedirect } from './issuer-input';
 import { signInFallbackUrl } from '../utils/sign-in-restart';
 
 export const PASSWORD_CHANGE_PATH = '/password/change';
@@ -17,7 +18,7 @@ type RedirectEnv = { AUTH_DB: D1Database; SIGN_IN_FALLBACK_URL?: string; PROFILE
 
 /** A path on this origin: starts with one "/", no backslash, no control characters. */
 export function isSameOriginPath(value: string): boolean {
-	if (!value.startsWith('/') || value.startsWith('//')) return false;
+	if (value.length > 4096 || !value.startsWith('/') || value.startsWith('//')) return false;
 	// Browsers read "\" as "/" ("/\evil.example" is protocol-relative) and drop tabs/newlines
 	if (value.includes('\\')) return false;
 	for (let i = 0; i < value.length; i++) {
@@ -50,7 +51,7 @@ export async function isAllowedPasswordChangeRedirect(
 	clientId: string | null,
 ): Promise<boolean> {
 	if (isSameOriginPath(redirectUri)) return true;
-	if (!clientId) return false;
+	if (!clientId || clientId.length > 256 || !isOAuthRedirect(redirectUri)) return false;
 	const row = await db
 		.prepare('SELECT redirect_uris FROM oauth_clients WHERE id = ? AND enabled = 1')
 		.bind(clientId)
@@ -83,7 +84,8 @@ export async function safePasswordChangeRequest(request: Request, env: RedirectE
 	if (!isPasswordChangePath(url.pathname)) return request;
 	const redirectUri = url.searchParams.get('redirect_uri');
 	if (redirectUri === null) return request;
-	if (await isAllowedPasswordChangeRedirect(env.AUTH_DB, redirectUri, url.searchParams.get('client_id'))) {
+	if (url.searchParams.getAll('redirect_uri').length === 1 && url.searchParams.getAll('client_id').length <= 1 &&
+		await isAllowedPasswordChangeRedirect(env.AUTH_DB, redirectUri, url.searchParams.get('client_id'))) {
 		return request;
 	}
 	url.searchParams.set('redirect_uri', signInFallbackUrl(env));

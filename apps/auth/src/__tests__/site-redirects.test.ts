@@ -40,6 +40,19 @@ describe('scholar site callbacks', () => {
 		expect(await isLiveSiteHost(ENV, 'a.qa.alummahnow.org', async () => { throw new Error('down'); })).toBe(false);
 	});
 
+	it('does not follow a registry redirect or bless a different port', async () => {
+		const registry = async (url: string, init: RequestInit) => {
+			expect(new URL(url).origin).toBe(ENV.SITES_REGISTRY_URL);
+			expect(init.redirect).toBe('error');
+			return new Response(null, { status: 302, headers: { Location: 'https://other.example/' } });
+		};
+		expect(await isLiveSiteHost(ENV, 'test.example.org', registry)).toBe(false);
+		const env = { ...ENV, AUTH_STORAGE: {} as KVNamespace, SIGN_IN_FALLBACK_URL: 'https://videos.qa.alummahnow.net/' };
+		expect(await logoutReturnUrlWithSites(env, 'https://test.example.org:8443/', ENV.SITES_REGISTRY_URL, () => {
+			throw new Error('Should not check an unapproved port');
+		})).toBe(env.SIGN_IN_FALLBACK_URL);
+	});
+
 	it('adds the one redirect for /authorize only, and the registry answer is cached', async () => {
 		let calls = 0;
 		const fetcher = async () => (calls++, live('m.qa.alummahnow.org'));

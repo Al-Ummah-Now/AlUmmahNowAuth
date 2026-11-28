@@ -44,22 +44,27 @@ export function maskEmails(text: string): string {
   return text.replace(EMAIL_PATTERN, '***@$1');
 }
 
+/** Keep an entire event on one line, including nested data from a request. */
+function logText(text: string): string {
+  return maskEmails(text).replace(/[\r\n\u0085\u2028\u2029]+/g, ' ');
+}
+
 export function redactLogValue(value: unknown, depth = 0): unknown {
-  if (typeof value === 'string') return maskEmails(value);
+  if (typeof value === 'string') return logText(value);
   if (value === null || typeof value !== 'object') return value;
   if (depth > 6) return '[truncated]';
-  if (value instanceof Error) return maskEmails(value.message);
+  if (value instanceof Error) return logText(value.message);
   if (Array.isArray(value)) return value.map((v) => redactLogValue(v, depth + 1));
-  const out: Record<string, unknown> = {};
+  const out: Record<string, unknown> = Object.create(null);
   for (const [key, v] of Object.entries(value as Record<string, unknown>)) {
-    out[key] = REDACTED_KEYS.has(key.toLowerCase()) && v !== undefined && v !== null && v !== '' ? '[redacted]' : redactLogValue(v, depth + 1);
+    out[logText(key)] = REDACTED_KEYS.has(key.toLowerCase()) && v !== undefined && v !== null && v !== '' ? '[redacted]' : redactLogValue(v, depth + 1);
   }
   return out;
 }
 
 /** "?a=1&b=2" → "a,b": parameter names only (values can be emails, codes or tokens). */
 export function queryKeys(search: string): string {
-  return [...new URLSearchParams(search).keys()].join(',');
+  return logText([...new URLSearchParams(search).keys()].join(','));
 }
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
@@ -191,7 +196,7 @@ class Logger {
   }
 
   private log(level: LogLevel, rawMessage: string, rawContext?: LogContext): void {
-    const message = maskEmails(rawMessage);
+    const message = logText(rawMessage);
     const context = rawContext ? (redactLogValue(rawContext) as LogContext) : undefined;
     const formattedMessage = this.formatMessage(level, message, context);
 

@@ -152,6 +152,7 @@ describe("profile sign-in routing", () => {
       ["missing state", "/callback?code=c1", `${LOGIN_COOKIE}=mine.${encodeURIComponent("/")}`],
       ["mismatched state", "/callback?code=c1&state=forged", `${LOGIN_COOKIE}=mine.${encodeURIComponent("/")}`],
       ["missing login cookie", "/callback?code=c1&state=mine", ""],
+      ["duplicate state", "/callback?code=c1&state=mine&state=other", `${LOGIN_COOKIE}=mine.%2F`],
     ];
     for (const [name, path, loginCookieHeader] of cases) {
       it(`${name} -> rejected: no token exchange, the old session is not ended`, async () => {

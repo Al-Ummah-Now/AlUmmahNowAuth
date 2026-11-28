@@ -30,6 +30,7 @@ const on = (over: Partial<Env> = {}) =>
 		...(env as unknown as Env),
 		OPENAUTH_ISSUER: 'https://auth.example.com',
 		ACCOUNT_EVENTS: 'on',
+		ACCOUNT_EVENT_WEBHOOK_URLS: 'https://aea-a.example.com/events,https://aea-b.example.com/events',
 		ACCOUNT_EVENTS_QUEUE: { sendBatch: async (m: { body: { jti: string } }[]) => void queued.push(...m.map((x) => x.body.jti)) } as unknown as Queue,
 		ADMIN_SENSITIVE_LIMITER: fakeLimiter(100) as unknown as RateLimit,
 		...over,

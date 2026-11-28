@@ -24,6 +24,7 @@ const on = (over: Partial<AccountEventsEnv> = {}): AccountEventsEnv => ({
 	AUTH_STORAGE: (env as unknown as Env).AUTH_STORAGE,
 	OPENAUTH_ISSUER: ISSUER,
 	ACCOUNT_EVENTS: 'on',
+	ACCOUNT_EVENT_WEBHOOK_URLS: URI,
 	ACCOUNT_EVENTS_QUEUE: queue as unknown as Queue,
 	...over,
 });
@@ -103,6 +104,15 @@ describe('off by default', () => {
 });
 
 describe('who subscribes', () => {
+	it('requires an exact endpoint approved in deployment configuration', async () => {
+		await client();
+		expect(await record(EVENTS[0]!, on({ ACCOUNT_EVENT_WEBHOOK_URLS: undefined }))).toEqual([]);
+		expect(await record(EVENTS[0]!, on({ ACCOUNT_EVENT_WEBHOOK_URLS: 'https://receiver.example.com/different' }))).toEqual([]);
+		const [jti] = await record(EVENTS[0]!);
+		expect(await deliver(on({ ACCOUNT_EVENT_WEBHOOK_URLS: '' }), jti!, 1, opts())).toBe('failed');
+		expect(sent).toEqual([]);
+	});
+
 	it.each([
 		['a public client', { secret: null }],
 		['a browser client', { grants: ['authorization_code', 'refresh_token'] }],
@@ -114,7 +124,7 @@ describe('who subscribes', () => {
 		['broken metadata', { metadata: '{"events"' }],
 	])('%s does not', async (_name, over) => {
 		await client(over);
-		expect(await subscribers(DB())).toEqual([]);
+		expect(await subscribers(on())).toEqual([]);
 		expect(await record(EVENTS[0]!)).toEqual([]);
 		expect(await count('account_events')).toBe(0);
 	});

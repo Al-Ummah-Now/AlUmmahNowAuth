@@ -132,7 +132,7 @@ export async function deliver(env: AccountEventsEnv, jti: string, attempt: numbe
 	const row = await env.AUTH_DB.prepare(DELIVERY_SQL).bind(jti).first<DeliveryRow>();
 	if (!row || row.status !== 'pending') return 'skipped';
 	if (await env.AUTH_DB.prepare(EARLIER_SQL).bind(row.client_id, row.user_id, row.seq).first()) return 'waiting';
-	const to = await subscriber(env.AUTH_DB, row.client_id);
+	const to = await subscriber(env, row.client_id);
 	if (!to || !to.types.includes(row.type)) {
 		await settle(env, row, 'failed', attempt, 'not subscribed', now);
 		return 'failed';
@@ -193,7 +193,7 @@ export async function handleAccountEventBatch(batch: MessageBatch<unknown>, env:
 export async function accountEventsCron(env: AccountEventsEnv, now = Date.now()): Promise<{ verified: number; queued: number; removed: number }> {
 	const done = { verified: 0, queued: 0, removed: 0 };
 	if (accountEventsOn(env)) {
-		for (const s of (await subscribers(env.AUTH_DB)).filter((x) => x.types.includes('verification'))) {
+		for (const s of (await subscribers(env)).filter((x) => x.types.includes('verification'))) {
 			const last = await env.AUTH_DB.prepare(LAST_SQL).bind(s.clientId).first<{ created_at: number }>();
 			// a little under a day, so an hourly cron that runs late doesn't skip to the 25th hour
 			if (last && now - last.created_at < DAY - 30 * 60 * 1000) continue;

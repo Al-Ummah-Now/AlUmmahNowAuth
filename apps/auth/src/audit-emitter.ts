@@ -278,6 +278,7 @@ export class WebhookSink implements AuditEventSink {
 
       const response = await fetch(url, {
         ...options,
+        redirect: 'error',
         signal: controller.signal,
       }).finally(() => clearTimeout(timeoutId));
 

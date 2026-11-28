@@ -2,7 +2,10 @@ import { Resend } from "resend";
 import * as v from 'valibot';
 import { logger } from './logger';
 
-const EmailSchema = v.pipe(v.string(), v.email());
+const EmailSchema = v.pipe(v.string(), v.maxLength(254), v.email());
+// Header values are single lines, including when they are sent through Resend's JSON API.
+// eslint-disable-next-line no-control-regex
+const UNSAFE_HEADER_CHAR = /[\x00-\x1f\x7f-\x9f\u2028\u2029]/;
 const MAX_RETRY_DELAY_MS = 5000;
 
 function retryAfterMs(header: string | undefined): number | undefined {
@@ -13,13 +16,12 @@ function retryAfterMs(header: string | undefined): number | undefined {
   return Number.isNaN(date) ? undefined : Math.max(0, date - Date.now());
 }
 
-/**
- * Extract email address from RFC 5322 format
- * Supports both "Name <email@example.com>" and "email@example.com" formats
- */
-function extractEmailAddress(emailString: string): string {
-  const match = emailString.match(/<(.+)>/);
-  return match ? match[1] : emailString;
+function singleMailbox(value: string): boolean {
+  if (typeof value !== 'string' || UNSAFE_HEADER_CHAR.test(value)) return false;
+  if (v.is(EmailSchema, value)) return true;
+  // A single display name and mailbox. The name may be quoted, including commas.
+  const mailbox = /^(?:"(?:[^"\\]|\\.)+"|[^"<>;,]+) <([^<>]+)>$/.exec(value);
+  return mailbox !== null && v.is(EmailSchema, mailbox[1]);
 }
 
 export interface SendEmailOptions {
@@ -86,16 +88,11 @@ export default async function SendEmail(
     options = apiKeyOrOptions;
     maxRetries = options.maxRetries ?? 3;
   }
-  // Extract and validate email addresses (supports "Name <email>" format)
-  const fromEmail = extractEmailAddress(options.from);
-  const toEmail = extractEmailAddress(options.to);
-
-  try {
-    v.parse(EmailSchema, fromEmail);
-    v.parse(EmailSchema, toEmail);
-  } catch (validationError) {
-    logger.error("Invalid email address", { error: validationError });
-    throw new Error(`Invalid email address: ${validationError instanceof Error ? validationError.message : String(validationError)}`, { cause: validationError });
+  if (!singleMailbox(options.from) || !singleMailbox(options.to)) {
+    throw new Error('Invalid email address');
+  }
+  if (typeof options.subject !== 'string' || UNSAFE_HEADER_CHAR.test(options.subject)) {
+    throw new Error('Invalid email subject');
   }
 
   const resend = new Resend(options.apiKey);
@@ -113,7 +110,7 @@ export default async function SendEmail(
     attempt++;
     let backoffMs = Math.min(1000 * 2 ** (attempt - 1), MAX_RETRY_DELAY_MS);
     try {
-      logger.debug('Attempting to send email', { attempt, maxRetries, to: options.to, subject: options.subject });
+      logger.debug('Attempting to send email', { attempt, maxRetries });
       const { data, error, headers } = await resend.emails.send(emailPayload);
       if (!error) {
         logger.info('Email sent successfully', { emailId: data.id });
@@ -122,7 +119,7 @@ export default async function SendEmail(
 
       lastError = error;
       const status = error.statusCode;
-      logger.error('Error sending email', { attempt, maxRetries, error });
+      logger.error('Error sending email', { attempt, maxRetries, status });
 
       // The SDK forwards JSON errors as-is and uses application_error with
       // a null status for a network failure.
@@ -138,7 +135,7 @@ export default async function SendEmail(
       }
     } catch (error) {
       lastError = error;
-      logger.error('Exception sending email', { attempt, maxRetries, error });
+      logger.error('Exception sending email', { attempt, maxRetries });
     }
 
     if (attempt < maxRetries) {

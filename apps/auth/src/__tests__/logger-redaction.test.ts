@@ -49,6 +49,13 @@ describe('logger redaction', () => {
 		expect(out).not.toContain('abc');
 	});
 
+	it('keeps request-controlled messages and context on a single log line', () => {
+		const out = captured(() => logger.warn('first\r\nsecond', { name: 'third\u2028fourth' }));
+		expect(out).toContain('first second');
+		expect(out).toContain('third fourth');
+		expect(out.split(/[\r\n\u2028]/)).toHaveLength(1);
+	});
+
 	it('helpers', () => {
 		expect(maskEmails('no email here')).toBe('no email here');
 		expect(queryKeys('')).toBe('');

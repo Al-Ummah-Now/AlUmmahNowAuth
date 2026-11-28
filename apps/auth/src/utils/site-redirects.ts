@@ -43,7 +43,7 @@ export async function isLiveSiteHost(env: SiteRedirectEnv, host: string, fetcher
 	if (cached && now - cached.at < FRESH_MS) return cached.live;
 	let live = false;
 	try {
-		const res = await fetcher(`${base}/api/sites/by-host/${encodeURIComponent(host)}`, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(2_000) });
+		const res = await fetcher(`${base}/api/sites/by-host/${encodeURIComponent(host)}`, { headers: { Accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(2_000) });
 		if (res.ok) {
 			const body = (await res.json()) as { redirectTo?: unknown; preview?: unknown; site?: { status?: unknown; primaryHost?: unknown } } | null;
 			live = !body?.redirectTo && body?.preview !== true && body?.site?.status === 'live' && body.site.primaryHost === host;
@@ -68,6 +68,6 @@ export async function allowedSiteRedirect(env: SiteRedirectEnv, request: Request
 
 /** Whether auth /logout may end on this URL: a live site's own page. */
 export async function isSiteReturnUrl(env: SiteRedirectEnv, target: URL, fetcher?: Fetcher): Promise<boolean> {
-	if (target.protocol !== 'https:' || !env.SITES_CLIENT_ID) return false;
+	if (target.protocol !== 'https:' || target.port || !env.SITES_CLIENT_ID) return false;
 	return isLiveSiteHost(env, target.hostname, fetcher);
 }
