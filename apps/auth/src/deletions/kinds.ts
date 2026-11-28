@@ -52,7 +52,7 @@ export class DeletionError extends Error {
 	}
 }
 
-export type DeletionEnv = Pick<Env, 'AUTH_DB' | 'AUTH_STORAGE' | 'TOKEN_REVOCATIONS' | 'AUTH_THEMES' | 'ACCOUNT_EVENTS' | 'ACCOUNT_EVENTS_QUEUE'>;
+export type DeletionEnv = Pick<Env, 'AUTH_DB' | 'AUTH_STORAGE' | 'TOKEN_REVOCATIONS' | 'AUTH_THEMES' | 'ACCOUNT_EVENTS' | 'ACCOUNT_EVENTS_QUEUE' | 'ACCOUNT_EVENT_WEBHOOK_URLS'>;
 
 export const PURGE_TIME_BUDGET_MS = 1_500;
 export const DISPOSABLE_CLEANUP_ACTOR = 'e2e-disposable-cleanup';

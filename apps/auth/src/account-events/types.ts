@@ -23,6 +23,7 @@ export interface AccountEventsEnv {
 	/** "on" in an environment that sends account events; anything else is off. */
 	ACCOUNT_EVENTS?: string;
 	ACCOUNT_EVENTS_QUEUE?: Queue;
+	ACCOUNT_EVENT_WEBHOOK_URLS?: string;
 }
 
 export const accountEventsOn = (env: { ACCOUNT_EVENTS?: string }) => env.ACCOUNT_EVENTS === 'on';

@@ -51,6 +51,8 @@ import { APP_ICONS as PROFILE_ICONS } from '../../../packages/ui/src/app-icons/p
 import { iconServer } from '../../../packages/ui/src/app-icons/serve.ts';
 import { NAV_ICONS } from '../../../packages/ui/src/nav/aun-nav-icons.generated.ts';
 import { applyLogLevel } from '../../../packages/ui/src/log-level.ts';
+import { readOAuthCallback } from '../../../packages/ui/src/oauth-callback.ts';
+import { protectDocument } from '../../../packages/ui/src/document-security.ts';
 import { noIndexWorker } from '../../../packages/ui/src/crawlers.ts';
 import { releaseCheckedWorker } from '../../../packages/ui/src/release-check.ts';
 import { streetResponse } from '../../../packages/ui/src/fanous-street/index.ts';
@@ -243,9 +245,8 @@ const INVALID_STATE_PAGE = `<!DOCTYPE html>
 </body>
 </html>`;
 
-const worker = {
+const profile = {
   async fetch(request: Request, env: Env, _ctx: ExecutionContext): Promise<Response> {
-    applyLogLevel(env.LOG_LEVEL);
     const alias = aliasRedirect(request.url, env.APP_URL);
     if (alias) return alias;
 
@@ -578,9 +579,8 @@ const worker = {
 
     // Handle OAuth callback
     if (url.pathname === '/callback') {
-      const code = url.searchParams.get('code');
-      const error = url.searchParams.get('error');
-      const returnTo = savedReturnPath(request.headers.get("Cookie"), url.searchParams.get('state'));
+      const { code, error, state } = readOAuthCallback(url.searchParams);
+      const returnTo = savedReturnPath(request.headers.get("Cookie"), state);
       const redirectWith = (location: string, ...cookies: string[]) => {
         const headers = new Headers({ "Location": location, "Cache-Control": "no-store" });
         headers.append("Set-Cookie", clearLoginCookie(isLocalhost));
@@ -593,7 +593,7 @@ const worker = {
       // cookie). Checked before any code exchange or session change: a forged
       // callback link must not sign the browser in as someone else (login
       // CSRF) or end its current session.
-      if (!stateMatches(request.headers.get("Cookie"), url.searchParams.get('state'))) {
+      if (!stateMatches(request.headers.get("Cookie"), state)) {
         console.warn('OAuth callback rejected: missing or mismatched state');
         const headers = new Headers({
           "Content-Type": "text/html; charset=utf-8",
@@ -624,7 +624,7 @@ const worker = {
         const redirectUri = `${appUrl}/callback`;
 
         console.info('Exchanging code for tokens', { authServerUrl, appUrl, redirectUri });
-        const verifier = savedPkceVerifier(request.headers.get("Cookie"), url.searchParams.get('state'));
+        const verifier = savedPkceVerifier(request.headers.get("Cookie"), state);
         const result = await client.exchange(code, redirectUri, verifier);
 
         if (result.err !== false) {
@@ -715,6 +715,15 @@ const worker = {
 
     // 404 for other routes
     return new Response('Not Found', { status: 404 });
+  },
+};
+
+const worker = {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    applyLogLevel(env.LOG_LEVEL);
+    const response = await profile.fetch(request, env, ctx);
+    if (!/^text\/html\b/i.test(response.headers.get('Content-Type') ?? '')) return response;
+    return protectDocument(response, new URL(getAuthServerUrl(request, env)));
   },
 } satisfies ExportedHandler<Env>;
 

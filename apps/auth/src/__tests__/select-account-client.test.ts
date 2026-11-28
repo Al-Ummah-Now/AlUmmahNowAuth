@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { env } from 'cloudflare:test';
 import { setupDatabase } from '../test-setup';
 import { getClient, validateClient } from '../middleware/client-validation';
-import { handleSelectAccountGet } from '../routes/select-account';
+import { handleSelectAccountGet, handleSelectAccountPost } from '../routes/select-account';
 
 const DB = () => (env as unknown as Env).AUTH_DB;
 const CLIENT = { id: 'select-account-test-client', redirect: 'https://app.example.test/callback' };
@@ -54,4 +54,12 @@ describe('GET /select-account', () => {
 		expect(body).not.toContain('<script>');
 		expect(body).toContain('Invalid client_id');
 	});
+});
+
+it('refuses ambiguous account picker fields before forwarding sign-in', async () => {
+	const fields = new URLSearchParams({ client_id: CLIENT.id, redirect_uri: CLIENT.redirect, user_id: 'test-user', state: 'first' });
+	fields.append('state', 'second');
+	const response = await handleSelectAccountPost(new Request('https://auth.test/select-account', { method: 'POST', body: fields }), env as unknown as Env, null);
+	expect(response.status).toBe(400);
+	expect(response.headers.get('Location')).toBeNull();
 });

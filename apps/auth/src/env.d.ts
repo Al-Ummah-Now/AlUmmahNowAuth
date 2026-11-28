@@ -55,6 +55,7 @@ declare global {
     /** Account events to subscribed clients (account-events/). "on" sends them; off by default. */
     ACCOUNT_EVENTS?: string;
     ACCOUNT_EVENTS_QUEUE?: Queue;
+    ACCOUNT_EVENT_WEBHOOK_URLS?: string;
     AUTH_ANALYTICS?: AnalyticsEngineDataset;
     /** Bot protection (security/turnstile.ts, docs/BOT_PROTECTION.md): "off" | "monitor" | "enforce" */
     TURNSTILE_MODE?: string;

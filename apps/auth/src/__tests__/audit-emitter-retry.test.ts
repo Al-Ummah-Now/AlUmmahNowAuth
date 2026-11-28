@@ -227,6 +227,7 @@ describe('WebhookSink Retry Logic', () => {
 
     calls.forEach((call: any) => {
       const options = call[1];
+      expect(options.redirect).toBe('error');
       expect(options.headers['X-Audit-Signature']).toMatch(/^sha256=[a-f0-9]{64}$/);
     });
   });

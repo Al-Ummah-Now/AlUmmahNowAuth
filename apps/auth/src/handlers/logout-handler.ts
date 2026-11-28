@@ -55,8 +55,10 @@ interface LogoutContext {
 
 function httpUrl(value: string): URL | null {
 	try {
-		const url = new URL(value.trim());
-		return url.protocol === 'https:' || url.protocol === 'http:' ? url : null;
+		const clean = value.trim();
+		if (clean.length > 4096 || /[\s\\]/u.test(clean)) return null;
+		const url = new URL(clean);
+		return !url.username && !url.password && (url.protocol === 'https:' || url.protocol === 'http:') ? url : null;
 	} catch {
 		return null;
 	}

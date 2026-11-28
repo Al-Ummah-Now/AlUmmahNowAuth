@@ -28,7 +28,7 @@ const RP_ID = 'localhost';
 const PASSWORD = 'Passkeys-Test-123!';
 // A Resend key that resolves, so emailed-code features are on (email-unconfigured.test.ts
 // covers them without one). Resend itself is a mock: nothing leaves the test.
-const E = { ...(env as object), RESEND_API_KEY: 're_test_unused' } as unknown as Env;
+const E = { ...(env as object), RESEND_API_KEY: 're_test_unused', FRONTCHANNEL_LOGOUT_URLS: 'http://localhost:3000/logout' } as unknown as Env;
 const QA = {
 	...E,
 	ENVIRONMENT: 'qa',
@@ -633,8 +633,9 @@ describe('passkey policy and helpers', () => {
 		expect(defaultPasskeyName('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0)', true)).toBe('Passkey on iPhone or iPad');
 		expect(cleanPasskeyName('  a\u0000b  ')).toBe('ab');
 		expect(cleanPasskeyName('   ')).toBeNull();
-		const env = { PROFILE_APP_URL: 'https://profile.auth.alummahnow.net/' } as never;
+		const env = { PROFILE_APP_URL: 'https://profile.auth.alummahnow.net/', FRONTCHANNEL_LOGOUT_URLS: 'https://admin.alummahnow.net/logout' } as never;
 		expect(safeReturnTo('https://admin.alummahnow.net/x', env)).toBe('https://admin.alummahnow.net/x');
+		expect(safeReturnTo('https://unlisted.alummahnow.net/x', env)).toBe('https://profile.auth.alummahnow.net/#passkeys');
 		expect(safeReturnTo('https://evil.example/x', env)).toBe('https://profile.auth.alummahnow.net/#passkeys');
 		expect(safeReturnTo('javascript:alert(1)', env)).toBe('https://profile.auth.alummahnow.net/#passkeys');
 	});

@@ -52,7 +52,7 @@ export function addSecurityHeaders(
 	// - frame-ancestors 'none': Prevent embedding (same as X-Frame-Options: DENY)
 	headers.set(
 		'Content-Security-Policy',
-		"default-src 'self'; " +
+		"default-src 'self'; base-uri 'none'; object-src 'none'; " +
 			"script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://static.cloudflareinsights.com; " +
 			"frame-src https://challenges.cloudflare.com; " +
 			"style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com; " +

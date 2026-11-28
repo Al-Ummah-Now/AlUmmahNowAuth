@@ -8,6 +8,7 @@
 
 import { BrowserSessionService } from '../services/browser-session.service';
 import { AccountSessionService } from '../services/account-session.service';
+import { invalidAuthorizeInput } from '../security/issuer-input';
 import { validateClient } from '../middleware/client-validation';
 import { escapeHtml } from '../email/layout';
 import { renderAccountSelector } from '../ui/select-account';
@@ -36,7 +37,7 @@ export async function handleSelectAccountGet(
 	const nonce = url.searchParams.get('nonce');
 
 	// Validate required parameters
-	if (!clientId || !redirectUri) {
+	if (!clientId || !redirectUri || invalidAuthorizeInput(url.searchParams)) {
 		return new Response(
 			`<html><body><h1>Error</h1><p>Missing required parameters</p></body></html>`,
 			{ status: 400, headers: { 'Content-Type': 'text/html' } }
@@ -137,18 +138,25 @@ export async function handleSelectAccountPost(
 	const url = new URL(request.url);
 
 	// Parse form data
-	const formData = await request.formData();
-	const userId = formData.get('user_id') as string;
-	const clientId = formData.get('client_id') as string;
-	const redirectUri = formData.get('redirect_uri') as string;
-	const state = formData.get('state') as string | null;
-	const scope = formData.get('scope') as string | null;
-	const codeChallenge = formData.get('code_challenge') as string | null;
-	const codeChallengeMethod = formData.get('code_challenge_method') as string | null;
-	const nonce = formData.get('nonce') as string | null;
+	const formData = await request.formData().catch(() => null);
+	const fields = new URLSearchParams();
+	let hasFile = false;
+	for (const [key, value] of formData ?? []) {
+		if (typeof value === 'string') fields.append(key, value);
+		else hasFile = true;
+	}
+	const userId = fields.get('user_id');
+	const clientId = fields.get('client_id');
+	const redirectUri = fields.get('redirect_uri');
+	const state = fields.get('state');
+	const scope = fields.get('scope');
+	const codeChallenge = fields.get('code_challenge');
+	const codeChallengeMethod = fields.get('code_challenge_method');
+	const nonce = fields.get('nonce');
 
 	// Validate required parameters
-	if (!userId || !clientId || !redirectUri) {
+	if (hasFile || !userId || !/^[a-zA-Z0-9_-]{1,256}$/.test(userId) || fields.getAll('user_id').length !== 1 ||
+		!clientId || !redirectUri || invalidAuthorizeInput(fields)) {
 		return new Response(
 			`<html><body><h1>Error</h1><p>Missing required parameters</p></body></html>`,
 			{ status: 400, headers: { 'Content-Type': 'text/html' } }

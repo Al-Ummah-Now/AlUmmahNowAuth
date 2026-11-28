@@ -7,6 +7,7 @@
  * documentation and proper error handling.
  */
 
+import { readOAuthCallback } from '../../../../packages/ui/src/oauth-callback.ts';
 import { logger } from '../logger';
 import { addSecurityHeaders } from '../utils/security-headers';
 
@@ -38,11 +39,10 @@ export async function handleCallback(
 	const url = new URL(request.url);
 
 	logger.debug('Handling OAuth callback');
-	const code = url.searchParams.get('code');
-	const error = url.searchParams.get('error');
+	const { code, error } = readOAuthCallback(url.searchParams);
 
 	if (error) {
-		logger.warn('OAuth callback error', { error });
+		logger.warn('OAuth callback error');
 		ctx.waitUntil(logger.finalizeRequest());
 		const response = Response.redirect(
 			`${url.origin}/?error=${encodeURIComponent(error)}`,

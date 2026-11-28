@@ -88,7 +88,7 @@ async function eventsOn(): Promise<TestEnv> {
 		)
 		.bind(JSON.stringify({ events: { uri: 'https://receiver.example.com/events', types: ['account-disabled', 'account-enabled', 'account-purged'] } }))
 		.run();
-	return { ACCOUNT_EVENTS: 'on', ACCOUNT_EVENTS_QUEUE: { sendBatch: vi.fn() } };
+	return { ACCOUNT_EVENTS: 'on', ACCOUNT_EVENT_WEBHOOK_URLS: 'https://receiver.example.com/events', ACCOUNT_EVENTS_QUEUE: { sendBatch: vi.fn() } };
 }
 const eventCount = () => ENV.AUTH_DB.prepare('SELECT COUNT(*) AS n FROM account_events').first<{ n: number }>().then((r) => r!.n);
 

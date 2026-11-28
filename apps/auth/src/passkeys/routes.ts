@@ -25,6 +25,7 @@
  * stolen password alone can't enrol a thief's passkey. Every add/remove is
  * audited and emailed to the user.
  */
+import { frontChannelLogoutUrls } from '../handlers/logout-handler';
 import { CARD_LANGUAGE_PATH, handleCardLanguage } from './card-language';
 import { toAsciiDigits } from '../../../../packages/ui/src/format.ts';
 import { registrationOptions, verifyRegistration } from '@al-ummah-now/openauth/passkey';
@@ -77,6 +78,7 @@ export interface PasskeyEnv extends RpEnv, RunUsersEnv {
 	SESSION_SECRET?: string;
 	RESEND_API_KEY?: unknown;
 	PROFILE_APP_URL?: string;
+	FRONTCHANNEL_LOGOUT_URLS?: string;
 	[key: string]: unknown;
 }
 
@@ -216,16 +218,18 @@ async function gate(env: PasskeyEnv, account: SignedInAccount | null, ticket: st
 	return { ok: true, needsCode, ticket: validTicket, roles, email };
 }
 
-/** Safe return target: our own hosts only (any *.alummahnow.net, localhost), else the hub. */
+/** Return only to the profile, issuer, or a configured first-party app origin. */
 export function safeReturnTo(raw: string | null, env: PasskeyEnv): string {
 	const fallback = hubUrl(env);
-	if (!raw) return fallback;
+	if (!raw || raw.length > 4096 || /[\s\\]/u.test(raw)) return fallback;
 	try {
-		const url = new URL(raw);
-		const host = url.hostname;
-		const ours = host === 'alummahnow.net' || host.endsWith('.alummahnow.net') || host === 'localhost' || host === '127.0.0.1';
-		if (!ours || (url.protocol !== 'https:' && host !== 'localhost' && host !== '127.0.0.1')) return fallback;
-		return url.toString();
+		const target = new URL(raw);
+		if (target.username || target.password) return fallback;
+		const loopback = target.hostname === 'localhost' || target.hostname === '127.0.0.1';
+		if (target.protocol !== 'https:' && !(loopback && target.protocol === 'http:')) return fallback;
+		const origins = [new URL(fallback), ...frontChannelLogoutUrls(env)];
+		if (env.OPENAUTH_ISSUER) origins.push(new URL(env.OPENAUTH_ISSUER));
+		return origins.some((url) => url.origin === target.origin) ? target.toString() : fallback;
 	} catch {
 		return fallback;
 	}

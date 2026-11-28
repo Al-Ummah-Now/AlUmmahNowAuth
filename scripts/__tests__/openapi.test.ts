@@ -151,6 +151,7 @@ const LITERALS: Record<string, Record<string, string[]>> = {
 	// Which paths' answers get the account headers, not a route
 	'utils/account-answers.ts': { '/account': DISPATCH, '/account/': DISPATCH },
 	'index.ts': {
+		'/^\\/token(?:\\/(?:introspect|revoke))?\\/?$/': DISPATCH,
 		'/authorize': DISPATCH,
 		'/health': ops('GET /health', 'HEAD /health'),
 		'/password/authorize': DISPATCH,

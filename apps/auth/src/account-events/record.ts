@@ -68,7 +68,7 @@ export function statementsFor(db: D1Database, event: Row, to: Subscriber[], now:
 /** The event and its deliveries, to add to the batch of the change, before the change. */
 export async function recordAccountEvent(env: AccountEventsEnv, event: AccountEvent, opts: { now?: number; onlyIf?: OnlyIf } = {}): Promise<Recorded> {
 	if (!accountEventsOn(env)) return { statements: [], jtis: [] };
-	const to = (await subscribers(env.AUTH_DB)).filter((s) => s.types.includes(event.type));
+	const to = (await subscribers(env)).filter((s) => s.types.includes(event.type));
 	return statementsFor(
 		env.AUTH_DB,
 		{

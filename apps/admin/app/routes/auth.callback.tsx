@@ -1,3 +1,4 @@
+import { readOAuthCallback } from '../../../../packages/ui/src/oauth-callback.ts';
 import type { LoaderFunctionArgs } from "react-router";
 import { useSearchParams } from "react-router";
 import { adminCopy } from "../lib/admin-copy";
@@ -37,10 +38,9 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
   logger.logLoader('auth.callback', request, { requestId });
 
   const url = new URL(request.url);
-  const code = url.searchParams.get("code");
-  const error = url.searchParams.get("error");
+  const { code, error, state } = readOAuthCallback(url.searchParams);
   // Where the user was going (saved by /login, bound to the OAuth state)
-  const returnTo = savedReturnPath(request.headers.get("Cookie"), url.searchParams.get("state"));
+  const returnTo = savedReturnPath(request.headers.get("Cookie"), state);
   const failed = (reason: string) =>
     redirect(`${loginPath(returnTo)}&error=${encodeURIComponent(reason)}`, {
       headers: { "Set-Cookie": clearLoginCookie(), "Cache-Control": "no-store" },
@@ -50,7 +50,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
   // cookie). Checked before any code exchange or session change: a forged
   // callback link must not sign the browser in as someone else (login CSRF)
   // or revoke its current session.
-  if (!stateMatches(request.headers.get("Cookie"), url.searchParams.get("state"))) {
+  if (!stateMatches(request.headers.get("Cookie"), state)) {
     logger.warn('OAuth callback rejected: missing or mismatched state');
     await logger.finalizeRequest();
     return failed("invalid_state");
@@ -90,13 +90,12 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
 
     // Exchange code for tokens
     logger.debug('Exchanging authorization code for tokens', {
-      code: code.substring(0, 10) + '...',
       redirectUri: `${appUrl}/auth/callback`,
       tokenUrl: `${authServerUrl}/token`
     });
     let result;
     try {
-      const verifier = savedPkceVerifier(request.headers.get("Cookie"), url.searchParams.get("state"));
+      const verifier = savedPkceVerifier(request.headers.get("Cookie"), state);
       result = await client.exchange(code, `${appUrl}/auth/callback`, verifier);
     } catch (exchangeError) {
       logger.error('Token exchange request failed', {

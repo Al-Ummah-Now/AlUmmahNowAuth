@@ -37,6 +37,18 @@ describe('SendEmail', () => {
     expect(fetchEmail).not.toHaveBeenCalled();
   });
 
+  it('checks complete headers before making a delivery request', async () => {
+    for (const fields of [
+      { to: 'Recipient <recipient@example.com>, other@example.com' },
+      { to: 'Recipient\r\n <recipient@example.com>' },
+      { from: 'Example\n <sender@example.com>' },
+      { subject: 'A subject\r\nA second line' },
+    ]) {
+      await expect(SendEmail({ ...options, ...fields })).rejects.toThrow(/Invalid email/);
+    }
+    expect(fetchEmail).not.toHaveBeenCalled();
+  });
+
   it.each([400, 401, 403, 422])('stops on a permanent HTTP %i error', async (status) => {
     fetchEmail.mockResolvedValueOnce(resendError(status));
     await expect(SendEmail(options)).rejects.toThrow('Unable to send email after 1 attempt.');

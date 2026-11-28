@@ -64,10 +64,12 @@ import { resolveUserDisplayName } from "../../../packages/ui/src/display-name.ts
 import { tenantCustomDomains } from "./utils/tenant-domains";
 import { guardIssuerStorage, handleTokenRevoke, parseAccessTtl, parseRefreshTtl } from "./revocation/token-gate";
 import { revokeOnAdminUserAction, revokeOnPasswordChange } from "./revocation/lifecycle";
+import { passwordEmail } from './security/password-input';
 import { guardPasswordRequest, routedPath, type PasswordCopy } from "./security/password-guard";
 import { isEmailAvailable, isEmailOnlyPasswordRoute, withoutEmailLinks } from "./utils/email-availability";
 import { ADMIN_NATIVE_CLIENT_IDS } from "./admin-native-clients";
-import { safePasswordChangeRequest } from "./security/password-change-redirect";
+import { invalidAuthorizeInput, tokenInputError, withTrustedIssuerUrl } from './security/issuer-input';
+import { isAllowedPasswordChangeRedirect, safePasswordChangeRequest } from "./security/password-change-redirect";
 import { injectTurnstile, widgetScriptUrl } from "./security/turnstile";
 import { addNoPasswordOptions, addSetupHeading } from "./sign-in-link/page";
 import { csrfFor as signInCsrfFor, hasPassword } from "./sign-in-link/routes";
@@ -131,7 +133,7 @@ function healthResponse(method: string): Response {
 
 const worker = {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    applyLogLevel(env.LOG_LEVEL);
+    applyLogLevel(env.LOG_LEVEL, true);
     const requestId = resolveRequestId(request);
     const { pathname } = new URL(request.url);
 
@@ -168,7 +170,10 @@ const worker = {
             handleFetch(request.method === 'HEAD' ? new Request(request, { method: 'GET' }) : request, timedEnv, timedCtx, requestId, timer)
           )
         : await handleFetch(request, timedEnv, timedCtx, requestId, timer);
-      response = withRequestId(reportUnreported5xx(protectAccountAnswer(pathname, handled, isProductionRequest(env, new URL(request.url).hostname)), request, env, ctx, requestId), requestId);
+      const secured = /^text\/html\b/i.test(handled.headers.get('Content-Type') ?? '') && !handled.headers.has('Content-Security-Policy')
+        ? addSecurityHeaders(handled, isProductionRequest(env, new URL(request.url).hostname))
+        : handled;
+      response = withRequestId(reportUnreported5xx(protectAccountAnswer(pathname, secured, isProductionRequest(env, new URL(request.url).hostname)), request, env, ctx, requestId), requestId);
       return withServerTiming(response, timer);
     } finally {
       // Deliver any audit events buffered during this request
@@ -189,7 +194,7 @@ const worker = {
    * account-events[-env] and its DLQ: account events to subscribed clients (account-events/deliver.ts).
    */
   async queue(batch: MessageBatch<ModerationQueueMessage>, env: Env, ctx: ExecutionContext) {
-    applyLogLevel(env.LOG_LEVEL);
+    applyLogLevel(env.LOG_LEVEL, true);
     logger.setDatabase(env.AUTH_DB, false);
     logger.setContext(ctx);
     setupAuditEmitter(env, ctx);
@@ -208,7 +213,7 @@ const worker = {
   },
 
   async scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext) {
-    applyLogLevel(env.LOG_LEVEL);
+    applyLogLevel(env.LOG_LEVEL, true);
     logger.setDatabase(env.AUTH_DB, false);
     logger.setContext(ctx);
     setupAuditEmitter(env, ctx);
@@ -390,6 +395,9 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
     const emailAvailable = await isEmailAvailable(env);
     const { pathname } = url;
     const path = routedPath(pathname);
+    if (request.method === 'GET' && path.replace(/\/+$/, '') === '/authorize' && invalidAuthorizeInput(url.searchParams)) {
+      return addSecurityHeaders(Response.json({ error: 'invalid_request' }, { status: 400 }), isProduction);
+    }
     const tokenBuckets = pathname === '/token' || pathname === '/token/introspect' || pathname === '/token/revoke'
       ? tokenRateLimitBuckets(request, pathname, getClientIP(request), await readTokenRequestFields(request))
       : [];
@@ -413,6 +421,11 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
     const routedResponse = await timer.stage('router', () => routeRequest(routerContext));
     if (routedResponse) {
       return routedResponse;
+    }
+
+    if (request.method === 'POST' && /^\/token(?:\/(?:introspect|revoke))?\/?$/.test(path)) {
+      const error = await tokenInputError(request);
+      if (error) return addSecurityHeaders(Response.json({ error }, { status: 400, headers: { 'Cache-Control': 'no-store' } }), isProduction);
     }
 
     // Native apps add a passkey with their access token (AUTH-PASSKEYS "Native apps");
@@ -581,6 +594,12 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
       providers: {
         password: PasswordProvider({
           ...passwordUI,
+          // OpenAuth versions with the reset return hook apply the same policy.
+          ...{
+            allowChangeRedirect: (uri: string, req: Request) =>
+              uri === signInFallbackUrl(env) ||
+              isAllowedPasswordChangeRedirect(env.AUTH_DB, uri, new URL(req.url).searchParams.get('client_id')),
+          },
           login: (req, form, error, render) => {
             if (error?.type === 'invalid_password') passwordGuard.invalidCredentials();
             return passwordUI.login(req, form, error, render);
@@ -637,7 +656,7 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
 
     // Call issuer to handle the request
     // OpenAuth enterprise issuer manages sessions via D1SessionAdapter and sets the __session cookie
-    const issued = await timer.stage('issuer', () => app.fetch(passwordGuard.request, env, ctx));
+    const issued = await timer.stage('issuer', () => app.fetch(withTrustedIssuerUrl(passwordGuard.request), env, ctx));
     if (pathname === '/token' && request.method === 'POST' && issued.status >= 400 && issued.status < 500) {
       const [bucket] = tokenBuckets;
       if (bucket) recordTokenRejection(routerContext, pathname, bucket.key, issued.status);
@@ -678,7 +697,7 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
     if (isPage && emailAvailable && (issuerResponse.headers.get('Content-Type') ?? '').includes('text/html')) {
       const lang = getLocaleFromRequest(request) === 'ar' ? 'ar' : 'en';
       if (signInPath && (issuerResponse.status === 200 || issuerResponse.status === 401)) {
-        const email = typeof postedEmail === 'string' ? postedEmail.trim().toLowerCase() : '';
+        const email = passwordEmail(postedEmail) ?? '';
         // A failed sign-in POST for an email without a password: show the options at once (works without JS)
         const noPassword = issuerResponse.status === 401 && !!email && !(await hasPassword(storage, email));
         const csrf = signInCsrfFor(request);
