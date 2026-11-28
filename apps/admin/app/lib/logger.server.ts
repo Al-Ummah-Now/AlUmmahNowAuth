@@ -9,6 +9,8 @@
  * logs, enable Logpush in your Cloudflare dashboard, or use D1 storage.
  */
 
+import { logText, queryKeys, redactLogValue } from '../../../../packages/ui/src/log-redaction';
+
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
 export interface LogContext {
@@ -137,7 +139,9 @@ class Logger {
     }, flushDelay);
   }
 
-  private log(level: LogLevel, message: string, context?: LogContext): void {
+  private log(level: LogLevel, rawMessage: string, rawContext?: LogContext): void {
+    const message = logText(rawMessage);
+    const context = rawContext ? redactLogValue(rawContext) as LogContext : undefined;
     const formattedMessage = this.formatMessage(level, message, context);
 
     // Write to console (captured by Cloudflare Workers logging)
@@ -181,7 +185,7 @@ class Logger {
     const url = new URL(request.url);
     this.info(`Loader: ${loaderName}`, {
       path: url.pathname,
-      search: url.search,
+      queryKeys: queryKeys(url.search),
       ...additionalContext,
     });
   }
