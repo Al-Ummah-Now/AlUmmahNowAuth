@@ -11,6 +11,7 @@
  *      What it could not remove is shown, and the person decides, before the next step.
  *   4. After `complete: true`, record it and call Auth `DELETE /account`. Auth's own row settles a lost answer.
  */
+import { redactLogValue } from '../../../packages/ui/src/log-redaction.ts';
 import type { AppEnv } from "./apps";
 import type { DeleteProgress, Leftover, StoredProgress } from "./delete-progress";
 
@@ -171,7 +172,7 @@ export async function orchestrateAccountDeletion(opts: {
   }
 
   const readFailed = (error: unknown): EraseAccountOutcome => {
-    console.error("Account deletion progress could not be read", error instanceof Error ? error.message : String(error));
+    console.error("Account deletion progress could not be read", redactLogValue(error));
     return { ok: false, status: 503, error: "progress_unavailable", started: false };
   };
   let stored: StoredProgress | null;
@@ -208,7 +209,7 @@ export async function orchestrateAccountDeletion(opts: {
       raw = await state.put(record, stored?.raw ?? null);
     }
   } catch (error) {
-    console.error("Account deletion not started: its record could not be written", error instanceof Error ? error.message : String(error));
+    console.error("Account deletion not started: its record could not be written", redactLogValue(error));
     return { ok: false, status: 503, error: "progress_unavailable", started: saved !== null };
   }
   /** This attempt made the marker: no other had one. */
@@ -307,7 +308,7 @@ export async function orchestrateAccountDeletion(opts: {
     if (settled) return { ok: true, complete: true, settled: settled.settled };
   } catch (error) {
     // The earlier record still says "started": the next attempt repeats this pass
-    console.error("Account deletion progress could not be written", error instanceof Error ? error.message : String(error));
+    console.error("Account deletion progress could not be written", redactLogValue(error));
     return { ok: false, status: 503, error: "progress_unavailable", started: true };
   }
   if (data?.complete !== true) return { ok: true, complete: false, restarted };

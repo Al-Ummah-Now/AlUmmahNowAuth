@@ -53,6 +53,7 @@ import { NAV_ICONS } from '../../../packages/ui/src/nav/aun-nav-icons.generated.
 import { applyLogLevel } from '../../../packages/ui/src/log-level.ts';
 import { readOAuthCallback } from '../../../packages/ui/src/oauth-callback.ts';
 import { protectDocument } from '../../../packages/ui/src/document-security.ts';
+import { logText, redactLogValue } from '../../../packages/ui/src/log-redaction.ts';
 import { noIndexWorker } from '../../../packages/ui/src/crawlers.ts';
 import { releaseCheckedWorker } from '../../../packages/ui/src/release-check.ts';
 import { streetResponse } from '../../../packages/ui/src/fanous-street/index.ts';
@@ -117,7 +118,7 @@ async function getFreshSession(
     client: getAuthClient(authServerUrl),
   });
   if (fresh.ok) return { session: { ...session, tokens: fresh.tokens }, lapsed: false };
-  console.info("Profile session tokens could not be refreshed; re-authorizing silently", fresh.reason);
+  console.info("Profile session tokens could not be refreshed; re-authorizing silently", logText(fresh.reason));
   await endSession(storesOf(env), token);
   return { session: null, lapsed: true };
 }
@@ -160,7 +161,7 @@ async function bestEffort(what: string, run: () => Promise<unknown>): Promise<bo
     await run();
     return true;
   } catch (error) {
-    console.error(`Account deleted, but: ${what}`, error instanceof Error ? error.message : String(error));
+    console.error(`Account deleted, but: ${what}`, redactLogValue(error));
     return false;
   }
 }
@@ -328,7 +329,7 @@ const profile = {
           },
         });
       } catch (error) {
-        console.error('Token revocation error:', error);
+        console.error('Token revocation error:', redactLogValue(error));
         return new Response(JSON.stringify({ error: 'Failed to revoke token' }), {
           status: 500,
           headers: { 'Content-Type': 'application/json' },
@@ -495,7 +496,7 @@ const profile = {
         if (!done && !session && doneNonce) done = await takeDoneProof(env.AUTH_DB, doneNonce);
       } catch (error) {
         // Not knowing must not look like "nothing has happened"
-        console.error('Account deletion state could not be read', error instanceof Error ? error.message : String(error));
+        console.error('Account deletion state could not be read', redactLogValue(error));
         unavailable = true;
       }
       const reauth = url.searchParams.get('reauth') === '1';
@@ -663,9 +664,8 @@ const profile = {
 
         return redirectWith(returnTo, createSessionCookie(sessionToken, isLocalhost), clearDeleteDoneCookie(isLocalhost));
       } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : String(error);
-        console.error('OAuth callback error:', errorMessage);
-        return redirectWith(`/?error=${encodeURIComponent(errorMessage)}`);
+        console.error('OAuth callback failed:', error instanceof Error ? logText(error.name) : 'unexpected error');
+        return redirectWith('/?error=server_error');
       }
     }
 

@@ -24,6 +24,8 @@
  * decides. The row id is the SHA-256 of the cookie value.
  */
 
+import { logText } from '../../../packages/ui/src/log-redaction.ts';
+
 export const SESSION_COOKIE = "profile_session";
 export const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;
 /** Refresh this long before the access token expires. */
@@ -340,7 +342,7 @@ async function refreshHoldingLock(
     .bind(row.id, lock)
     .run();
   if (stillValid) {
-    console.warn("Token refresh failed; current access token still valid", failure);
+    console.warn("Token refresh failed; current access token still valid", logText(failure));
     return { ok: true, tokens: tokensOf(row), refreshed: false };
   }
   return { ok: false, reason: failure };

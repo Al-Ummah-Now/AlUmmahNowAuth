@@ -180,6 +180,12 @@ describe("profile sign-in routing", () => {
     expect(res.headers.get("location")).toBe("/login?return=%2F%3Flang%3Dar");
   });
 
+  it("keeps token exchange diagnostics out of the callback redirect", async () => {
+    client.exchange.mockRejectedValueOnce(new Error("internal exchange diagnostic"));
+    const res = await get("/callback?code=c1&state=s1", `${LOGIN_COOKIE}=s1.%2F`);
+    expect(res.headers.get("location")).toBe("/?error=server_error");
+  });
+
   it("other callback errors render the page signed out (no redirect loop)", async () => {
     const res = await get(`/callback?error=access_denied&state=s1`, `${LOGIN_COOKIE}=s1.%2F`);
     expect(res.headers.get("location")).toBe("/?error=access_denied");
