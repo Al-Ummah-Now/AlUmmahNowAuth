@@ -22,6 +22,7 @@ import { normalizePasswordForm, passwordEmail } from './password-input';
 import { toAsciiDigits } from '../../../../packages/ui/src/format.ts';
 import { getClientIP } from '../rate-limit';
 import { logger } from '../logger';
+import { CARD_LANGUAGE_PATH } from '../passkeys/pages';
 import type { PasswordSignInFailure } from './bounded-audit';
 import { checkCode, releaseLoginAttempt, reserveLoginSlot } from './password-attempts';
 import {
@@ -249,9 +250,10 @@ export async function guardPasswordRequest(
 			guard.invalidCredentials = () => onSignInFailure('invalid_credentials');
 		}
 		guard.finish = async (response) => {
-			// Success redirects (to the app, or to the forced password change); a wrong
-			// password re-renders the form. Only a success gives the slot back.
-			if (response.status >= 300 && response.status < 400) {
+			// A successful password can redirect or render the after-sign-in passkey card.
+			const redirect = response.status >= 300 && response.status < 400;
+			const passkeyCard = response.status === 200 && response.headers.get('Content-Location') === CARD_LANGUAGE_PATH;
+			if (redirect || passkeyCard) {
 				// The redirect need not wait for it (#804): until it lands the slot just
 				// counts as in flight, which can only make the limit stricter
 				const release = releaseLoginAttempt(env.AUTH_DB, email).catch((error: unknown) => {
