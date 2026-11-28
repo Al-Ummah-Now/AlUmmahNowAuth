@@ -13,6 +13,7 @@ import { Storage } from '@al-ummah-now/openauth/storage/storage';
 import { authStorage, isSubjectRecord } from '../storage/auth-storage';
 import { CloudflarePatchedStorage } from '../storage/cloudflare-patched';
 import { guardPasswordRequest } from '../security/password-guard';
+import { CARD_LANGUAGE_PATH } from '../passkeys/pages';
 import { createOnSuccessHandler, type UserServiceLike } from '../handlers/auth-handlers';
 import type { RBACServiceImpl } from '@al-ummah-now/openauth/rbac/index';
 
@@ -83,7 +84,10 @@ describe('sign-in redirect does not wait for bookkeeping writes', () => {
 		expect(deferred.length).toBeGreaterThan(0);
 	});
 
-	it('the guard hands the slot release to waitUntil after a successful sign-in', async () => {
+	it.each([
+		{ status: 302, headers: new Headers() },
+		{ status: 200, headers: new Headers({ 'Content-Location': CARD_LANGUAGE_PATH }) },
+	])('the guard releases the sign-in slot through waitUntil for HTTP $status', async ({ status, headers }) => {
 		await setupDatabase();
 		const deferred: Promise<unknown>[] = [];
 		const url = new URL('https://auth.example/password/authorize');
@@ -96,8 +100,8 @@ describe('sign-in redirect does not wait for bookkeeping writes', () => {
 		const failures = () =>
 			E.AUTH_DB.prepare('SELECT failures FROM password_login_attempts WHERE email = ?').bind('slot804@example.com').first<{ failures: number }>();
 		expect((await failures())?.failures).toBe(1);
-		const res = await guard.finish(new Response(null, { status: 302 }));
-		expect(res.status).toBe(302);
+		const res = await guard.finish(new Response(null, { status, headers }));
+		expect(res.status).toBe(status);
 		expect(deferred).toHaveLength(1);
 		await Promise.all(deferred);
 		expect((await failures())?.failures).toBe(0);
