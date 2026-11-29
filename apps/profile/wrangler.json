@@ -6,6 +6,8 @@
   "version_metadata": { "binding": "CF_VERSION_METADATA" },
   "workers_dev": true,
   "kv_namespaces": [
+
+    { "binding": "APP_CONFIG", "id": "47795bc1c41f4ab18807ed4630e10607" },
     {
       "binding": "AUTH_STORAGE",
       "id": "c3f796d40db8420c920aef1ce10a7f13"
@@ -65,6 +67,8 @@
         }
       ],
       "kv_namespaces": [
+
+        { "binding": "APP_CONFIG", "id": "d8ffc8e11e3f418c8745a899745a8245" },
         {
           "binding": "AUTH_STORAGE",
           "id": "72435739e09d455db7f80820b0eab79c"

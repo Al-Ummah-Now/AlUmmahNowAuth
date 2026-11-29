@@ -21,6 +21,7 @@ declare global {
   type BlobPart = ArrayBuffer | ArrayBufferView | Blob | string;
 
   interface Env {
+    APP_CONFIG?: KVNamespace;
     AUTH_STORAGE: KVNamespace;
     /** "warn" on QA/stage: console lines below it are dropped (packages/ui/src/log-level.ts) */
     LOG_LEVEL?: string;
