@@ -1,3 +1,4 @@
+import { writeFreezeResponse } from './write-freeze';
 import { createClient } from "@al-ummah-now/openauth/client";
 import { createSubjects } from "@al-ummah-now/openauth/subject";
 import { generatePKCE } from "@al-ummah-now/openauth/pkce";
@@ -74,6 +75,7 @@ const subjects = createSubjects({
 });
 
 interface Env {
+  APP_CONFIG?: KVNamespace;
   /** Sessions from before PF-1 (read once, then copied to D1) */
   AUTH_STORAGE: KVNamespace;
   /** The auth D1 database: sessions (`app_sessions`) */
@@ -248,6 +250,8 @@ const INVALID_STATE_PAGE = `<!DOCTYPE html>
 
 const profile = {
   async fetch(request: Request, env: Env, _ctx: ExecutionContext): Promise<Response> {
+    const freeze = await writeFreezeResponse(request, env.APP_CONFIG);
+    if (freeze) return freeze;
     const alias = aliasRedirect(request.url, env.APP_URL);
     if (alias) return alias;
 

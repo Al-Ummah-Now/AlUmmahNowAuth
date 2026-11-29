@@ -12,6 +12,8 @@
     }
   ],
   "kv_namespaces": [
+
+    { "binding": "APP_CONFIG", "id": "e6d4ea29c0414fc4aecaf67d6da215d5" },
     {
       "binding": "AUTH_STORAGE",
       "id": "14fd32ab385b496c88b5dba88c2492ea"

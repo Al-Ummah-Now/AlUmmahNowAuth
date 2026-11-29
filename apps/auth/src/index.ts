@@ -1,3 +1,4 @@
+import { writeFreezeResponse } from './write-freeze';
 import { ageBandClaims, ageBandClaimsSupported } from './birth-date/band';
 import { Hono } from "hono";
 import { roleAdminRoutes } from './custom/role-admin-routes';
@@ -133,6 +134,8 @@ function healthResponse(method: string): Response {
 
 const worker = {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    const freeze = await writeFreezeResponse(request, env.APP_CONFIG);
+    if (freeze) return freeze;
     applyLogLevel(env.LOG_LEVEL, true);
     const requestId = resolveRequestId(request);
     const { pathname } = new URL(request.url);
