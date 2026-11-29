@@ -1,4 +1,5 @@
 {
+  "Write-freeze status and user-facing messages": "حالة إيقاف الكتابة والرسائل الموجهة للمستخدمين",
   "1 to 100, 50 by default": "من {N1} إلى {N100}، والافتراضي {N50}",
   "8 to 128 characters": "من {N8} أحرف إلى {N128} حرفًا",
   "A JSON Web Key Set": "مجموعة مفاتيح بصيغة JSON",
