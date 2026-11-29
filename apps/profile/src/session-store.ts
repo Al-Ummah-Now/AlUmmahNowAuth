@@ -112,8 +112,8 @@ function insertRow(db: D1Database, id: string, session: StoredSession, nowMs: nu
     .run();
 }
 
-/** A session from before PF-1, still in KV: copied into D1 unless logged out, corrupt or expired. */
-async function adoptKvSession(stores: SessionStores, token: string, id: string, nowMs: number): Promise<SessionRow | null> {
+/** Read a session from before PF-1 that still lives in KV. */
+async function readLegacySession(stores: SessionStores, token: string, nowMs: number): Promise<StoredSession | null> {
   const [raw, revoked] = await Promise.all([stores.kv.get(sessionKey(token)), stores.kv.get(revokedKey(token))]);
   if (!raw || revoked !== null) return null;
   let session: StoredSession;
@@ -125,6 +125,21 @@ async function adoptKvSession(stores: SessionStores, token: string, id: string, 
   if (!session?.user || !session.tokens?.access) return null;
   const expiresAt = Date.parse(session.expiresAt);
   if (!Number.isFinite(expiresAt) || expiresAt <= nowMs) return null;
+  return session;
+}
+
+/** Read a live session without adopting legacy entries or updating revocation state. */
+export async function getReadOnlySession(stores: SessionStores, token: string): Promise<StoredSession | null> {
+  const nowMs = Date.now();
+  const row = await readRow(stores.db, await sessionId(token));
+  if (!row) return readLegacySession(stores, token, nowMs);
+  if (row.revoked_at !== null || row.expires_at <= nowMs || await stores.kv.get(revokedKey(token)) !== null) return null;
+  return rowToSession(row);
+}
+
+async function adoptKvSession(stores: SessionStores, token: string, id: string, nowMs: number): Promise<SessionRow | null> {
+  const session = await readLegacySession(stores, token, nowMs);
+  if (!session) return null;
   // DO NOTHING: a concurrent first read (or a logout) already decided
   await insertRow(stores.db, id, session, nowMs, true);
   return readRow(stores.db, id);

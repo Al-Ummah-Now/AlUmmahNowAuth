@@ -1,4 +1,4 @@
-import { writeFreezeResponse } from './write-freeze';
+import { writeFreezeActive, writeFreezeResponse } from './write-freeze';
 import { createClient } from "@al-ummah-now/openauth/client";
 import { createSubjects } from "@al-ummah-now/openauth/subject";
 import { generatePKCE } from "@al-ummah-now/openauth/pkce";
@@ -39,6 +39,7 @@ import {
   createSession as createStoredSession,
   endSession,
   ensureFreshTokens,
+  getReadOnlySession,
   getSession as getStoredSession,
   sessionId,
   sessionOwner,
@@ -109,8 +110,12 @@ async function getFreshSession(
   request: Request,
   env: Env,
   authServerUrl: string,
+  readOnly?: boolean,
 ): Promise<{ session: StoredSession | null; lapsed: boolean }> {
   const token = sessionTokenOf(request);
+  if (token && (readOnly ?? await writeFreezeActive(env.APP_CONFIG))) {
+    return { session: await getReadOnlySession(storesOf(env), token), lapsed: false };
+  }
   const session = await getStoredSession(storesOf(env), token);
   if (!session || !token) return { session: null, lapsed: false };
   const fresh = await ensureFreshTokens({
@@ -474,7 +479,8 @@ const profile = {
       if (!(await accountDeletionOn(env.AUTH_DB))) return new Response('Not Found', { status: 404 });
       const locale = pickLocale(request);
       const sessionToken = sessionTokenOf(request);
-      const { session, lapsed } = await getFreshSession(request, env, authServerUrl);
+      const readOnly = await writeFreezeActive(env.APP_CONFIG);
+      const { session, lapsed } = await getFreshSession(request, env, authServerUrl, readOnly);
       const doneNonce = readCookie(request.headers.get('Cookie'), DELETE_DONE_COOKIE);
       let done: DoneProof | null = null;
       let progress: DeleteProgress | null = null;
@@ -491,13 +497,15 @@ const profile = {
             const proof = doneProofOf(progress);
             done = proof;
             endedHere = true;
-            await bestEffort('its progress record stays', () => settleDeleteProgress(env.AUTH_DB, owner, proof));
-            if (session && sessionToken) await bestEffort('the profile session could not be ended', () => endSession(storesOf(env), sessionToken));
+            if (!readOnly) {
+              await bestEffort('its progress record stays', () => settleDeleteProgress(env.AUTH_DB, owner, proof));
+              if (session && sessionToken) await bestEffort('the profile session could not be ended', () => endSession(storesOf(env), sessionToken));
+            }
           }
           // Restored by staff after a finished deletion: nothing is under way
           if (progress?.stage === 'deleted') progress = null;
         }
-        if (!done && !session && doneNonce) done = await takeDoneProof(env.AUTH_DB, doneNonce);
+        if (!readOnly && !done && !session && doneNonce) done = await takeDoneProof(env.AUTH_DB, doneNonce);
       } catch (error) {
         // Not knowing must not look like "nothing has happened"
         console.error('Account deletion state could not be read', redactLogValue(error));
@@ -529,7 +537,7 @@ const profile = {
         'Vary': 'Cookie',
       });
       if (endedHere) headers.append('Set-Cookie', clearSessionCookie(isLocalhost));
-      if (doneNonce && !unavailable) headers.append('Set-Cookie', clearDeleteDoneCookie(isLocalhost));
+      if (!readOnly && doneNonce && !unavailable) headers.append('Set-Cookie', clearDeleteDoneCookie(isLocalhost));
       if (reauth && accountHere && !done && !unavailable) headers.append('Set-Cookie', deleteForCookie(accountHere, isLocalhost));
       // Said or settled once
       else if (deletionFor && session && !unavailable) headers.append('Set-Cookie', deleteForCookie('', isLocalhost));

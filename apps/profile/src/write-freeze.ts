@@ -9,6 +9,16 @@ export interface FreezeConfig {
   get(key: string): Promise<string | null>;
 }
 
+export async function writeFreezeActive(config?: FreezeConfig): Promise<boolean> {
+  try {
+    const value = await config?.get(WRITE_FREEZE_KEY);
+    // Unknown values are treated as on so a malformed flag cannot admit a write.
+    return value != null && value !== 'off';
+  } catch {
+    return true;
+  }
+}
+
 export async function writeFreezeResponse(request: Request, config?: FreezeConfig): Promise<Response | undefined> {
   const path = new URL(request.url).pathname;
   const probe = request.method === 'GET' && path === '/public/maintenance';
@@ -16,14 +26,7 @@ export async function writeFreezeResponse(request: Request, config?: FreezeConfi
   const mutatingRead = /^\/(?:logout|callback)(?:\/|$)/.test(path);
   if (!probe && safeMethod && !mutatingRead) return undefined;
   const headers = {'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*'};
-  let active: boolean;
-  try {
-    const value = await config?.get(WRITE_FREEZE_KEY);
-    // Unknown values are treated as on so a malformed flag cannot admit a write.
-    active = value != null && value !== 'off';
-  } catch {
-    active = true;
-  }
+  const active = await writeFreezeActive(config);
   if (probe) return Response.json({active, messages: writeFreezeMessage}, {headers});
   if (active) {
     const locale = request.headers.get('X-App-Locale') ?? request.headers.get('Accept-Language') ?? '';

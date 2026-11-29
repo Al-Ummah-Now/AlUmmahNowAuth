@@ -200,6 +200,18 @@ describe("profile sign-in routing", () => {
     expect(client.refresh).not.toHaveBeenCalled();
   });
 
+  it("serves the profile without refreshing or ending the session during maintenance", async () => {
+    const access = jwt(NOW_S + 30);
+    const cookie = await seedSession(access);
+    const response = await worker.fetch(new Request(APP, { headers: { Cookie: cookie } }), {
+      ...env(),
+      APP_CONFIG: { get: async () => "on" },
+    } as never, {} as ExecutionContext);
+    expect(response.status).toBe(200);
+    expect(client.refresh).not.toHaveBeenCalled();
+    expect((await stored("sid-1"))?.tokens).toEqual({ access, refresh: "r0" });
+  });
+
   it("refreshes the access token before it expires and keeps the session", async () => {
     const next = jwt(NOW_S + 900, "new");
     client.refresh.mockResolvedValue({ err: false, tokens: { access: next, refresh: "r1" } });
