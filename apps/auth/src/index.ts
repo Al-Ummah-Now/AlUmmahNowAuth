@@ -395,9 +395,10 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
     // /password/register and /password/change routes, and a staff member's
     // first passkey (utils/email-availability.ts). Read by the router
     // (passkeys), the password routes below and the after-sign-in card.
-    const emailAvailable = await isEmailAvailable(env);
     const { pathname } = url;
     const path = routedPath(pathname);
+    const isTokenEndpoint = /^\/token(?:\/(?:introspect|revoke))?\/?$/.test(path);
+    const emailAvailable = !isTokenEndpoint && await isEmailAvailable(env);
     if (request.method === 'GET' && path.replace(/\/+$/, '') === '/authorize' && invalidAuthorizeInput(url.searchParams)) {
       return addSecurityHeaders(Response.json({ error: 'invalid_request' }, { status: 400 }), isProduction);
     }
@@ -426,7 +427,7 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
       return routedResponse;
     }
 
-    if (request.method === 'POST' && /^\/token(?:\/(?:introspect|revoke))?\/?$/.test(path)) {
+    if (request.method === 'POST' && isTokenEndpoint) {
       const error = await tokenInputError(request);
       if (error) return addSecurityHeaders(Response.json({ error }, { status: 400, headers: { 'Cache-Control': 'no-store' } }), isProduction);
     }
@@ -503,7 +504,8 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
     // if it is published, else the client's default (known at /authorize), else
     // Auth's default. Token and API calls skip the lookup.
     const issuerOrigin = assetBaseOf(env, url);
-    const isPage = wantsPage(request);
+    // OAuth clients send form-encoded POSTs, just like browser forms.
+    const isPage = !isTokenEndpoint && wantsPage(request);
     const theme = isPage
       ? (await timer.stage('theme', () => resolveRequestTheme(new ThemeStore(env.AUTH_DB, env.AUTH_THEMES), {
           requested: requestedTheme(url),
