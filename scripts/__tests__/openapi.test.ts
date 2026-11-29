@@ -238,6 +238,10 @@ const LITERALS: Record<string, Record<string, string[]>> = {
 	'utils/preview-redirects.ts': { '/authorize': DISPATCH },
 	'utils/request-timing.ts': { '/^\\/(authorize|token|password\\/|code\\/|session\\/|select-account|activate|device)/': DISPATCH },
 	'utils/site-redirects.ts': { '/authorize': DISPATCH },
+	'write-freeze.ts': {
+		'/^\\/(?:authorize|logout|callback)(?:\\/|$)|\\/callback(?:\\/|$)/': DISPATCH,
+		'/public/maintenance': ops('GET /public/maintenance'),
+	},
 };
 
 /** The pathname literals of one file. */

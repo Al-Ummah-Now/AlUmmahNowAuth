@@ -3093,6 +3093,38 @@
         "security": []
       }
     },
+    "/public/maintenance": {
+      "get": {
+        "operationId": "getWriteFreezeStatus",
+        "summary": "Read the Auth write-freeze status",
+        "x-audience": "admin",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Write-freeze status and user-facing messages",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["active", "messages"],
+                  "properties": {
+                    "active": { "type": "boolean" },
+                    "messages": {
+                      "type": "object",
+                      "required": ["en", "ar"],
+                      "properties": {
+                        "en": { "type": "string" },
+                        "ar": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [

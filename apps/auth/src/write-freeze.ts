@@ -14,7 +14,7 @@ export async function writeFreezeResponse(request: Request, config?: FreezeConfi
   const probe = request.method === 'GET' && path === '/public/maintenance';
   const safeMethod = ['GET', 'HEAD', 'OPTIONS'].includes(request.method);
   const mutatingRead = /^\/(?:authorize|logout|callback)(?:\/|$)|\/callback(?:\/|$)/.test(path);
-  if (!probe && safeMethod && !mutatingRead) return;
+  if (!probe && safeMethod && !mutatingRead) return undefined;
   const headers = {'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*'};
   let active: boolean;
   try {
@@ -32,4 +32,5 @@ export async function writeFreezeResponse(request: Request, config?: FreezeConfi
       success: false, error: message, code: 'maintenance', message, messages: writeFreezeMessage,
     }, {status: 503, headers: {...headers, 'Retry-After': '120'}});
   }
+  return undefined;
 }
