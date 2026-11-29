@@ -4,6 +4,7 @@
   "main": "src/index.ts",
   "version_metadata": { "binding": "CF_VERSION_METADATA" },
   "kv_namespaces": [
+    { "binding": "APP_CONFIG", "id": "local-app-config" },
     {
       "binding": "AUTH_STORAGE",
       "id": "local-auth-storage"
