@@ -116,6 +116,17 @@ export async function revokeUser(
 	return entry;
 }
 
+type GlobalRevocationRow = {
+	revoked_before: number | null;
+	reason: RevocationReason | null;
+	updated_at: number | null;
+};
+
+function latestGlobalRevocation(row: GlobalRevocationRow | null, kvEntry: RevocationEntry | null): RevocationEntry | null {
+	if (row?.revoked_before == null || row.updated_at == null || (kvEntry?.before ?? 0) > row.revoked_before) return kvEntry;
+	return { v: REVOCATION_ENTRY_VERSION, before: row.revoked_before, reason: row.reason ?? undefined, updatedAt: row.updated_at };
+}
+
 /**
  * The revocation the refresh path must honour: the D1 entry (current in every
  * location), or the KV entry when it is later (written before D1 had one).
@@ -126,15 +137,10 @@ export async function readRevocationForRefresh(stores: RevocationStores, userId:
 		stores.db
 			?.prepare('SELECT revoked_before, reason, updated_at FROM user_revocations WHERE user_id = ?1')
 			.bind(userId)
-			.first<{ revoked_before: number; reason: RevocationReason | null; updated_at: number }>() ?? null,
+			.first<GlobalRevocationRow>() ?? null,
 		readRevocation(stores.kv, userId),
 	]);
-	const d1Entry: RevocationEntry | null = row
-		? { v: REVOCATION_ENTRY_VERSION, before: row.revoked_before, reason: row.reason ?? undefined, updatedAt: row.updated_at }
-		: null;
-	if (!d1Entry) return kvEntry;
-	if (!kvEntry || (kvEntry.before ?? 0) <= (d1Entry.before ?? 0)) return d1Entry;
-	return kvEntry;
+	return latestGlobalRevocation(row, kvEntry);
 }
 
 export interface TokenTimes {
@@ -219,16 +225,27 @@ export async function revokeScope(
 	return before;
 }
 
-/** The latest `before` among the given scope keys (primary-key lookups), or undefined. */
-export async function readScopedRevocation(db: D1Database | undefined, scopeKeys: string[]): Promise<number | undefined> {
+/**
+ * Read user-wide and scoped D1 revocations in one round trip. The legacy KV
+ * lookup still runs alongside D1 and its timestamp wins if it is newer.
+ */
+export async function readRefreshRevocations(stores: RevocationStores, userId: string | undefined, scopeKeys: string[]) {
 	const keys = [...new Set(scopeKeys.filter(Boolean))];
-	if (!db || keys.length === 0) return undefined;
-	const { results } = await db
-		.prepare(`SELECT MAX(revoked_before) AS before FROM scoped_revocations WHERE scope_key IN (${keys.map((_, i) => `?${i + 1}`).join(', ')})`)
-		.bind(...keys)
-		.all<{ before: number | null }>();
-	const before = results?.[0]?.before;
-	return typeof before === 'number' ? before : undefined;
+	if (!stores.db || !keys.length) {
+		return { global: await readRevocationForRefresh(stores, userId ?? ''), scoped: undefined };
+	}
+
+	const [row, kvEntry] = await Promise.all([
+		stores.db
+			.prepare(`SELECT u.revoked_before, u.reason, u.updated_at, s.scoped_before
+				FROM (SELECT MAX(revoked_before) AS scoped_before FROM scoped_revocations
+					WHERE scope_key IN (${keys.map(() => '?').join(', ')})) s
+				LEFT JOIN user_revocations u ON u.user_id = ?`)
+			.bind(...keys, userId ?? null)
+			.first<GlobalRevocationRow & { scoped_before: number | null }>(),
+		readRevocation(stores.kv, userId ?? ''),
+	]);
+	return { global: latestGlobalRevocation(row, kvEntry), scoped: row?.scoped_before ?? undefined };
 }
 
 /** The scope keys a refresh token answers to: its session, its install and its client. */
