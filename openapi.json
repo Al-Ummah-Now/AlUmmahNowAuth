@@ -3097,7 +3097,9 @@
       "get": {
         "operationId": "getWriteFreezeStatus",
         "summary": "Read the Auth write-freeze status",
-        "x-audience": "admin",
+        "x-summary-ar": "قراءة حالة إيقاف الكتابة في المصادقة",
+        "tags": ["Status"],
+        "x-audience": "public",
         "security": [],
         "responses": {
           "200": {
