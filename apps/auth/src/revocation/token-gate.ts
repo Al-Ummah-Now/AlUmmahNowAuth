@@ -32,7 +32,7 @@
 import { joinKey, type StorageAdapter } from '@al-ummah-now/openauth/storage/storage';
 import { loadRefreshToken, refreshKey, removeRefreshToken } from '@al-ummah-now/openauth/refresh-token';
 import { logger } from '../logger';
-import { isRevoked, readRevocationForRefresh, readScopedRevocation, refreshScopeKeys } from './revocation-list';
+import { isRevoked, readRefreshRevocations, refreshScopeKeys } from './revocation-list';
 import { isRefusedAccountState, readAccountState } from '../security/account-status';
 
 interface TokenRecord {
@@ -131,9 +131,9 @@ export function guardIssuerStorage(storage: StorageAdapter, guard: IssuerStorage
 		if (!value || !GUARDED.has(key[0] ?? '')) return value;
 		if (key[0] === 'oauth:refresh' && (guard.revocations || guard.revocationsDb)) {
 			const userId = value.properties?.id;
-			const entry = userId
-				? await readRevocationForRefresh({ kv: guard.revocations, db: guard.revocationsDb }, userId)
-				: null;
+			const { global: entry, scoped } = await readRefreshRevocations(
+				{ kv: guard.revocations, db: guard.revocationsDb }, userId, refreshScopeKeys(value, userId)
+			);
 			const authTime = typeof value.authTime === 'number' ? Math.floor(value.authTime / 1000) : undefined;
 			if (entry && isRevoked(entry, { authTime })) {
 				await remove();
@@ -141,7 +141,6 @@ export function guardIssuerStorage(storage: StorageAdapter, guard: IssuerStorage
 				return undefined;
 			}
 			// One device, install or client signed out (#442, #277, #363)
-			const scoped = await readScopedRevocation(guard.revocationsDb, refreshScopeKeys(value, userId));
 			if (scoped !== undefined && isRevoked({ v: 1, before: scoped, updatedAt: 0 }, { authTime })) {
 				await remove();
 				logger.info('[revocation] Refused a refresh token of a signed-out device or install', { userId });
@@ -157,6 +156,9 @@ export function guardIssuerStorage(storage: StorageAdapter, guard: IssuerStorage
 	}
 
 	const atomic = storage.atomic;
+	// The issuer passes the same record to replace() after checking it. Keep
+	// the D1 original so the TTL-capped copy still has an atomic comparison.
+	const observed = new WeakMap<TokenRecord, { key: string; raw: TokenRecord; cappedJson: string }>();
 	return {
 		...storage,
 		// Codes and refresh tokens live in the atomic store (D1): guard them there too
@@ -174,7 +176,11 @@ export function guardIssuerStorage(storage: StorageAdapter, guard: IssuerStorage
 								});
 								return undefined;
 							}
-							return check(key, value, () => atomic.remove(key));
+							const checked = await check(key, value, () => atomic.remove(key));
+							if (value && checked && typeof checked === 'object' && GUARDED.has(key[0] ?? '')) {
+								observed.set(checked, { key: joinKey(key), raw: value, cappedJson: JSON.stringify(checked) });
+							}
+							return checked;
 						},
 						// The device_code grant takes the approved record once, then mints tokens
 						// from its grant: a suspended account's approval answers access_denied
@@ -192,6 +198,10 @@ export function guardIssuerStorage(storage: StorageAdapter, guard: IssuerStorage
 						// TTL cap: compare against the stored value that caps to it
 						async replace(key: string[], expected: unknown, value: unknown, expiry?: Date) {
 							if (GUARDED.has(key[0] ?? '')) {
+								const seen = expected && typeof expected === 'object' ? observed.get(expected as TokenRecord) : undefined;
+								if (seen && seen.key === joinKey(key) && seen.cappedJson === JSON.stringify(expected)) {
+									return atomic.replace(key, seen.raw, value, expiry);
+								}
 								const raw = (await atomic.get(key)) as TokenRecord | undefined;
 								if (raw && JSON.stringify(capTtl(raw, guard.accessTtl, guard.refreshTtl)) === JSON.stringify(expected)) expected = raw;
 							}

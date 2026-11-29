@@ -2,7 +2,7 @@
  * #437: the token revocation list, the refresh-token gate in front of the
  * issuer, POST /token/revoke and POST /account/sign-out-all.
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { env, createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { generateKeyPair, exportSPKI, SignJWT } from 'jose';
 import { Storage } from '@al-ummah-now/openauth/storage/storage';
@@ -15,10 +15,14 @@ import { authStorage } from '../storage/auth-storage';
 import { loadRefreshToken } from '@al-ummah-now/openauth/refresh-token';
 import {
 	REVOCATION_TTL_SECONDS,
+	clientScopeKey,
 	isRevoked,
+	readRefreshRevocations,
 	readRevocation,
 	readRevocationForRefresh,
 	revocationKey,
+	revokeScope,
+	sessionScopeKey,
 	revokeUser,
 	type RevocationEntry,
 } from '../revocation/revocation-list';
@@ -199,6 +203,24 @@ describe('issuer storage guard', () => {
 		expect((await atomic.get(['oauth:code', 'd1c'])).ttl.access).toBe(900);
 	});
 
+	it.each([900, 2_592_000])('uses the original D1 compare value without rereading a refresh token (TTL %i)', async (access) => {
+		const raw = authStorage(E);
+		const db = Storage.atomic(raw);
+		const get = vi.spyOn(raw.atomic!, 'get');
+		const key = refreshKey('compare-original');
+		const guarded = Storage.atomic(guardIssuerStorage(raw, { accessTtl: 900 }));
+		await db.set(key, record(nowS(), access));
+		const seen = await guarded.get(key);
+		expect(seen.ttl.access).toBe(900);
+		expect(await guarded.replace(key, seen, { ...seen, timeUsed: 1 })).toBe(true);
+		expect(get).toHaveBeenCalledTimes(1);
+
+		// Another isolate can win the D1 CAS. A stale original must still lose.
+		expect(await guarded.replace(key, seen, { ...seen, timeUsed: 2 })).toBe(false);
+		expect(get).toHaveBeenCalledTimes(1);
+		expect(await db.get(key)).toMatchObject({ timeUsed: 1 });
+	});
+
 	it('AU-4: a revocation only in D1 refuses a refresh token read from the atomic store', async () => {
 		await E.AUTH_DB.prepare('CREATE TABLE IF NOT EXISTS openauth_atomic (key TEXT PRIMARY KEY, value TEXT NOT NULL, expires_at INTEGER)').run();
 		await E.AUTH_DB.prepare('DELETE FROM user_revocations').run();
@@ -278,6 +300,26 @@ describe('AU-4: the refresh path reads revocations from D1', () => {
 		// A later write with an earlier clock never shortens it
 		await revokeUser({ db: E.AUTH_DB }, 'usr_au4', 'sign_out_all', t - 3_600_000);
 		expect((await readRevocationForRefresh({ db: E.AUTH_DB }, 'usr_au4'))!.before).toBe(t / 1000 + 1);
+	});
+
+	it('reads the newest legacy global revocation and the maximum matching scope in one D1 query', async () => {
+		const { kv } = memoryKv();
+		const userId = 'usr_au4';
+		const t = Date.UTC(2026, 10, 9, 12, 0, 0);
+		const sid = sessionScopeKey('worker-refresh-fixture');
+		const client = clientScopeKey(userId, 'web');
+		await revokeUser({ db: E.AUTH_DB }, userId, 'sign_out_all', t);
+		await revokeUser({ kv }, userId, 'password_changed', t + 60_000);
+		await revokeScope({ db: E.AUTH_DB }, sid, 'device_signed_out', t + 10_000);
+		await revokeScope({ db: E.AUTH_DB }, client, 'client_signed_out', t + 20_000);
+
+		const prepare = vi.fn((sql: string) => E.AUTH_DB.prepare(sql));
+		const db = { prepare } as unknown as D1Database;
+		expect(await readRefreshRevocations({ db, kv }, userId, [sid, client, client])).toMatchObject({
+			global: { before: t / 1000 + 61, reason: 'password_changed' },
+			scoped: t / 1000 + 21,
+		});
+		expect(prepare).toHaveBeenCalledTimes(1);
 	});
 
 	it('revocations written to KV before D1 had them still count, and the later of the two wins', async () => {
