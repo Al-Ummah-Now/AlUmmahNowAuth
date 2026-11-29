@@ -20,6 +20,7 @@ import { refreshKey } from '@al-ummah-now/openauth/refresh-token';
 import { DEFAULT_REFRESH_TOKEN_TTL } from '../revocation/token-gate';
 import { ScryptHasher } from '@al-ummah-now/openauth/provider/password';
 import { createRefreshCheck } from '../handlers/refresh-check';
+import { invalidateThemeSettings } from '../themes/runtime';
 
 const ISSUER = 'http://localhost:3301';
 const EMAIL = 'refresh-roles@example.com';
@@ -28,12 +29,13 @@ const E = env as unknown as Env;
 
 class Browser {
 	jar = new Map<string, string>();
+	constructor(private readonly bindings: Env = E) {}
 	async fetch(path: string, init: RequestInit = {}) {
 		const headers = new Headers(init.headers);
 		headers.set('host', new URL(ISSUER).host);
 		headers.set('cookie', [...this.jar].map(([k, v]) => `${k}=${v}`).join('; '));
 		const ctx = createExecutionContext();
-		const res = await worker.fetch(new Request(new URL(path, ISSUER), { ...init, headers, redirect: 'manual' }), E, ctx);
+		const res = await worker.fetch(new Request(new URL(path, ISSUER), { ...init, headers, redirect: 'manual' }), this.bindings, ctx);
 		await waitOnExecutionContext(ctx);
 		for (const c of res.headers.getSetCookie()) {
 			const [pair] = c.split(';');
@@ -132,6 +134,27 @@ describe('refresh recomputes roles (worker)', () => {
 			.run();
 		const storage = CloudflarePatchedStorage({ namespace: E.AUTH_STORAGE });
 		await Storage.set(storage, ['email', EMAIL, 'password'], await ScryptHasher().hash(PASSWORD));
+	});
+
+	it('exchanges a refresh token without loading sign-in page settings', async () => {
+		const first = await new Browser().signIn();
+		let emailAvailabilityReads = 0;
+		const browser = new Browser({
+			...E,
+			RESEND_API_KEY: { get: async () => { emailAvailabilityReads++; return ''; } },
+		} as unknown as Env);
+		invalidateThemeSettings();
+		// The web ticket route sends this form without an Accept header.
+		const response = await browser.fetch('/token', {
+			method: 'POST',
+			headers: { 'content-type': 'application/x-www-form-urlencoded' },
+			body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: first.refresh_token }),
+		});
+		expect(response.status).toBe(200);
+		expect(await response.json()).toMatchObject({ access_token: expect.any(String), refresh_token: expect.any(String) });
+		expect(response.headers.get('server-timing')).toMatch(/(?:^|, )issuer;dur=/);
+		expect(response.headers.get('server-timing')).not.toMatch(/(?:^|, )theme;dur=/);
+		expect(emailAvailabilityReads).toBe(0);
 	});
 
 	it('#419: a refresh token lives 30 days from its last use, renewed by every refresh', async () => {
