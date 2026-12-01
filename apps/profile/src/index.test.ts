@@ -11,7 +11,8 @@ import { getSession, sessionId } from "./session-store";
 import { STREET_CSS_PATH, STREET_JS_PATH, STREET_START_JS } from "../../../packages/ui/src/fanous-street/index.ts";
 
 const client = { exchange: vi.fn(), verify: vi.fn(), refresh: vi.fn() };
-vi.mock("@al-ummah-now/openauth/client", () => ({ createClient: () => client }));
+const clearClientCache = vi.fn();
+vi.mock("@al-ummah-now/openauth/client", () => ({ createClient: () => client, clearClientCache }));
 
 const { default: worker } = await import("./index");
 
@@ -145,6 +146,35 @@ describe("profile sign-in routing", () => {
     expect((await stored(sid))?.user).toEqual(USER);
     expect(setCookies(res).some((c) => c.startsWith(`${LOGIN_COOKIE}=;`))).toBe(true);
     expect(await stored("old-sid")).toBeNull();
+  });
+
+  // AlUmmahNow#2199: the JWKS load this request awaited belonged to another, finished request
+  it("callback: a key fetch left by a finished request is dropped and the token verified again", async () => {
+    const login = await get("/login");
+    const state = new URL(login.headers.get("location")!).searchParams.get("state")!;
+    client.exchange.mockResolvedValue({ err: false, tokens: { access: jwt(NOW_S + 900), refresh: "r0" } });
+    client.verify
+      .mockRejectedValueOnce(new Error("This promise was created by a request that has since ended, so it can never settle."))
+      .mockResolvedValueOnce({ subject: { type: "user", properties: USER } });
+    clearClientCache.mockReset();
+
+    const res = await get(`/callback?code=c1&state=${state}`, cookiePair(login, LOGIN_COOKIE)!);
+    expect(res.headers.get("location")).toBe("/");
+    expect(cookiePair(res, "profile_session")).not.toBeNull();
+    expect(clearClientCache).toHaveBeenCalledTimes(1);
+    expect(client.verify).toHaveBeenCalledTimes(2);
+  });
+
+  it("callback: any other verify failure is not retried", async () => {
+    const login = await get("/login");
+    const state = new URL(login.headers.get("location")!).searchParams.get("state")!;
+    client.exchange.mockResolvedValue({ err: false, tokens: { access: jwt(NOW_S + 900), refresh: "r0" } });
+    client.verify.mockRejectedValueOnce(new Error("Failed to fetch https://auth/.well-known/jwks.json: 503"));
+    clearClientCache.mockReset();
+    const res = await get(`/callback?code=c1&state=${state}`, cookiePair(login, LOGIN_COOKIE)!);
+    expect(res.headers.get("location")).toBe("/?error=server_error");
+    expect(clearClientCache).not.toHaveBeenCalled();
+    expect(client.verify).toHaveBeenCalledTimes(1);
   });
 
   describe("callback state check (login CSRF)", () => {
