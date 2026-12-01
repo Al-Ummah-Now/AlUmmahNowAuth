@@ -49,9 +49,9 @@
   },
   "dependencies": {
     "@al-ummah-now/openauth": "1.2.4",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "jose": "^6.2.18",
-    "resend": "^6.39.0",
+    "resend": "^6.41.0",
     "valibot": "^1.4.2"
   },
   "devDependencies": {
