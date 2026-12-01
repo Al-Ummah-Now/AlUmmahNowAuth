@@ -1,5 +1,6 @@
 import { writeFreezeActive, writeFreezeResponse } from './write-freeze';
-import { createClient } from "@al-ummah-now/openauth/client";
+import { clearClientCache, createClient } from "@al-ummah-now/openauth/client";
+import { withCrossRequestRetry } from "./cross-request-retry";
 import { createSubjects } from "@al-ummah-now/openauth/subject";
 import { generatePKCE } from "@al-ummah-now/openauth/pkce";
 import * as v from "valibot";
@@ -189,7 +190,8 @@ function getAuthClient(authServerUrl: string) {
   const now = Date.now();
   const hit = authClients.get(authServerUrl);
   if (hit && now - hit.createdAt < AUTH_CLIENT_TTL_MS && now >= hit.createdAt) return hit.client;
-  const client = createClient({ clientID: PROFILE_CLIENT_ID, issuer: authServerUrl });
+  // A key fetch another (finished) request started cannot settle here: drop it and verify again
+  const client = withCrossRequestRetry(createClient({ clientID: PROFILE_CLIENT_ID, issuer: authServerUrl }), clearClientCache);
   authClients.set(authServerUrl, { client, createdAt: now });
   return client;
 }

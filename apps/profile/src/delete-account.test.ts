@@ -28,7 +28,7 @@ import { FakeKV, NOW_MS, NOW_S, fakeD1 } from "./test-helpers";
 import { getSession, sessionId } from "./session-store";
 
 const client = { exchange: vi.fn(), verify: vi.fn(), refresh: vi.fn() };
-vi.mock("@al-ummah-now/openauth/client", () => ({ createClient: () => client }));
+vi.mock("@al-ummah-now/openauth/client", () => ({ createClient: () => client, clearClientCache: vi.fn() }));
 
 const { default: worker } = await import("./index");
 
