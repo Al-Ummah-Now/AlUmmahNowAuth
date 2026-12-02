@@ -1,4 +1,4 @@
-import { writeFreezeResponse } from './write-freeze';
+import { maintenanceResponse, writeFreezeActive, writeFreezeResponse } from './write-freeze';
 import { ageBandClaims, ageBandClaimsSupported } from './birth-date/band';
 import { Hono } from "hono";
 import { roleAdminRoutes } from './custom/role-admin-routes';
@@ -65,6 +65,7 @@ import { resolveUserDisplayName } from "../../../packages/ui/src/display-name.ts
 import { tenantCustomDomains } from "./utils/tenant-domains";
 import { guardIssuerStorage, handleTokenRevoke, parseAccessTtl, parseRefreshTtl } from "./revocation/token-gate";
 import { revokeOnAdminUserAction, revokeOnPasswordChange } from "./revocation/lifecycle";
+import { MaintenanceFreezeError } from './revocation/revocation-list';
 import { passwordEmail } from './security/password-input';
 import { guardPasswordRequest, routedPath, type PasswordCopy } from "./security/password-guard";
 import { isEmailAvailable, isEmailOnlyPasswordRoute, withoutEmailLinks } from "./utils/email-availability";
@@ -202,6 +203,11 @@ const worker = {
     logger.setContext(ctx);
     setupAuditEmitter(env, ctx);
     try {
+      if (await writeFreezeActive(env.APP_CONFIG)) {
+        logger.info('Queue batch deferred during maintenance', { queue: batch.queue, count: batch.messages.length });
+        for (const msg of batch.messages) msg.retry({ delaySeconds: 120 });
+        return;
+      }
       if (isAccountEventQueue(batch.queue)) {
         await handleAccountEventBatch(batch as MessageBatch<unknown>, env);
         return;
@@ -222,6 +228,10 @@ const worker = {
     setupAuditEmitter(env, ctx);
 
     try {
+      if (await writeFreezeActive(env.APP_CONFIG)) {
+        logger.info('Scheduled cron skipped during maintenance', { cron: event.cron });
+        return;
+      }
       await handleTokenCron(env, event.cron);
     } catch (error) {
       logger.error('Scheduled cron failed', {
@@ -250,7 +260,7 @@ export default releaseCheckedWorker(noIndexWorker(worker));
  * reported as an http error so it shows on the Errors page too (AlUmmahNowAuth#341).
  */
 function reportUnreported5xx(res: Response, request: Request, env: Env, ctx: ExecutionContext, requestId: string): Response {
-  if (res.status < 500 || res.headers.has('X-Error-Ref')) return res;
+  if (res.status < 500 || res.headers.has('X-Error-Ref') || res.headers.get('X-Error-Expected') === 'maintenance') return res;
   const ref = reportAuthError(env, ctx, null, { kind: 'http', status: res.status, route: new URL(request.url).pathname, method: request.method, requestId, request });
   try {
     res.headers.set('X-Error-Ref', ref);
@@ -339,7 +349,7 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
     // System accounts: hidden by id, never changed, never granted a role (custom/system-account-guard.ts)
     adminUserApp.use('*', systemAccountGuard({ users: true }));
     // Suspend/delete/session wipe/forced reset sign the user out everywhere (#437)
-    adminUserApp.use('*', revokeOnAdminUserAction(env.TOKEN_REVOCATIONS, env.AUTH_DB));
+    adminUserApp.use('*', revokeOnAdminUserAction(env.TOKEN_REVOCATIONS, env.AUTH_DB, env.APP_CONFIG));
     // A deleted role can't be assigned; DELETE /:id is a soft delete (deletions/), ahead of OpenAuth's
     adminUserApp.use('*', refuseDeletedRoleAssignment());
     // E2E run accounts made in the admin get the run marker (QA and stage only)
@@ -613,7 +623,7 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
           checkCode: passwordGuard.checkCode,
           // A password reset signs the account out everywhere (#437)
           onPasswordChanged: async (email: string) => {
-            await revokeOnPasswordChange(env.AUTH_DB, env.TOKEN_REVOCATIONS, email);
+            await revokeOnPasswordChange(env.AUTH_DB, env.TOKEN_REVOCATIONS, email, env.APP_CONFIG);
           },
         }),
         // Passkey sign-in (AUTH-PASSKEYS): started from the password page; every
@@ -821,6 +831,10 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
     return addSecurityHeaders(issuerResponse, isProduction);
 
     } catch (error) {
+      if (error instanceof MaintenanceFreezeError) {
+        ctx.waitUntil(logger.finalizeRequest());
+        return maintenanceResponse(request);
+      }
       // Log the error
       logger.error('Unhandled error in request handler', {
         requestId,

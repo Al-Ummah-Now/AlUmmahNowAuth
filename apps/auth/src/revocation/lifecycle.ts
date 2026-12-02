@@ -4,8 +4,9 @@
 import type { MiddlewareHandler } from 'hono';
 import { logger } from '../logger';
 import { sessionTokenId } from '@al-ummah-now/openauth/session/token-id';
-import { revokeScope, revokeUser, sessionScopeKey, type RevocationReason, type ScopedRevocationReason } from './revocation-list';
+import { MaintenanceFreezeError, revokeScope, revokeUser, sessionScopeKey, type RevocationReason, type ScopedRevocationReason } from './revocation-list';
 import { revokeUserTokens } from '../custom/token-revocation';
+import { writeFreezeActive, type FreezeConfig } from '../write-freeze';
 
 /**
  * Admin user API actions that must sign the user out everywhere. The router
@@ -28,13 +29,13 @@ export function adminUserActionReason(method: string, pathname: string): { userI
 }
 
 /** After a successful admin suspend/delete/session wipe/forced reset: revoke the user's sign-ins. */
-export function revokeOnAdminUserAction(kv: KVNamespace | undefined, db?: D1Database): MiddlewareHandler {
+export function revokeOnAdminUserAction(kv: KVNamespace | undefined, db?: D1Database, appConfig?: FreezeConfig): MiddlewareHandler {
 	return async (c, next) => {
 		await next();
 		if (c.res.status >= 300) return;
 		const action = adminUserActionReason(c.req.method, new URL(c.req.url).pathname);
 		if (!action) return;
-		await revokeUser({ kv, db }, action.userId, action.reason);
+		await revokeUser({ kv, db, appConfig }, action.userId, action.reason);
 		await endBrowserSignIns(db, action.userId);
 	};
 }
@@ -53,13 +54,13 @@ export async function endBrowserSignIns(db: D1Database | undefined, userId: stri
 }
 
 /** Password reset/change (PasswordProvider onPasswordChanged): every account with that email. */
-export async function revokeOnPasswordChange(db: D1Database, kv: KVNamespace | undefined, email: string): Promise<number> {
+export async function revokeOnPasswordChange(db: D1Database, kv: KVNamespace | undefined, email: string, appConfig?: FreezeConfig): Promise<number> {
 	const { results } = await db
 		.prepare('SELECT id FROM users WHERE lower(email) = lower(?)')
 		.bind(email)
 		.all<{ id: string }>();
 	for (const { id } of results ?? []) {
-		await revokeUser({ kv, db }, id, 'password_changed');
+		await revokeUser({ kv, db, appConfig }, id, 'password_changed');
 		await endBrowserSignIns(db, id);
 	}
 	if (!results?.length) logger.warn('[revocation] Password changed for an email with no D1 user');
@@ -74,15 +75,17 @@ export async function revokeOnPasswordChange(db: D1Database, kv: KVNamespace | u
 export async function endAllSessions(
 	db: D1Database,
 	kv: KVNamespace | undefined,
-	userId: string
+	userId: string,
+	appConfig?: FreezeConfig
 ): Promise<{ sessionsTerminated: number; tokensRevoked: number }> {
+	if (appConfig && (await writeFreezeActive(appConfig))) throw new MaintenanceFreezeError();
 	const countResult = await db
 		.prepare('SELECT COUNT(*) as count FROM account_sessions WHERE user_id = ? AND is_active = 1')
 		.bind(userId)
 		.first<{ count: number }>();
 	// refresh_tokens has no session link (no session_id column): revoke by user
 	const { revoked } = await revokeUserTokens(userId, db);
-	await revokeUser({ kv, db }, userId, 'admin_sessions_revoked');
+	await revokeUser({ kv, db, appConfig }, userId, 'admin_sessions_revoked');
 	// Or /authorize (prompt=none) would sign the user straight back in from the SSO session
 	await endBrowserSignIns(db, userId);
 	return { sessionsTerminated: countResult?.count ?? 0, tokensRevoked: revoked };
@@ -100,8 +103,10 @@ export async function endOneSession(
 	kv: KVNamespace | undefined,
 	userId: string,
 	accountSessionId: string,
-	reason: ScopedRevocationReason
+	reason: ScopedRevocationReason,
+	appConfig?: FreezeConfig
 ): Promise<{ ended: false } | { ended: true; browserSessionId: string; userAgent: string | null }> {
+	if (appConfig && (await writeFreezeActive(appConfig))) throw new MaintenanceFreezeError();
 	const row = await db
 		.prepare(
 			`SELECT a.browser_session_id, b.user_agent FROM account_sessions a
@@ -111,7 +116,7 @@ export async function endOneSession(
 		.bind(accountSessionId, userId)
 		.first<{ browser_session_id: string; user_agent: string | null }>();
 	if (!row) return { ended: false };
-	await revokeScope({ db, kv }, sessionScopeKey(await sessionTokenId(row.browser_session_id, userId)), reason);
+	await revokeScope({ db, kv, appConfig }, sessionScopeKey(await sessionTokenId(row.browser_session_id, userId)), reason);
 	await db.prepare('DELETE FROM account_sessions WHERE id = ? AND user_id = ?').bind(accountSessionId, userId).run();
 	await db
 		.prepare('UPDATE browser_sessions SET active_user_id = NULL WHERE id = ? AND active_user_id = ?')

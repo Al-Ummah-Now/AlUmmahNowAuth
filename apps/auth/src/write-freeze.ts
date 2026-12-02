@@ -9,28 +9,36 @@ export interface FreezeConfig {
   get(key: string): Promise<string | null>;
 }
 
-export async function writeFreezeResponse(request: Request, config?: FreezeConfig): Promise<Response | undefined> {
-  const path = new URL(request.url).pathname;
-  const probe = request.method === 'GET' && path === '/public/maintenance';
-  const safeMethod = ['GET', 'HEAD', 'OPTIONS'].includes(request.method);
-  const mutatingRead = /^\/(?:authorize|logout|callback)(?:\/|$)|\/callback(?:\/|$)/.test(path);
-  if (!probe && safeMethod && !mutatingRead) return undefined;
-  const headers = {'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*'};
-  let active: boolean;
+const freezeHeaders = {'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*'};
+
+export async function writeFreezeActive(config?: FreezeConfig): Promise<boolean> {
   try {
     const value = await config?.get(WRITE_FREEZE_KEY);
     // Unknown values are treated as on so a malformed flag cannot admit a write.
-    active = value != null && value !== 'off';
+    return value != null && value !== 'off';
   } catch {
-    active = true;
+    return true;
   }
-  if (probe) return Response.json({active, messages: writeFreezeMessage}, {headers});
-  if (active) {
-    const locale = request.headers.get('X-App-Locale') ?? request.headers.get('Accept-Language') ?? '';
-    const message = writeFreezeMessage[locale.toLowerCase().startsWith('ar') ? 'ar' : 'en'];
-    return Response.json({
-      success: false, error: message, code: 'maintenance', message, messages: writeFreezeMessage,
-    }, {status: 503, headers: {...headers, 'Retry-After': '120'}});
-  }
+}
+
+export function maintenanceResponse(request: Request): Response {
+  const locale = request.headers.get('X-App-Locale') ?? request.headers.get('Accept-Language') ?? '';
+  const message = writeFreezeMessage[locale.toLowerCase().startsWith('ar') ? 'ar' : 'en'];
+  return Response.json({
+    success: false, error: message, code: 'maintenance', message, messages: writeFreezeMessage,
+  }, {status: 503, headers: {...freezeHeaders, 'Retry-After': '120', 'X-Error-Expected': 'maintenance'}});
+}
+
+export async function writeFreezeResponse(request: Request, config?: FreezeConfig): Promise<Response | undefined> {
+  const url = new URL(request.url);
+  const path = url.pathname;
+  const probe = request.method === 'GET' && path === '/public/maintenance';
+  const safeMethod = ['GET', 'HEAD', 'OPTIONS'].includes(request.method);
+  const mutatingRead = /^\/(?:authorize|logout|callback)(?:\/|$)|\/callback(?:\/|$)/.test(path)
+    || (path.startsWith('/test/email/') && url.searchParams.get('consume') === '1');
+  if (!probe && safeMethod && !mutatingRead) return undefined;
+  const active = await writeFreezeActive(config);
+  if (probe) return Response.json({active, messages: writeFreezeMessage}, {headers: freezeHeaders});
+  if (active) return maintenanceResponse(request);
   return undefined;
 }
