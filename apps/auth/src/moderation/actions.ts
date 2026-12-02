@@ -52,7 +52,9 @@ export function createActionRunner(env: Env): ActionRunner {
 	});
 	return async (action, userId, tenantId) => {
 		try {
-			if (action === 'revoke_sessions') return { ok: true, result: await endAllSessions(env.AUTH_DB, env.TOKEN_REVOCATIONS, userId, env.APP_CONFIG) };
+			if (action === 'revoke_sessions') {
+				return { ok: true, result: await endAllSessions(env.AUTH_DB, env.TOKEN_REVOCATIONS, userId, env.APP_CONFIG, Date.now(), env.MODERATION_QUEUE) };
+			}
 			let result: unknown;
 			if (action === 'suspend_account') result = await userService.suspendUser(tenantId, userId);
 			else if (action === 'delete_account') {
@@ -66,7 +68,7 @@ export function createActionRunner(env: Env): ActionRunner {
 				result = { deleted: true };
 			}
 			else result = { passwordResetRequired: !!(await userService.forcePasswordReset(tenantId, userId)) };
-			await revokeUser({ kv: env.TOKEN_REVOCATIONS, db: env.AUTH_DB, appConfig: env.APP_CONFIG }, userId, REASON[action]);
+			await revokeUser({ kv: env.TOKEN_REVOCATIONS, db: env.AUTH_DB, appConfig: env.APP_CONFIG, queue: env.MODERATION_QUEUE }, userId, REASON[action]);
 			await endBrowserSignIns(env.AUTH_DB, userId);
 			return { ok: true, result };
 		} catch (error) {

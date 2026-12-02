@@ -241,6 +241,8 @@ const LITERALS: Record<string, Record<string, string[]>> = {
 	'write-freeze.ts': {
 		'/^\\/(?:authorize|logout|callback)(?:\\/|$)|\\/callback(?:\\/|$)/': DISPATCH,
 		'/public/maintenance': ops('GET /public/maintenance'),
+		'/test/email/': DISPATCH,
+		'/token/revoke/defer': DISPATCH,
 	},
 };
 

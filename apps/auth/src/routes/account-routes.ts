@@ -189,7 +189,7 @@ export async function handleDeleteAccount(request: Request, env: Env, ctx: Execu
 		// Idempotent retry; also cleans refresh tokens of accounts deleted before this was fixed
 		await deleteBirthDate(env.AUTH_DB, row.id).run();
 		const removed = await removeRefreshTokens(storage, user.subject);
-		await revokeUser({ kv: env.TOKEN_REVOCATIONS, db: env.AUTH_DB, appConfig: env.APP_CONFIG }, row.id, 'account_deleted');
+		await revokeUser({ kv: env.TOKEN_REVOCATIONS, db: env.AUTH_DB, appConfig: env.APP_CONFIG, queue: env.MODERATION_QUEUE }, row.id, 'account_deleted');
 		if (removed > 0) logger.info('[account] Removed refresh tokens of a deleted account', { userId: row.id, removed });
 		return json({ deleted: true, userId: row.id, deletedAt: row.deleted_at });
 	}
@@ -220,7 +220,7 @@ export async function handleDeleteAccount(request: Request, env: Env, ctx: Execu
 	// No refresh token of this user can mint access tokens any more: KV (OpenAuth) and D1
 	const kvRefreshTokensRemoved = await removeRefreshTokens(storage, user.subject);
 	// Every other sign-in (other subjects, access tokens already out): the revocation list
-	await revokeUser({ kv: env.TOKEN_REVOCATIONS, db: env.AUTH_DB, appConfig: env.APP_CONFIG }, row.id, 'account_deleted');
+	await revokeUser({ kv: env.TOKEN_REVOCATIONS, db: env.AUTH_DB, appConfig: env.APP_CONFIG, queue: env.MODERATION_QUEUE }, row.id, 'account_deleted');
 	const nowUnix = Math.floor(Date.now() / 1000);
 	const revoked = await env.AUTH_DB.prepare(
 		`UPDATE refresh_tokens SET revoked = 1, revoked_at = ?, revoked_reason = 'account_deleted'
@@ -260,7 +260,7 @@ export async function handleDeleteAccount(request: Request, env: Env, ctx: Execu
 export async function handleSignOutAll(request: Request, env: Env, ctx: ExecutionContext, requestId: string): Promise<Response> {
 	const user = await verifyUserAccessToken(request, env);
 	if (user instanceof Response) return user;
-	const entry = await revokeUser({ kv: env.TOKEN_REVOCATIONS, db: env.AUTH_DB, appConfig: env.APP_CONFIG }, user.userId, 'sign_out_all');
+	const entry = await revokeUser({ kv: env.TOKEN_REVOCATIONS, db: env.AUTH_DB, appConfig: env.APP_CONFIG, queue: env.MODERATION_QUEUE }, user.userId, 'sign_out_all');
 	if (!entry) return json({ error: 'temporarily_unavailable', error_description: 'Sign-out of all devices is not available' }, 503);
 	const kvRefreshTokensRemoved = await removeRefreshTokens(authStorage(env), user.subject);
 	ctx.waitUntil(
