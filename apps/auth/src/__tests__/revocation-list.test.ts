@@ -14,6 +14,7 @@ import { CloudflarePatchedStorage } from '../storage/cloudflare-patched';
 import { authStorage } from '../storage/auth-storage';
 import { loadRefreshToken } from '@al-ummah-now/openauth/refresh-token';
 import {
+	MaintenanceFreezeError,
 	REVOCATION_TTL_SECONDS,
 	clientScopeKey,
 	isRevoked,
@@ -466,5 +467,42 @@ describe('revocation through the worker', () => {
 		expect(await accountSessions('usr_adm')).toBe(0);
 		expect(await activeUser('bs_adm')).toBeNull();
 		expect(await endBrowserSignIns(undefined, 'usr_adm')).toBe(0);
+	});
+
+	it('refuses revocation writes and defers queue/scheduled work while maintenance is active', async () => {
+		const { kv, data } = memoryKv();
+		const frozen = { get: async () => 'on' };
+		await expect(revokeUser({ kv, db: E.AUTH_DB, appConfig: frozen }, 'usr_frozen', 'sign_out_all')).rejects.toThrow(MaintenanceFreezeError);
+		await expect(revokeScope({ kv, db: E.AUTH_DB, appConfig: { get: async () => 'sealed' } }, 's:sid_frozen', 'device_signed_out')).rejects.toThrow(MaintenanceFreezeError);
+		expect(data.size).toBe(0);
+		expect(await E.AUTH_DB.prepare('SELECT 1 FROM user_revocations WHERE user_id = ?').bind('usr_frozen').first()).toBeNull();
+		expect(await E.AUTH_DB.prepare('SELECT 1 FROM scoped_revocations WHERE scope_key = ?').bind('s:sid_frozen').first()).toBeNull();
+
+		// Queue batch is retried (not acked or executed) under maintenance so no revocation is lost.
+		const retried: Array<{ delaySeconds?: number } | undefined> = [];
+		let acked = 0;
+		const batch = {
+			queue: 'moderation-actions-qa',
+			messages: [{
+				id: 'msg-1',
+				timestamp: new Date(),
+				attempts: 1,
+				body: { type: 'moderation.execute', requestId: 'req_missing', adminId: 'adm_1' },
+				ack() { acked++; },
+				retry(opts?: { delaySeconds?: number }) { retried.push(opts); },
+			}],
+			ackAll() {},
+			retryAll() {},
+		};
+		const ctx = createExecutionContext();
+		await worker.queue!(batch as never, { ...E, APP_CONFIG: frozen as unknown as KVNamespace }, ctx);
+		await waitOnExecutionContext(ctx);
+		expect(acked).toBe(0);
+		expect(retried).toEqual([{ delaySeconds: 120 }]);
+
+		// Scheduled cron skips cleanly under maintenance.
+		const cronCtx = createExecutionContext();
+		await worker.scheduled!({ cron: '0 * * * *', scheduledTime: Date.now(), noRetry() {} } as ScheduledEvent, { ...E, APP_CONFIG: frozen as unknown as KVNamespace }, cronCtx);
+		await waitOnExecutionContext(cronCtx);
 	});
 });

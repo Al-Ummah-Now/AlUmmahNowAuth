@@ -52,7 +52,7 @@ export class DeletionError extends Error {
 	}
 }
 
-export type DeletionEnv = Pick<Env, 'AUTH_DB' | 'AUTH_STORAGE' | 'TOKEN_REVOCATIONS' | 'AUTH_THEMES' | 'ACCOUNT_EVENTS' | 'ACCOUNT_EVENTS_QUEUE' | 'ACCOUNT_EVENT_WEBHOOK_URLS'>;
+export type DeletionEnv = Pick<Env, 'APP_CONFIG' | 'AUTH_DB' | 'AUTH_STORAGE' | 'TOKEN_REVOCATIONS' | 'AUTH_THEMES' | 'ACCOUNT_EVENTS' | 'ACCOUNT_EVENTS_QUEUE' | 'ACCOUNT_EVENT_WEBHOOK_URLS'>;
 
 export const PURGE_TIME_BUDGET_MS = 1_500;
 export const DISPOSABLE_CLEANUP_ACTOR = 'e2e-disposable-cleanup';
@@ -133,7 +133,7 @@ const user: KindHandler = {
 			],
 			// No token minted before now works any more, and no browser signs the user back in
 			after: async () => {
-				await revokeUser({ kv: env.TOKEN_REVOCATIONS, db: env.AUTH_DB }, userId, 'admin_deleted');
+				await revokeUser({ kv: env.TOKEN_REVOCATIONS, db: env.AUTH_DB, appConfig: env.APP_CONFIG }, userId, 'admin_deleted');
 				await revokeUserTokens(userId, env.AUTH_DB);
 				await endBrowserSignIns(env.AUTH_DB, userId);
 				await enqueue(env, event.jtis, now);

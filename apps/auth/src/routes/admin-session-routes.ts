@@ -185,7 +185,7 @@ adminSessionRoutes.delete(
 		const adminUser = c.get('adminUser');
 
 		// That one browser's sign-in ends; the user's other sessions keep working (#277)
-		const result = await endOneSession(c.env.AUTH_DB, c.env.TOKEN_REVOCATIONS, userId, sessionId, 'admin_session_terminated');
+		const result = await endOneSession(c.env.AUTH_DB, c.env.TOKEN_REVOCATIONS, userId, sessionId, 'admin_session_terminated', c.env.APP_CONFIG);
 		if (!result.ended) {
 			return c.json({ error: 'Session not found' }, 404);
 		}
@@ -228,7 +228,7 @@ adminSessionRoutes.delete(
 		const userId = c.req.param('userId');
 		const adminUser = c.get('adminUser');
 
-		const { sessionsTerminated: sessionCount, tokensRevoked: totalTokensRevoked } = await endAllSessions(c.env.AUTH_DB, c.env.TOKEN_REVOCATIONS, userId);
+		const { sessionsTerminated: sessionCount, tokensRevoked: totalTokensRevoked } = await endAllSessions(c.env.AUTH_DB, c.env.TOKEN_REVOCATIONS, userId, c.env.APP_CONFIG);
 
 		// Emit audit event
 		await emitAuditEvent({
@@ -570,7 +570,7 @@ adminSessionRoutes.post(
 		// Each browser sign-in ends on its own (#442): its account session and its tokens
 		let sessionCount = 0;
 		for (const session of batch) {
-			const result = await endOneSession(c.env.AUTH_DB, c.env.TOKEN_REVOCATIONS, session.user_id, session.id, 'admin_sessions_bulk_terminated');
+			const result = await endOneSession(c.env.AUTH_DB, c.env.TOKEN_REVOCATIONS, session.user_id, session.id, 'admin_sessions_bulk_terminated', c.env.APP_CONFIG);
 			if (result.ended) sessionCount++;
 		}
 

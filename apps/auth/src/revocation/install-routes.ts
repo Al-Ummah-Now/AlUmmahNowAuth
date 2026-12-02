@@ -77,7 +77,7 @@ export async function routeTokenRevocations(request: Request, env: Env, ctx: Exe
 	}
 
 	const scopeKey = target.installId ? installScopeKey(target.userId, target.installId) : clientScopeKey(target.userId, target.clientId!);
-	const before = await revokeScope({ db: env.AUTH_DB, kv: env.TOKEN_REVOCATIONS }, scopeKey, target.installId ? 'install_signed_out' : 'client_signed_out');
+	const before = await revokeScope({ db: env.AUTH_DB, kv: env.TOKEN_REVOCATIONS, appConfig: env.APP_CONFIG }, scopeKey, target.installId ? 'install_signed_out' : 'client_signed_out');
 
 	await emitAuditEvent({
 		timestamp: new Date().toISOString(),

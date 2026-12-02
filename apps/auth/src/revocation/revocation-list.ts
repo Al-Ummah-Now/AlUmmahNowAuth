@@ -28,6 +28,7 @@
  * the refresh path takes the later `before` of the two.
  */
 import { logger } from '../logger';
+import { writeFreezeActive, type FreezeConfig } from '../write-freeze';
 
 export const REVOCATION_ENTRY_VERSION = 1;
 /** Longer than the 1-year refresh token lifetime. */
@@ -58,6 +59,18 @@ export interface RevocationStores {
 	kv?: KVNamespace;
 	/** AUTH_DB (`user_revocations`): read by the refresh path. */
 	db?: D1Database;
+	/** APP_CONFIG: refuses revocation writes while maintenance write-freeze is active. */
+	appConfig?: FreezeConfig;
+}
+
+export class MaintenanceFreezeError extends Error {
+	readonly code = 'maintenance';
+	readonly status = 503;
+
+	constructor(message = 'Revocation writes are refused while maintenance write-freeze is active') {
+		super(message);
+		this.name = 'MaintenanceFreezeError';
+	}
 }
 
 const nowSeconds = (now: number) => Math.floor(now / 1000);
@@ -84,6 +97,9 @@ export async function revokeUser(
 	now = Date.now(),
 ): Promise<RevocationEntry | null> {
 	if (!userId) return null;
+	if (stores.appConfig && (await writeFreezeActive(stores.appConfig))) {
+		throw new MaintenanceFreezeError();
+	}
 	if (!stores.kv && !stores.db) {
 		logger.warn('[revocation] No revocation store is bound; user revocation skipped', { userId, reason });
 		return null;
@@ -196,6 +212,9 @@ export async function revokeScope(
 	reason: ScopedRevocationReason,
 	now = Date.now(),
 ): Promise<number> {
+	if (stores.appConfig && (await writeFreezeActive(stores.appConfig))) {
+		throw new MaintenanceFreezeError();
+	}
 	if (!stores.db) throw new Error('scoped revocation needs AUTH_DB');
 	let before = nowSeconds(now) + 1;
 	const row = await stores.db
