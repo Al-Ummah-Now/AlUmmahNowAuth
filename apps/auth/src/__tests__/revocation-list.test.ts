@@ -13,6 +13,7 @@ import { clearJWKSCache, SIGNING_KEY_KV_KEY } from '../utils/jwks-cache';
 import { CloudflarePatchedStorage } from '../storage/cloudflare-patched';
 import { authStorage } from '../storage/auth-storage';
 import { loadRefreshToken } from '@al-ummah-now/openauth/refresh-token';
+import { sessionTokenId } from '@al-ummah-now/openauth/session/token-id';
 import {
 	MaintenanceFreezeError,
 	REVOCATION_TTL_SECONDS,
@@ -29,6 +30,8 @@ import {
 } from '../revocation/revocation-list';
 import { DEFAULT_REFRESH_TOKEN_TTL, MAX_REFRESH_TOKEN_TTL, guardIssuerStorage, parseAccessTtl, parseRefreshTtl } from '../revocation/token-gate';
 import { adminUserActionReason, endAllSessions, endBrowserSignIns, endOneSession, revokeOnAdminUserAction, revokeOnPasswordChange } from '../revocation/lifecycle';
+import { handleDeferredRevocationMessages } from '../revocation/deferred-queue';
+import { resetErrorReporter } from '../errors/report';
 
 const ISSUER = 'http://localhost:3301';
 const E = env as unknown as Env;
@@ -673,5 +676,249 @@ describe('revocation through the worker', () => {
 		expect(await E.TOKEN_REVOCATIONS.get('s:sid_deferred', 'json')).toMatchObject({ v: 1, reason: 'single_sign_out' });
 		expect(await E.TOKEN_REVOCATIONS.get('s:sid_forged', 'json')).toBeNull();
 		expect(await loadRefreshToken(storage, ['oauth:refresh', 'sub_so', rtSecret])).toBeUndefined();
+	});
+
+	it('enforces 64 KB body limit (413), tokenBuckets rate limit (429), 15m clockTolerance, DLQ re-queue+report, replay timestamps, and single re-freeze enqueue', async () => {
+		const queued: Array<{ body: unknown; options?: { delaySeconds?: number; contentType?: string } }> = [];
+		const queue = {
+			async send(body: unknown, options?: { delaySeconds?: number; contentType?: string }) {
+				queued.push({ body, options });
+			},
+		};
+		const frozen = { get: async () => 'on' };
+
+		// 1. 413 payload limit before JSON parsing (Content-Length & streamed without Content-Length)
+		const bigBody = JSON.stringify({ access_tokens: ['a'.repeat(70_000)] });
+		const bigRes = await worker.fetch!(
+			new Request('http://localhost/token/revoke/defer', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: bigBody,
+			}),
+			{ ...E, APP_CONFIG: frozen as unknown as KVNamespace, MODERATION_QUEUE: queue as unknown as Queue },
+			createExecutionContext(),
+		);
+		expect(bigRes.status).toBe(413);
+
+		const chunk = new TextEncoder().encode('x'.repeat(35_000));
+		const streamedReq = new Request('http://localhost/token/revoke/defer', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: new ReadableStream({
+				start(controller) {
+					controller.enqueue(chunk);
+					controller.enqueue(chunk);
+					controller.close();
+				},
+			}),
+			duplex: 'half',
+		} as RequestInit);
+		const streamedRes = await worker.fetch!(
+			streamedReq,
+			{ ...E, APP_CONFIG: frozen as unknown as KVNamespace, MODERATION_QUEUE: queue as unknown as Queue },
+			createExecutionContext(),
+		);
+		expect(streamedRes.status).toBe(413);
+
+		// 2. tokenBuckets rate limit on POST /token/revoke/defer (both IP and first-party client buckets)
+		const counts = new Map<string, number>();
+		const fakeLimiter = (max: number): RateLimit => ({
+			async limit({ key }) {
+				const next = (counts.get(key) ?? 0) + 1;
+				counts.set(key, next);
+				return { success: next <= max };
+			},
+		});
+		const rlEnv = {
+			...E,
+			APP_CONFIG: frozen as unknown as KVNamespace,
+			MODERATION_QUEUE: queue as unknown as Queue,
+			TOKEN_LIMITER: fakeLimiter(1),
+			TOKEN_CLIENT_LIMITER: fakeLimiter(1),
+		};
+		const ipReq = () =>
+			new Request('http://localhost/token/revoke/defer', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '198.51.100.77' },
+				body: JSON.stringify({ refresh_tokens: [] }),
+			});
+		expect((await worker.fetch!(ipReq(), rlEnv, createExecutionContext())).status).toBe(200);
+		expect((await worker.fetch!(ipReq(), rlEnv, createExecutionContext())).status).toBe(429);
+		expect(counts.get('/token/revoke/defer:ip:198.51.100.77')).toBe(2);
+
+		const workerReq = () =>
+			new Request('http://localhost/token/revoke/defer', {
+				method: 'POST',
+				headers: {
+					'Content-Type': 'application/json',
+					'CF-Connecting-IP': '2a06:98c0:3600::1',
+					'CF-Worker': 'alummahnow.net',
+				},
+				body: JSON.stringify({ refresh_tokens: [], client_id: 'web' }),
+			});
+		expect((await worker.fetch!(workerReq(), rlEnv, createExecutionContext())).status).toBe(200);
+		expect((await worker.fetch!(workerReq(), rlEnv, createExecutionContext())).status).toBe(429);
+		expect(counts.get('/token/revoke/defer:client:web')).toBe(2);
+
+		// 3. 15-minute clockTolerance rejects tokens expired >15m ago and accepts tokens expired <15m ago
+		const { privateKey, publicKey } = await generateKeyPair('ES256');
+		await clearJWKSCache();
+		await E.AUTH_STORAGE.put(SIGNING_KEY_KV_KEY, JSON.stringify({ id: 'kid-tol', publicKey: await exportSPKI(publicKey) }));
+		const unixNow = nowS();
+		const expired20m = await new SignJWT({ mode: 'access', type: 'user', properties: { id: 'usr_tol' }, sid: 'sid_tol_20', auth_time: unixNow - 1800 })
+			.setProtectedHeader({ alg: 'ES256', kid: 'kid-tol' })
+			.setIssuer(ISSUER)
+			.setSubject('usr_tol')
+			.setExpirationTime(unixNow - 20 * 60)
+			.sign(privateKey);
+		const expired10m = await new SignJWT({ mode: 'access', type: 'user', properties: { id: 'usr_tol' }, sid: 'sid_tol_10', auth_time: unixNow - 1200 })
+			.setProtectedHeader({ alg: 'ES256', kid: 'kid-tol' })
+			.setIssuer(ISSUER)
+			.setSubject('usr_tol')
+			.setExpirationTime(unixNow - 10 * 60)
+			.sign(privateKey);
+		const tolRes = await worker.fetch!(
+			new Request('http://localhost/token/revoke/defer', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ access_tokens: [expired20m, expired10m] }),
+			}),
+			{ ...E, APP_CONFIG: frozen as unknown as KVNamespace, MODERATION_QUEUE: queue as unknown as Queue },
+			createExecutionContext(),
+		);
+		expect(tolRes.status).toBe(202);
+		expect(await tolRes.json()).toMatchObject({ ok: true, deferred: true, queued: 1 });
+		const tolQueued = queued[queued.length - 1]!.body as { kvEntries: Array<{ key: string }> };
+		expect(tolQueued.kvEntries.map((e) => e.key)).toEqual(['s:sid_tol_10']);
+
+		// 4. DLQ re-queues to MODERATION_QUEUE and reports via reportAuthError (or retries if queue missing)
+		resetErrorReporter();
+		const fetchCalls: Array<{ url: string; body: string }> = [];
+		const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+			const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+			fetchCalls.push({ url, body: typeof init?.body === 'string' ? init.body : '' });
+			return new Response(null, { status: 202 });
+		});
+		try {
+			const dlqQueued: Array<{ body: unknown; options?: { delaySeconds?: number } }> = [];
+			const dlqAck = vi.fn();
+			const dlqRetry = vi.fn();
+			const dlqCtx = createExecutionContext();
+			await worker.queue!(
+				{
+					queue: 'moderation-actions-qa-dlq',
+					messages: [{
+						id: 'dlq-rev-1',
+						timestamp: new Date(),
+						attempts: 5,
+						body: { type: 'revocation.user', userId: 'usr_dlq', reason: 'sign_out_all', now: Date.now() - 60_000 },
+						ack: dlqAck,
+						retry: dlqRetry,
+					}],
+					ackAll() {},
+					retryAll() {},
+				} as never,
+				{
+					...E,
+					APP_CONFIG: { get: async () => 'off' } as unknown as KVNamespace,
+					MODERATION_QUEUE: { async send(body: unknown, options?: { delaySeconds?: number }) { dlqQueued.push({ body, options }); } } as unknown as Queue,
+					ERRORS_INGEST_URL: 'https://errors.example.test/ingest',
+					INTERNAL_API_KEY: 'test-internal-key',
+				},
+				dlqCtx,
+			);
+			await waitOnExecutionContext(dlqCtx);
+			expect(dlqAck).toHaveBeenCalledTimes(1);
+			expect(dlqRetry).not.toHaveBeenCalled();
+			expect(dlqQueued).toHaveLength(1);
+			expect(dlqQueued[0]!.options).toMatchObject({ delaySeconds: 900 });
+			expect(fetchCalls.some((c) => c.url === 'https://errors.example.test/ingest' && c.body.includes('moderation-actions-qa-dlq'))).toBe(true);
+
+			const noQueueAck = vi.fn();
+			const noQueueRetry = vi.fn();
+			await handleDeferredRevocationMessages(
+				{
+					queue: 'moderation-actions-qa-dlq',
+					messages: [{
+						id: 'dlq-rev-2',
+						timestamp: new Date(),
+						attempts: 5,
+						body: { type: 'revocation.scope', scopeKey: 's:sid_dlq', reason: 'device_signed_out', now: Date.now() },
+						ack: noQueueAck,
+						retry: noQueueRetry,
+					}],
+					ackAll() {},
+					retryAll() {},
+				} as never,
+				{ ...E, MODERATION_QUEUE: undefined },
+			);
+			expect(noQueueAck).not.toHaveBeenCalled();
+			expect(noQueueRetry).toHaveBeenCalledWith({ delaySeconds: 120 });
+		} finally {
+			fetchSpy.mockRestore();
+			resetErrorReporter();
+		}
+
+		// 5. Re-freeze during replay enqueues only once per message (no double enqueue)
+		const refreezeQueued: unknown[] = [];
+		const refreezeMsgs = [
+			{ id: 'rf-1', timestamp: new Date(), attempts: 1, body: { type: 'revocation.user', userId: 'usr_rf', reason: 'sign_out_all', now: 1_700_000_000_000 }, ack: vi.fn(), retry: vi.fn() },
+			{ id: 'rf-2', timestamp: new Date(), attempts: 1, body: { type: 'revocation.scope', scopeKey: 's:rf', reason: 'device_signed_out', now: 1_700_000_000_000 }, ack: vi.fn(), retry: vi.fn() },
+			{ id: 'rf-3', timestamp: new Date(), attempts: 1, body: { type: 'revocation.end_all_sessions', userId: 'usr_rf', now: 1_700_000_000_000 }, ack: vi.fn(), retry: vi.fn() },
+			{ id: 'rf-4', timestamp: new Date(), attempts: 1, body: { type: 'revocation.end_one_session', userId: 'usr_rf', accountSessionId: 'as_rf', reason: 'admin_session_terminated', now: 1_700_000_000_000 }, ack: vi.fn(), retry: vi.fn() },
+		];
+		await handleDeferredRevocationMessages(
+			{ queue: 'moderation-actions-qa', messages: refreezeMsgs, ackAll() {}, retryAll() {} } as never,
+			{
+				...E,
+				APP_CONFIG: frozen as unknown as KVNamespace,
+				MODERATION_QUEUE: { async send(body: unknown) { refreezeQueued.push(body); } } as unknown as Queue,
+			},
+		);
+		expect(refreezeQueued).toHaveLength(4);
+		for (const m of refreezeMsgs) expect(m.ack).toHaveBeenCalledTimes(1);
+
+		// 6. Replay uses Math.max(body.now, Date.now()) for user/end_all_sessions and preserves body.now for scoped
+		const oldNowMs = Date.now() - 3_600_000;
+		const oldBeforeS = Math.floor(oldNowMs / 1000);
+		await E.AUTH_DB.prepare(
+			`INSERT OR REPLACE INTO users (id, tenant_id, email, name, status, created_at, updated_at) VALUES (?, 'default', ?, ?, 'active', 1, 1)`,
+		)
+			.bind('usr_gap_all', 'gapall@example.com', 'Gap All')
+			.run();
+		await E.AUTH_DB.prepare(
+			`INSERT OR REPLACE INTO users (id, tenant_id, email, name, status, created_at, updated_at) VALUES (?, 'default', ?, ?, 'active', 1, 1)`,
+		)
+			.bind('usr_gap_one', 'gapone@example.com', 'Gap One')
+			.run();
+		await signInBrowser('bs_gap_all', 'usr_gap_all');
+		await signInBrowser('bs_gap_one', 'usr_gap_one');
+		const gapOneRow = await E.AUTH_DB.prepare('SELECT id FROM account_sessions WHERE user_id = ?').bind('usr_gap_one').first<{ id: string }>();
+		const replayStartS = nowS();
+		await handleDeferredRevocationMessages(
+			{
+				queue: 'moderation-actions-qa',
+				messages: [
+					{ id: 'ts-1', timestamp: new Date(), attempts: 1, body: { type: 'revocation.user', userId: 'usr_gap_u', reason: 'sign_out_all', now: oldNowMs }, ack: vi.fn(), retry: vi.fn() },
+					{ id: 'ts-2', timestamp: new Date(), attempts: 1, body: { type: 'revocation.end_all_sessions', userId: 'usr_gap_all', now: oldNowMs }, ack: vi.fn(), retry: vi.fn() },
+					{ id: 'ts-3', timestamp: new Date(), attempts: 1, body: { type: 'revocation.scope', scopeKey: 's:sid_gap_s', reason: 'device_signed_out', now: oldNowMs }, ack: vi.fn(), retry: vi.fn() },
+					{ id: 'ts-4', timestamp: new Date(), attempts: 1, body: { type: 'revocation.end_one_session', userId: 'usr_gap_one', accountSessionId: gapOneRow!.id, reason: 'admin_session_terminated', now: oldNowMs }, ack: vi.fn(), retry: vi.fn() },
+				],
+				ackAll() {},
+				retryAll() {},
+			} as never,
+			{ ...E, APP_CONFIG: { get: async () => 'off' } as unknown as KVNamespace },
+		);
+		const gapUserEntry = await readRevocation(E.TOKEN_REVOCATIONS, 'usr_gap_u');
+		const gapAllEntry = await E.TOKEN_REVOCATIONS.get<{ before: number }>('u:usr_gap_all', 'json');
+		const gapScopeEntry = await E.TOKEN_REVOCATIONS.get<{ before: number }>('s:sid_gap_s', 'json');
+		const gapOneScopeKey = sessionScopeKey(await sessionTokenId('bs_gap_one', 'usr_gap_one'));
+		const gapOneEntry = await E.TOKEN_REVOCATIONS.get<{ before: number }>(gapOneScopeKey, 'json');
+		expect(gapUserEntry!.before).toBeGreaterThanOrEqual(replayStartS);
+		expect(gapAllEntry!.before).toBeGreaterThanOrEqual(replayStartS);
+		expect(gapScopeEntry!.before).toBe(oldBeforeS + 1);
+		expect(gapOneEntry!.before).toBe(oldBeforeS + 1);
+		expect(gapScopeEntry!.before).toBeLessThan(replayStartS);
+		expect(gapOneEntry!.before).toBeLessThan(replayStartS);
 	});
 });
