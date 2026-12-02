@@ -1,12 +1,15 @@
 import { decodeProtectedHeader, jwtVerify, type JWTPayload } from 'jose';
 import type { StorageAdapter } from '@al-ummah-now/openauth/storage/storage';
-import { reportAuthError } from '../errors/report';
+import { reportNeedsAction } from '../errors/report';
 import { logger } from '../logger';
 import { authStorage } from '../storage/auth-storage';
 import { issuerKeySet } from '../utils/jwks-cache';
 import type { TokenRequestFields } from '../utils/token-rate-limit-subject';
 import { maintenanceResponse, writeFreezeActive } from '../write-freeze';
 import {
+	DEFERRED_REVOCATION_DELAY_SECONDS,
+	MAX_DLQ_DELAY_SECONDS,
+	MAX_DLQ_REPLAYS,
 	enqueueDeferredRevocation,
 	isDeferredRevocationMessage,
 	type DeferredKvEntry,
@@ -297,25 +300,46 @@ export async function handleDeferredRevocationMessages(
 		const body = msg.body;
 		try {
 			if (dlq) {
-				logger.error('[revocation] Deferred revocation reached DLQ', { type: body.type, queue: batch.queue });
-				reportAuthError(
-					env,
-					ctx,
-					new Error(`Deferred revocation reached DLQ: ${body.type}`),
-					{
-						kind: 'unhandled',
-						route: `queue:${batch.queue}`,
-						context: { job: { queue: batch.queue, id: msg.id, attempt: msg.attempts } },
-						extra: { revocationType: body.type },
-					},
+				const replays =
+					typeof body.replays === 'number' && Number.isInteger(body.replays) && body.replays >= 0
+						? body.replays
+						: 0;
+				const exhausted = replays >= MAX_DLQ_REPLAYS;
+				const delaySeconds = Math.min(
+					DEFERRED_REVOCATION_DELAY_SECONDS * (2 ** replays),
+					MAX_DLQ_DELAY_SECONDS,
 				);
+				logger.error('[revocation] Deferred revocation reached DLQ', {
+					type: body.type,
+					queue: batch.queue,
+					replays,
+					exhausted,
+				});
+				reportNeedsAction(env, ctx, {
+					key: `deferred-revocation:${batch.queue}:${body.type}`,
+					source: 'dlq',
+					title: exhausted
+						? `Deferred ${body.type} exceeded ${MAX_DLQ_REPLAYS} DLQ replays`
+						: `Deferred ${body.type} reached dead-letter queue`,
+					message: exhausted
+						? `Queue ${batch.queue} dropped ${body.type} after ${replays} DLQ replay(s); manual inspection required.`
+						: `Re-queued ${body.type} from ${batch.queue} for replay ${replays + 1}/${MAX_DLQ_REPLAYS} in ${delaySeconds}s.`,
+					itemType: 'queue',
+					itemId: batch.queue,
+					extra: { revocationType: body.type, replays, exhausted },
+				});
+				if (exhausted) {
+					msg.ack();
+					continue;
+				}
 				if (env.MODERATION_QUEUE) {
 					try {
-						await enqueueDeferredRevocation(env.MODERATION_QUEUE, body);
+						const nextMessage: DeferredRevocationMessage = { ...body, replays: replays + 1 };
+						await enqueueDeferredRevocation(env.MODERATION_QUEUE, nextMessage, delaySeconds);
 						msg.ack();
 						continue;
 					} catch {
-						// Fall back to retry below so deferred revocations are never dropped
+						// Fall back to retry below so non-exhausted deferred revocations are never dropped
 					}
 				}
 				msg.retry({ delaySeconds: 120 });
@@ -353,6 +377,7 @@ export async function handleDeferredRevocationMessages(
 					body.now,
 				);
 			} else if (body.type === 'revocation.sign_out') {
+				if (await writeFreezeActive(env.APP_CONFIG, { failClosed: false })) throw new MaintenanceFreezeError();
 				await applySignOutRevocation(env, storage, body);
 			}
 			msg.ack();

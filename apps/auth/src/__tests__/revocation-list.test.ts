@@ -791,7 +791,7 @@ describe('revocation through the worker', () => {
 		const tolQueued = queued[queued.length - 1]!.body as { kvEntries: Array<{ key: string }> };
 		expect(tolQueued.kvEntries.map((e) => e.key)).toEqual(['s:sid_tol_10']);
 
-		// 4. DLQ re-queues to MODERATION_QUEUE and reports via reportAuthError (or retries if queue missing)
+		// 4. DLQ bounds replays, uses exponential backoff capped at 6h, and reports via reportNeedsAction
 		resetErrorReporter();
 		const fetchCalls: Array<{ url: string; body: string }> = [];
 		const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
@@ -832,7 +832,39 @@ describe('revocation through the worker', () => {
 			expect(dlqRetry).not.toHaveBeenCalled();
 			expect(dlqQueued).toHaveLength(1);
 			expect(dlqQueued[0]!.options).toMatchObject({ delaySeconds: 900 });
-			expect(fetchCalls.some((c) => c.url === 'https://errors.example.test/ingest' && c.body.includes('moderation-actions-qa-dlq'))).toBe(true);
+			expect(dlqQueued[0]!.body).toMatchObject({ type: 'revocation.user', replays: 1 });
+			const needsActionCall = fetchCalls.find((c) => c.url === 'https://errors.example.test/ingest');
+			expect(needsActionCall).toBeDefined();
+			expect(JSON.parse(needsActionCall!.body)).toMatchObject({
+				events: [{
+					kind: 'action',
+					action: { key: 'deferred-revocation:moderation-actions-qa-dlq:revocation.user', source: 'dlq', itemId: 'moderation-actions-qa-dlq' },
+				}],
+			});
+
+			// Exponential backoff capped at 6h (replays=5 -> 21600s), and stops at MAX_DLQ_REPLAYS (6)
+			const capAck = vi.fn();
+			const maxAck = vi.fn();
+			await handleDeferredRevocationMessages(
+				{
+					queue: 'moderation-actions-qa-dlq',
+					messages: [
+						{ id: 'dlq-cap', timestamp: new Date(), attempts: 1, body: { type: 'revocation.user', userId: 'usr_dlq', reason: 'sign_out_all', now: Date.now(), replays: 5 }, ack: capAck, retry: vi.fn() },
+						{ id: 'dlq-max', timestamp: new Date(), attempts: 1, body: { type: 'revocation.user', userId: 'usr_dlq', reason: 'sign_out_all', now: Date.now(), replays: 6 }, ack: maxAck, retry: vi.fn() },
+					],
+					ackAll() {},
+					retryAll() {},
+				} as never,
+				{
+					...E,
+					MODERATION_QUEUE: { async send(body: unknown, options?: { delaySeconds?: number }) { dlqQueued.push({ body, options }); } } as unknown as Queue,
+				},
+			);
+			expect(capAck).toHaveBeenCalledTimes(1);
+			expect(maxAck).toHaveBeenCalledTimes(1);
+			expect(dlqQueued).toHaveLength(2);
+			expect(dlqQueued[1]!.options).toMatchObject({ delaySeconds: 6 * 3600 });
+			expect(dlqQueued[1]!.body).toMatchObject({ replays: 6 });
 
 			const noQueueAck = vi.fn();
 			const noQueueRetry = vi.fn();
@@ -859,13 +891,28 @@ describe('revocation through the worker', () => {
 			resetErrorReporter();
 		}
 
-		// 5. Re-freeze during replay enqueues only once per message (no double enqueue)
+		// 5. Re-freeze during replay enqueues only once per message (including revocation.sign_out without mutating KV/D1)
 		const refreezeQueued: unknown[] = [];
+		const refreezeSignOutRt = 'rf-so-secret';
+		const refreezeStorage = authStorage(E);
+		await Storage.set(refreezeStorage, ['oauth:refresh', 'sub_rf', refreezeSignOutRt], { properties: { id: 'usr_rf' }, clientID: 'web-client', authTime: Date.now() });
 		const refreezeMsgs = [
 			{ id: 'rf-1', timestamp: new Date(), attempts: 1, body: { type: 'revocation.user', userId: 'usr_rf', reason: 'sign_out_all', now: 1_700_000_000_000 }, ack: vi.fn(), retry: vi.fn() },
 			{ id: 'rf-2', timestamp: new Date(), attempts: 1, body: { type: 'revocation.scope', scopeKey: 's:rf', reason: 'device_signed_out', now: 1_700_000_000_000 }, ack: vi.fn(), retry: vi.fn() },
 			{ id: 'rf-3', timestamp: new Date(), attempts: 1, body: { type: 'revocation.end_all_sessions', userId: 'usr_rf', now: 1_700_000_000_000 }, ack: vi.fn(), retry: vi.fn() },
 			{ id: 'rf-4', timestamp: new Date(), attempts: 1, body: { type: 'revocation.end_one_session', userId: 'usr_rf', accountSessionId: 'as_rf', reason: 'admin_session_terminated', now: 1_700_000_000_000 }, ack: vi.fn(), retry: vi.fn() },
+			{
+				id: 'rf-5',
+				timestamp: new Date(),
+				attempts: 1,
+				body: {
+					type: 'revocation.sign_out',
+					refreshTokens: [{ token: `sub_rf:${refreezeSignOutRt}`, clientId: 'web-client' }],
+					kvEntries: [{ key: 's:rf_sign_out', before: nowS() + 1, reason: 'single_sign_out', updatedAt: Date.now(), expirationTtl: 3600 }],
+				},
+				ack: vi.fn(),
+				retry: vi.fn(),
+			},
 		];
 		await handleDeferredRevocationMessages(
 			{ queue: 'moderation-actions-qa', messages: refreezeMsgs, ackAll() {}, retryAll() {} } as never,
@@ -875,8 +922,10 @@ describe('revocation through the worker', () => {
 				MODERATION_QUEUE: { async send(body: unknown) { refreezeQueued.push(body); } } as unknown as Queue,
 			},
 		);
-		expect(refreezeQueued).toHaveLength(4);
+		expect(refreezeQueued).toHaveLength(5);
 		for (const m of refreezeMsgs) expect(m.ack).toHaveBeenCalledTimes(1);
+		expect(await E.TOKEN_REVOCATIONS.get('s:rf_sign_out', 'json')).toBeNull();
+		expect(await loadRefreshToken(refreezeStorage, ['oauth:refresh', 'sub_rf', refreezeSignOutRt])).toBeDefined();
 
 		// 6. Replay uses Math.max(body.now, Date.now()) for user/end_all_sessions and preserves body.now for scoped
 		const oldNowMs = Date.now() - 3_600_000;
