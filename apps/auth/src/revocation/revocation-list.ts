@@ -29,6 +29,7 @@
  */
 import { logger } from '../logger';
 import { writeFreezeActive, type FreezeConfig } from '../write-freeze';
+import { enqueueDeferredRevocation } from './deferred-messages';
 
 export const REVOCATION_ENTRY_VERSION = 1;
 /** Longer than the 1-year refresh token lifetime. */
@@ -61,6 +62,8 @@ export interface RevocationStores {
 	db?: D1Database;
 	/** APP_CONFIG: refuses revocation writes while maintenance write-freeze is active. */
 	appConfig?: FreezeConfig;
+	/** MODERATION_QUEUE: durably records refused revocations during freeze for replay after cutover. */
+	queue?: Pick<Queue<unknown>, 'send'>;
 }
 
 export class MaintenanceFreezeError extends Error {
@@ -98,6 +101,9 @@ export async function revokeUser(
 ): Promise<RevocationEntry | null> {
 	if (!userId) return null;
 	if (stores.appConfig && (await writeFreezeActive(stores.appConfig))) {
+		if (stores.queue) {
+			await enqueueDeferredRevocation(stores.queue, { type: 'revocation.user', userId, reason, now });
+		}
 		throw new MaintenanceFreezeError();
 	}
 	if (!stores.kv && !stores.db) {
@@ -213,6 +219,9 @@ export async function revokeScope(
 	now = Date.now(),
 ): Promise<number> {
 	if (stores.appConfig && (await writeFreezeActive(stores.appConfig))) {
+		if (stores.queue) {
+			await enqueueDeferredRevocation(stores.queue, { type: 'revocation.scope', scopeKey, reason, now });
+		}
 		throw new MaintenanceFreezeError();
 	}
 	if (!stores.db) throw new Error('scoped revocation needs AUTH_DB');

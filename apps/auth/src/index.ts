@@ -1,4 +1,4 @@
-import { maintenanceResponse, writeFreezeActive, writeFreezeResponse } from './write-freeze';
+import { DEFERRED_TOKEN_REVOKE_PATH, maintenanceResponse, writeFreezeActive, writeFreezeResponse } from './write-freeze';
 import { ageBandClaims, ageBandClaimsSupported } from './birth-date/band';
 import { Hono } from "hono";
 import { roleAdminRoutes } from './custom/role-admin-routes';
@@ -64,6 +64,8 @@ import { releaseCheckedWorker } from '../../../packages/ui/src/release-check.ts'
 import { resolveUserDisplayName } from "../../../packages/ui/src/display-name.ts";
 import { tenantCustomDomains } from "./utils/tenant-domains";
 import { guardIssuerStorage, handleTokenRevoke, parseAccessTtl, parseRefreshTtl } from "./revocation/token-gate";
+import { handleDeferredRevocationMessages, handleTokenRevokeDefer } from "./revocation/deferred-queue";
+import { enqueueDeferredRevocation } from "./revocation/deferred-messages";
 import { revokeOnAdminUserAction, revokeOnPasswordChange } from "./revocation/lifecycle";
 import { MaintenanceFreezeError } from './revocation/revocation-list';
 import { passwordEmail } from './security/password-input';
@@ -203,15 +205,27 @@ const worker = {
     logger.setContext(ctx);
     setupAuditEmitter(env, ctx);
     try {
-      if (await writeFreezeActive(env.APP_CONFIG)) {
+      if (await writeFreezeActive(env.APP_CONFIG, { failClosed: false })) {
+        if (!isAccountEventQueue(batch.queue) && !batch.queue.endsWith('-dlq') && env.MODERATION_QUEUE) {
+          for (const msg of batch.messages) {
+            try {
+              await enqueueDeferredRevocation(env.MODERATION_QUEUE, msg.body);
+              msg.ack();
+            } catch {
+              msg.retry({ delaySeconds: 120 });
+            }
+          }
+        } else {
+          for (const msg of batch.messages) msg.retry({ delaySeconds: 120 });
+        }
         logger.info('Queue batch deferred during maintenance', { queue: batch.queue, count: batch.messages.length });
-        for (const msg of batch.messages) msg.retry({ delaySeconds: 120 });
         return;
       }
       if (isAccountEventQueue(batch.queue)) {
         await handleAccountEventBatch(batch as MessageBatch<unknown>, env);
         return;
       }
+      await handleDeferredRevocationMessages(batch as MessageBatch<unknown>, env);
       // Signing-key rotation steps share the queue (signing-keys/rotation.ts)
       await handleRotationMessages(batch as MessageBatch<unknown>, env);
       await handleModerationBatch(batch, env, createActionRunner(env));
@@ -349,7 +363,7 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
     // System accounts: hidden by id, never changed, never granted a role (custom/system-account-guard.ts)
     adminUserApp.use('*', systemAccountGuard({ users: true }));
     // Suspend/delete/session wipe/forced reset sign the user out everywhere (#437)
-    adminUserApp.use('*', revokeOnAdminUserAction(env.TOKEN_REVOCATIONS, env.AUTH_DB, env.APP_CONFIG));
+    adminUserApp.use('*', revokeOnAdminUserAction(env.TOKEN_REVOCATIONS, env.AUTH_DB, env.APP_CONFIG, env.MODERATION_QUEUE));
     // A deleted role can't be assigned; DELETE /:id is a soft delete (deletions/), ahead of OpenAuth's
     adminUserApp.use('*', refuseDeletedRoleAssignment());
     // E2E run accounts made in the admin get the run marker (QA and stage only)
@@ -452,6 +466,9 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
     // Token endpoints (/token, /token/introspect) are handled by the OpenAuth
     // issuer with consistent JWKS keys. /token/revoke is ours (#437): the
     // issuer's needs client authentication our public clients don't have.
+    if (request.method === 'POST' && url.pathname === DEFERRED_TOKEN_REVOKE_PATH) {
+      return await handleTokenRevokeDefer(request, env, storage);
+    }
     if (request.method === 'POST' && url.pathname === '/token/revoke') {
       return await handleTokenRevoke(request, storage);
     }
@@ -623,7 +640,7 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
           checkCode: passwordGuard.checkCode,
           // A password reset signs the account out everywhere (#437)
           onPasswordChanged: async (email: string) => {
-            await revokeOnPasswordChange(env.AUTH_DB, env.TOKEN_REVOCATIONS, email, env.APP_CONFIG);
+            await revokeOnPasswordChange(env.AUTH_DB, env.TOKEN_REVOCATIONS, email, env.APP_CONFIG, env.MODERATION_QUEUE);
           },
         }),
         // Passkey sign-in (AUTH-PASSKEYS): started from the password page; every

@@ -237,6 +237,26 @@ function presentedClientIds(request: Request, form: FormData): string[] {
 const ok = () =>
 	new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
+export async function revokeRefreshToken(
+	storage: StorageAdapter,
+	token: string,
+	clients: string[] = [],
+): Promise<boolean> {
+	const parts = token.split(':');
+	const secret = parts.pop();
+	const subject = parts.join(':');
+	if (!subject || !secret) return false;
+	const key = refreshKey(subject, secret);
+	// D1 since openauth OA-2; older tokens are still read from KV
+	const record = (await loadRefreshToken(storage, key)) as TokenRecord | undefined;
+	if (!record) return false;
+	// A client may only revoke its own tokens
+	if (clients.length && clients.some((id) => id !== record.clientID)) return false;
+	await removeRefreshToken(storage, key);
+	logger.info('[revocation] Refresh token revoked', { userId: record.properties?.id });
+	return true;
+}
+
 export async function handleTokenRevoke(request: Request, storage: StorageAdapter): Promise<Response> {
 	let form: FormData;
 	try {
@@ -260,17 +280,6 @@ export async function handleTokenRevoke(request: Request, storage: StorageAdapte
 	// support refresh tokens only); sign-out everywhere is /account/sign-out-all
 	if (token.split('.').length === 3) return ok();
 
-	const parts = token.split(':');
-	const secret = parts.pop();
-	const subject = parts.join(':');
-	if (!subject || !secret) return ok();
-	const key = refreshKey(subject, secret);
-	// D1 since openauth OA-2; older tokens are still read from KV
-	const record = (await loadRefreshToken(storage, key)) as TokenRecord | undefined;
-	if (!record) return ok();
-	// A client may only revoke its own tokens
-	if (clients.length && clients.some((id) => id !== record.clientID)) return ok();
-	await removeRefreshToken(storage, key);
-	logger.info('[revocation] Refresh token revoked', { userId: record.properties?.id });
+	await revokeRefreshToken(storage, token, clients);
 	return ok();
 }

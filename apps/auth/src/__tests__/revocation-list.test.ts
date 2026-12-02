@@ -28,7 +28,7 @@ import {
 	type RevocationEntry,
 } from '../revocation/revocation-list';
 import { DEFAULT_REFRESH_TOKEN_TTL, MAX_REFRESH_TOKEN_TTL, guardIssuerStorage, parseAccessTtl, parseRefreshTtl } from '../revocation/token-gate';
-import { adminUserActionReason, endBrowserSignIns, revokeOnAdminUserAction, revokeOnPasswordChange } from '../revocation/lifecycle';
+import { adminUserActionReason, endAllSessions, endBrowserSignIns, endOneSession, revokeOnAdminUserAction, revokeOnPasswordChange } from '../revocation/lifecycle';
 
 const ISSUER = 'http://localhost:3301';
 const E = env as unknown as Env;
@@ -495,7 +495,7 @@ describe('revocation through the worker', () => {
 			retryAll() {},
 		};
 		const ctx = createExecutionContext();
-		await worker.queue!(batch as never, { ...E, APP_CONFIG: frozen as unknown as KVNamespace }, ctx);
+		await worker.queue!(batch as never, { ...E, APP_CONFIG: frozen as unknown as KVNamespace, MODERATION_QUEUE: undefined }, ctx);
 		await waitOnExecutionContext(ctx);
 		expect(acked).toBe(0);
 		expect(retried).toEqual([{ delaySeconds: 120 }]);
@@ -504,5 +504,174 @@ describe('revocation through the worker', () => {
 		const cronCtx = createExecutionContext();
 		await worker.scheduled!({ cron: '0 * * * *', scheduledTime: Date.now(), noRetry() {} } as ScheduledEvent, { ...E, APP_CONFIG: frozen as unknown as KVNamespace }, cronCtx);
 		await waitOnExecutionContext(cronCtx);
+	});
+
+	it('durably queues refused revocations, moderation (>6 deferrals), and deferred sign-outs for target replay after cutover', async () => {
+		const queued: Array<{ body: unknown; options?: { delaySeconds?: number; contentType?: string } }> = [];
+		const queue = {
+			async send(body: unknown, options?: { delaySeconds?: number; contentType?: string }) {
+				queued.push({ body, options });
+			},
+		};
+		const frozen = { get: async () => 'on' };
+		const thawed = { get: async () => 'off' };
+		const { kv, data } = memoryKv();
+
+		// Prepare browser session + refresh token for endAllSessions / endOneSession / sign_out replay
+		await E.AUTH_DB.prepare(
+			`INSERT OR REPLACE INTO users (id, tenant_id, email, name, status, created_at, updated_at) VALUES (?, 'default', ?, ?, 'active', 1, 1)`,
+		)
+			.bind('usr_def', 'def@example.com', 'Def User')
+			.run();
+		await E.AUTH_DB.prepare(
+			`INSERT OR REPLACE INTO users (id, tenant_id, email, name, status, created_at, updated_at) VALUES (?, 'default', ?, ?, 'active', 1, 1)`,
+		)
+			.bind('usr_def_one', 'defone@example.com', 'Def One')
+			.run();
+		await signInBrowser('bs_def_all', 'usr_def');
+		await signInBrowser('bs_def_one', 'usr_def_one');
+		const oneRow = await E.AUTH_DB.prepare('SELECT id FROM account_sessions WHERE user_id = ?').bind('usr_def_one').first<{ id: string }>();
+
+		const t = Date.now();
+		await expect(revokeUser({ kv, db: E.AUTH_DB, appConfig: frozen, queue }, 'usr_q_u', 'sign_out_all', t)).rejects.toThrow(MaintenanceFreezeError);
+		await expect(revokeScope({ kv, db: E.AUTH_DB, appConfig: frozen, queue }, 's:sid_q_s', 'device_signed_out', t)).rejects.toThrow(MaintenanceFreezeError);
+		await expect(endAllSessions(E.AUTH_DB, kv, 'usr_def', frozen, t, queue)).rejects.toThrow(MaintenanceFreezeError);
+		await expect(endOneSession(E.AUTH_DB, kv, 'usr_def_one', oneRow!.id, 'admin_session_terminated', frozen, t, queue)).rejects.toThrow(MaintenanceFreezeError);
+		expect(data.size).toBe(0);
+		expect(queued).toHaveLength(4);
+		expect(queued.every((q) => q.options?.delaySeconds === 900)).toBe(true);
+
+		// POST /token/revoke/defer verifies signed JWTs, drops forged ones, and queues during freeze
+		const { privateKey, publicKey } = await generateKeyPair('ES256');
+		await clearJWKSCache();
+		await E.AUTH_STORAGE.put(SIGNING_KEY_KV_KEY, JSON.stringify({ id: 'kid-defer', publicKey: await exportSPKI(publicKey) }));
+		const nowUnix = nowS();
+		const validJwt = await new SignJWT({ mode: 'access', type: 'user', properties: { id: 'usr_so' }, sid: 'sid_deferred', auth_time: nowUnix - 10 })
+			.setProtectedHeader({ alg: 'ES256', kid: 'kid-defer' })
+			.setIssuer(ISSUER)
+			.setSubject('usr_so')
+			.setExpirationTime(nowUnix + 600)
+			.sign(privateKey);
+		const forgedJwt = 'hdr.eyJtb2RlIjoiYWNjZXNzIiwidHlwZSI6InVzZXIiLCJwcm9wZXJ0aWVzIjp7ImlkIjoidXNyX3NvIn0sInNpZCI6InNpZF9mb3JnZWQifQ.bad';
+		const rtSecret = 'def-rt-secret';
+		const storage = authStorage(E);
+		await Storage.set(storage, ['oauth:refresh', 'sub_so', rtSecret], { properties: { id: 'usr_so' }, clientID: 'web-client', authTime: Date.now() });
+
+		const deferReq = new Request('http://localhost/token/revoke/defer', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ refresh_tokens: [`sub_so:${rtSecret}`], access_tokens: [validJwt, forgedJwt], client_id: 'web-client' }),
+		});
+		const deferCtx = createExecutionContext();
+		const deferRes = await worker.fetch!(deferReq, { ...E, APP_CONFIG: frozen as unknown as KVNamespace, MODERATION_QUEUE: queue as unknown as Queue }, deferCtx);
+		await waitOnExecutionContext(deferCtx);
+		expect(deferRes.status).toBe(202);
+		expect(queued).toHaveLength(5);
+
+		// Fail closed if MODERATION_QUEUE is absent during freeze
+		const missingQRes = await worker.fetch!(
+			new Request('http://localhost/token/revoke/defer', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ refresh_tokens: [`sub_so:${rtSecret}`], client_id: 'web-client' }),
+			}),
+			{ ...E, APP_CONFIG: frozen as unknown as KVNamespace, MODERATION_QUEUE: undefined },
+			createExecutionContext(),
+		);
+		expect(missingQRes.status).toBe(503);
+		expect(missingQRes.headers.get('X-Error-Expected')).toBe('maintenance');
+
+		// Moderation deferral acks and re-sends > max_retries (8 times) without dead-lettering
+		for (let delivery = 1; delivery <= 8; delivery++) {
+			let acks = 0;
+			let retries = 0;
+			const ctx = createExecutionContext();
+			await worker.queue!(
+				{
+					queue: 'moderation-actions-qa',
+					messages: [{
+						id: `mod-${delivery}`,
+						timestamp: new Date(),
+						attempts: 1,
+						body: { type: 'moderation.execute', requestId: 'req_missing', adminId: 'adm_1' },
+						ack() { acks++; },
+						retry() { retries++; },
+					}],
+					ackAll() {},
+					retryAll() {},
+				} as never,
+				{ ...E, APP_CONFIG: frozen as unknown as KVNamespace, MODERATION_QUEUE: queue as unknown as Queue },
+				ctx,
+			);
+			await waitOnExecutionContext(ctx);
+			expect(acks).toBe(1);
+			expect(retries).toBe(0);
+		}
+		expect(queued).toHaveLength(13);
+
+		// On an APP_CONFIG read error, queue() does not treat the worker as frozen or defer via freeze path
+		let errAcks = 0;
+		let errRetries = 0;
+		const kvBroken = { get: async () => { throw new Error('kv down'); } };
+		const errQueue: Array<{ body: unknown }> = [];
+		await worker.queue!(
+			{
+				queue: 'moderation-actions-qa',
+				messages: [{
+					id: 'mod-kv-err',
+					timestamp: new Date(),
+					attempts: 1,
+					body: {
+						type: 'revocation.sign_out',
+						refreshTokens: [],
+						kvEntries: [{ key: 's:sid_kv_err', before: nowUnix + 1, reason: 'single_sign_out', updatedAt: t, expirationTtl: 3600 }],
+					},
+					ack() { errAcks++; },
+					retry() { errRetries++; },
+				}],
+				ackAll() {},
+				retryAll() {},
+			} as never,
+			{
+				...E,
+				APP_CONFIG: kvBroken as unknown as KVNamespace,
+				MODERATION_QUEUE: { async send(body: unknown) { errQueue.push({ body }); } } as unknown as Queue,
+			},
+			createExecutionContext(),
+		);
+		expect(errQueue).toHaveLength(0);
+		expect(errAcks).toBe(1);
+		expect(errRetries).toBe(0);
+		expect(await E.TOKEN_REVOCATIONS.get('s:sid_kv_err', 'json')).toMatchObject({ v: 1, reason: 'single_sign_out' });
+
+		// Once freeze lifts (target after bridge-source-queues), replaying all 5 deferred revocations writes D1 + KV and drops refresh token
+		const replayMessages = queued.slice(0, 5).map((item, idx) => ({
+			id: `replay-${idx}`,
+			timestamp: new Date(),
+			attempts: 1,
+			body: item.body,
+			ack: vi.fn(),
+			retry: vi.fn(),
+		}));
+		const replayCtx = createExecutionContext();
+		await worker.queue!(
+			{ queue: 'moderation-actions-qa', messages: replayMessages, ackAll() {}, retryAll() {} } as never,
+			{ ...E, APP_CONFIG: thawed as unknown as KVNamespace },
+			replayCtx,
+		);
+		await waitOnExecutionContext(replayCtx);
+		for (const m of replayMessages) {
+			expect(m.ack).toHaveBeenCalledTimes(1);
+			expect(m.retry).not.toHaveBeenCalled();
+		}
+		expect(await readRevocation(E.TOKEN_REVOCATIONS, 'usr_q_u')).toMatchObject({ v: 1, reason: 'sign_out_all' });
+		expect(await E.TOKEN_REVOCATIONS.get('s:sid_q_s', 'json')).toMatchObject({ v: 1, reason: 'device_signed_out' });
+		expect(await E.TOKEN_REVOCATIONS.get('u:usr_def', 'json')).toMatchObject({ v: 1, reason: 'admin_sessions_revoked' });
+		expect(await accountSessions('usr_def')).toBe(0);
+		expect(await E.AUTH_DB.prepare('SELECT 1 FROM scoped_revocations WHERE reason = ?').bind('admin_session_terminated').first()).not.toBeNull();
+		expect(await accountSessions('usr_def_one')).toBe(0);
+		expect(await E.TOKEN_REVOCATIONS.get('s:sid_deferred', 'json')).toMatchObject({ v: 1, reason: 'single_sign_out' });
+		expect(await E.TOKEN_REVOCATIONS.get('s:sid_forged', 'json')).toBeNull();
+		expect(await loadRefreshToken(storage, ['oauth:refresh', 'sub_so', rtSecret])).toBeUndefined();
 	});
 });
