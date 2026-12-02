@@ -64,7 +64,7 @@ import { releaseCheckedWorker } from '../../../packages/ui/src/release-check.ts'
 import { resolveUserDisplayName } from "../../../packages/ui/src/display-name.ts";
 import { tenantCustomDomains } from "./utils/tenant-domains";
 import { guardIssuerStorage, handleTokenRevoke, parseAccessTtl, parseRefreshTtl } from "./revocation/token-gate";
-import { handleDeferredRevocationMessages, handleTokenRevokeDefer } from "./revocation/deferred-queue";
+import { handleDeferredRevocationMessages, handleTokenRevokeDefer, readBoundedBodyText, readDeferTokenFields } from "./revocation/deferred-queue";
 import { enqueueDeferredRevocation } from "./revocation/deferred-messages";
 import { revokeOnAdminUserAction, revokeOnPasswordChange } from "./revocation/lifecycle";
 import { MaintenanceFreezeError } from './revocation/revocation-list';
@@ -225,7 +225,7 @@ const worker = {
         await handleAccountEventBatch(batch as MessageBatch<unknown>, env);
         return;
       }
-      await handleDeferredRevocationMessages(batch as MessageBatch<unknown>, env);
+      await handleDeferredRevocationMessages(batch as MessageBatch<unknown>, env, ctx);
       // Signing-key rotation steps share the queue (signing-keys/rotation.ts)
       await handleRotationMessages(batch as MessageBatch<unknown>, env);
       await handleModerationBatch(batch, env, createActionRunner(env));
@@ -421,14 +421,35 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
     // (passkeys), the password routes below and the after-sign-in card.
     const { pathname } = url;
     const path = routedPath(pathname);
+    const isDeferRevoke = request.method === 'POST' && pathname === DEFERRED_TOKEN_REVOKE_PATH;
     const isTokenEndpoint = /^\/token(?:\/(?:introspect|revoke))?\/?$/.test(path);
-    const emailAvailable = !isTokenEndpoint && await isEmailAvailable(env);
+    const emailAvailable = !isTokenEndpoint && !isDeferRevoke && await isEmailAvailable(env);
     if (request.method === 'GET' && path.replace(/\/+$/, '') === '/authorize' && invalidAuthorizeInput(url.searchParams)) {
       return addSecurityHeaders(Response.json({ error: 'invalid_request' }, { status: 400 }), isProduction);
     }
-    const tokenBuckets = pathname === '/token' || pathname === '/token/introspect' || pathname === '/token/revoke'
-      ? tokenRateLimitBuckets(request, pathname, getClientIP(request), await readTokenRequestFields(request))
-      : [];
+    let deferredBodyText: string | undefined;
+    let tokenBuckets: ReturnType<typeof tokenRateLimitBuckets> = [];
+    if (isDeferRevoke) {
+      const bounded = await readBoundedBodyText(request);
+      if (!bounded.ok) {
+        return addSecurityHeaders(
+          Response.json(
+            { error: 'payload_too_large', error_description: 'Request body exceeds 64 KB limit' },
+            { status: 413, headers: { 'Cache-Control': 'no-store' } },
+          ),
+          isProduction,
+        );
+      }
+      deferredBodyText = bounded.text;
+      tokenBuckets = tokenRateLimitBuckets(
+        request,
+        pathname,
+        getClientIP(request),
+        readDeferTokenFields(request, deferredBodyText),
+      );
+    } else if (pathname === '/token' || pathname === '/token/introspect' || pathname === '/token/revoke') {
+      tokenBuckets = tokenRateLimitBuckets(request, pathname, getClientIP(request), await readTokenRequestFields(request));
+    }
 
     const routerContext: RouterContext = {
       request,
@@ -466,8 +487,8 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
     // Token endpoints (/token, /token/introspect) are handled by the OpenAuth
     // issuer with consistent JWKS keys. /token/revoke is ours (#437): the
     // issuer's needs client authentication our public clients don't have.
-    if (request.method === 'POST' && url.pathname === DEFERRED_TOKEN_REVOKE_PATH) {
-      return await handleTokenRevokeDefer(request, env, storage);
+    if (isDeferRevoke) {
+      return await handleTokenRevokeDefer(request, env, storage, undefined, undefined, deferredBodyText);
     }
     if (request.method === 'POST' && url.pathname === '/token/revoke') {
       return await handleTokenRevoke(request, storage);
