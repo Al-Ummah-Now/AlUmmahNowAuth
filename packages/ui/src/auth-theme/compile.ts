@@ -34,10 +34,13 @@ const schemeOf = (v: SchemeValue, s: Scheme) => (typeof v === 'string' ? v : v[s
  * Fixed rules on every OpenAuth page, from the theme's tokens. OpenAuth colours the "or" divider and
  * the ghost (secondary) button from the page background alone: white on a light card and navy on a
  * navy card (Auth #427). They follow the theme's secondary text, outline and secondary-button tokens.
+ * Filled buttons use the primary text token instead of OpenAuth's lightness heuristic. The same
+ * rule covers enabled and disabled buttons and leaves the theme's existing fill in place.
  */
 export const OPENAUTH_FIXED_CSS =
 	`[data-component="divider"]{color:var(--fanous-color-text-secondary,currentColor)}` +
 	`[data-component="divider"]::before,[data-component="divider"]::after{border-top-color:var(--fanous-color-outline,currentColor);opacity:1}` +
+	`:root [data-component="button"]:not([data-color="ghost"]){color:var(--fanous-c-button-primary-text,var(--fanous-color-on-primary))}` +
 	`:root [data-component="button"][data-color="ghost"]{background:var(--fanous-c-button-secondary-bg,transparent);color:var(--fanous-c-button-secondary-text,var(--fanous-color-text-primary,inherit));border:1px solid var(--fanous-c-button-secondary-border,var(--fanous-color-outline,currentColor));box-shadow:none}` +
 	`:root [data-component="button"][data-color="ghost"]:hover{background:var(--fanous-c-button-secondary-hover,transparent)}` +
 	// The links under a form ("Don’t have an account? Register" / "Forgot password?", "Back to sign in" /
