@@ -1,4 +1,5 @@
 import type { ActionFunctionArgs } from "react-router";
+import { getCloudflare } from "../lib/cloudflare-context";
 import { translateFields, validateTranslate, type TranslateEnv, type TranslateRequest } from "../lib/translate.server";
 
 /**
@@ -9,7 +10,7 @@ import { translateFields, validateTranslate, type TranslateEnv, type TranslateRe
  */
 export async function action({ request, context }: ActionFunctionArgs) {
   if (request.method !== "POST") return Response.json({ error: "method_not_allowed" }, { status: 405 });
-  const env = context?.cloudflare?.env as TranslateEnv;
+  const env = getCloudflare(context).env as TranslateEnv;
   const body = (await request.json().catch(() => null)) as TranslateRequest | null;
   const invalid = validateTranslate(body);
   if (invalid) return Response.json({ error: invalid }, { status: 400 });
