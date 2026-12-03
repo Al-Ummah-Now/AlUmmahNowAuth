@@ -5,6 +5,7 @@
  *   node --experimental-strip-types scripts/release/rotate-client-secret.ts \
  *     --db <d1-database-uuid> --client <oauth_clients.id> \
  *     --worker <script>:<SECRET_NAME> [--worker ...] \
+ *     [--store-secret <secrets store id>:<secret-name> ...] \
  *     [--gh-secret <owner/repo>:<NAME> ...] \
  *     [--token-url https://auth.example/token --scope "admin:users admin:roles"] \
  *     [--probe /admin/users --acting-user <admin user id>] \
@@ -16,9 +17,14 @@
  * stays valid as previous_secret_hash for --grace seconds, so consumers you
  * have not updated yet keep working while you roll the new value out.
  *
- * List EVERY consumer of the client's secret (workers and CI secrets) before
- * running this: anything you leave out stops authenticating once the grace
- * period ends.
+ * List EVERY consumer of the client's secret (workers, Secrets Store secrets and
+ * CI secrets) before running this: anything you leave out stops authenticating
+ * once the grace period ends.
+ *
+ * --store-secret writes a Cloudflare Secrets Store secret (scope workers) that a
+ * Worker binds, e.g. the AlUmmahNow MCP gateway's mcp-gateway-client-secret[-qa|-stage],
+ * which its release creates as the placeholder `unset`: an existing secret gets the
+ * new value, a missing one is created.
  */
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
@@ -61,8 +67,8 @@ export async function verifyClientSecret(secret: string, stored: string): Promis
 }
 
 interface Target {
-	kind: 'worker' | 'gh';
-	scope: string; // worker script name, or owner/repo
+	kind: 'worker' | 'store' | 'gh';
+	scope: string; // worker script name, Secrets Store id, or owner/repo
 	name: string; // secret name
 }
 
@@ -98,6 +104,7 @@ export function parseArgs(argv: string[]): RotateArgs {
 			case '--client': args.client = value(); break;
 			case '--grace': args.grace = Number(value()); break;
 			case '--worker': target('worker'); break;
+			case '--store-secret': target('store'); break;
 			case '--gh-secret': target('gh'); break;
 			case '--token-url': args.tokenUrl = value(); break;
 			case '--scope': args.scope = value(); break;
@@ -110,12 +117,27 @@ export function parseArgs(argv: string[]): RotateArgs {
 	if (!args.db || !args.client) throw new Error('--db and --client are required');
 	if (!Number.isFinite(args.grace) || args.grace < 0) throw new Error('--grace must be a number of seconds');
 	if (args.probes.length > 0 && !args.tokenUrl) throw new Error('--probe needs --token-url');
-	if (args.targets.length === 0) throw new Error('Name at least one consumer with --worker or --gh-secret');
+	if (args.targets.length === 0) throw new Error('Name at least one consumer with --worker, --store-secret or --gh-secret');
 	return args;
 }
 
 async function putWorkerSecret(cf: CfClient, script: string, name: string, text: string): Promise<void> {
 	await cf.request('PUT', `/workers/scripts/${script}/secrets`, { name, text, type: 'secret_text' });
+}
+
+/** Sets a Secrets Store secret's value: the existing one by name, or a new one with scope workers. */
+export async function putStoreSecret(cf: CfClient, storeId: string, name: string, text: string): Promise<'updated' | 'created'> {
+	for (let page = 1; page <= 50; page++) {
+		const list = await cf.request<{ id: string; name: string }[]>('GET', `/secrets_store/stores/${storeId}/secrets?page=${page}&per_page=100`);
+		const hit = (list ?? []).find((s) => s.name === name);
+		if (hit) {
+			await cf.request('PATCH', `/secrets_store/stores/${storeId}/secrets/${hit.id}`, { value: text });
+			return 'updated';
+		}
+		if (!list || list.length < 100) break;
+	}
+	await cf.request('POST', `/secrets_store/stores/${storeId}/secrets`, [{ name, value: text, scopes: ['workers'], comment: 'OAuth client secret (rotate-client-secret.ts)' }]);
+	return 'created';
 }
 
 function putGhSecret(repo: string, name: string, text: string): void {
@@ -193,9 +215,16 @@ export async function rotate(args: RotateArgs, cf: CfClient = createCfClient()):
 	console.log(`D1: new hash stored; previous secret valid for ${args.grace}s.`);
 
 	for (const t of args.targets) {
-		if (t.kind === 'worker') await putWorkerSecret(cf, t.scope, t.name, secret);
-		else putGhSecret(t.scope, t.name, secret);
-		console.log(`Set ${t.name} on ${t.kind === 'worker' ? 'worker' : 'GitHub repo'} ${t.scope}`);
+		if (t.kind === 'worker') {
+			await putWorkerSecret(cf, t.scope, t.name, secret);
+			console.log(`Set ${t.name} on worker ${t.scope}`);
+		} else if (t.kind === 'store') {
+			const how = await putStoreSecret(cf, t.scope, t.name, secret);
+			console.log(`Set Secrets Store secret ${t.name} in store ${t.scope} (${how})`);
+		} else {
+			putGhSecret(t.scope, t.name, secret);
+			console.log(`Set ${t.name} on GitHub repo ${t.scope}`);
+		}
 	}
 
 	if (args.tokenUrl) {
