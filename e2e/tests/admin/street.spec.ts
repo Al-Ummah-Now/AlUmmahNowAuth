@@ -64,14 +64,14 @@ function street(page: Page) {
 test.describe('Fawanees lantern street in the accounts admin', () => {
 	test.setTimeout(120000);
 
-	test("the street follows the mode with the server's tile variant, nothing see-through; a cookie pins it; Lantern has none", async ({ page }) => {
+	test("the street follows the mode with the server's tile variant, nothing see-through; a cookie pins it; Lantern has none", async ({ page, context }) => {
 		await loginAdmin(page, TEST_USERS.admin().email);
 		// Emulate each scheme before loading any themed document. The dashboard left by login
 		// follows the device and would otherwise request its own tile during the navigation.
 		await page.goto('about:blank');
 		const problems: string[] = [];
 		for (const mode of ['light', 'dark'] as const) {
-			const modePage = await page.context().newPage();
+			const modePage = await context.newPage();
 			// the admin's saved choice, with the device saying the other mode
 			await modePage.emulateMedia({ colorScheme: mode === 'light' ? 'dark' : 'light' });
 			await modePage.addInitScript((m) => localStorage.setItem('theme', m), mode);
@@ -94,20 +94,23 @@ test.describe('Fawanees lantern street in the accounts admin', () => {
 		}
 		expect(problems, problems.join('\n')).toEqual([]);
 
-		await page.context().addCookies([{ name: 'aun_street_variant', value: '2', url: TEST_URLS.adminDashboard }]);
+		await context.addCookies([{ name: 'aun_street_variant', value: '2', url: TEST_URLS.adminDashboard }]);
 		for (let i = 0; i < 3; i++) {
 			await page.goto(`${TEST_URLS.adminDashboard}/users?theme=fawanees`);
 			await expect(page.locator('html')).toHaveAttribute('data-fanous-street-variant', '2');
 		}
-		await page.context().clearCookies({ name: 'aun_street_variant' });
+		await context.clearCookies({ name: 'aun_street_variant' });
 
-		const fetched = watchTiles(page);
-		await page.goto(`${TEST_URLS.adminDashboard}/users?theme=lantern`);
-		await expect(page.locator('a:has-text("Users")').first()).toBeVisible();
-		await page.waitForLoadState('networkidle').catch(() => {});
-		await expect(page.locator('html')).not.toHaveClass(/fanous-street/);
-		await expect(page.locator('html')).not.toHaveAttribute('data-fanous-street-variant', /.*/);
-		expect((await street(page)).tile).toBe('none');
+		// The pinned Fawanees page can still start its street image after the HTML assertions.
+		await page.close();
+		const lanternPage = await context.newPage();
+		const fetched = watchTiles(lanternPage);
+		await lanternPage.goto(`${TEST_URLS.adminDashboard}/users?theme=lantern`);
+		await expect(lanternPage.locator('a:has-text("Users")').first()).toBeVisible();
+		await lanternPage.waitForLoadState('networkidle').catch(() => {});
+		await expect(lanternPage.locator('html')).not.toHaveClass(/fanous-street/);
+		await expect(lanternPage.locator('html')).not.toHaveAttribute('data-fanous-street-variant', /.*/);
+		expect((await street(lanternPage)).tile).toBe('none');
 		expect([...fetched]).toEqual([]);
 	});
 });
