@@ -504,7 +504,7 @@ export default function ClientsPage() {
   );
   const grantBadges = (client: OAuthClient) =>
     client.allowed_grants.map((grant) => (
-      <Badge key={grant} variant="outline" className="max-w-full whitespace-normal break-all text-xs">
+      <Badge key={grant} variant="outline" className="max-w-full whitespace-normal break-words text-xs">
         {t.grantNames[grant] ?? grant.replace(/_/g, " ")}
       </Badge>
     ));
