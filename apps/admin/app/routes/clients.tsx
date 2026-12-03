@@ -617,7 +617,7 @@ export default function ClientsPage() {
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="font-medium"><bdi>{client.name}</bdi></div>
-                        {hasLang(clientNames(client), "ar") && <div lang="ar" dir="rtl" className="text-sm text-[var(--color-muted-foreground)]">{clientNames(client).ar}</div>}
+                        {hasLang(clientNames(client), "ar") && <div lang="ar" dir="rtl" className="w-fit max-w-full text-sm text-[var(--color-muted-foreground)]">{clientNames(client).ar}</div>}
                         {missingBadges(client)}
                         <div className="font-mono text-xs text-muted-foreground break-all rtl:text-right" dir="ltr">{client.client_id}</div>
                       </div>
@@ -657,7 +657,7 @@ export default function ClientsPage() {
                     <TableCell className="font-medium">
                       <div><bdi>{client.name}</bdi></div>
                       {hasLang(clientNames(client), "ar") && (
-                        <div lang="ar" dir="rtl" className="text-sm font-normal text-[var(--color-muted-foreground)]">
+                        <div lang="ar" dir="rtl" className="w-fit max-w-full text-sm font-normal text-[var(--color-muted-foreground)]">
                           {clientNames(client).ar}
                         </div>
                       )}
