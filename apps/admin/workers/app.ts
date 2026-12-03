@@ -1,5 +1,6 @@
 import { createRequestHandler } from "react-router";
 import { cloudflareLoadContext } from "../app/lib/cloudflare-context";
+import { getAuthServerUrl } from "../app/lib/config";
 import { applyLogLevel } from "../../../packages/ui/src/log-level.ts";
 import { protectDocument } from '../../../packages/ui/src/document-security.ts';
 import { noIndexWorker } from '../../../packages/ui/src/crawlers.ts';
@@ -21,7 +22,8 @@ const worker = {
       if (street) return street;
     }
     // React Router 8: loaders get a RouterContextProvider; env and ctx live under cloudflareContext
-    return protectDocument(await requestHandler(request, cloudflareLoadContext(env, ctx)));
+    const response = await requestHandler(request, cloudflareLoadContext(env, ctx));
+    return protectDocument(response, new URL(getAuthServerUrl(request, env)));
   },
 } satisfies ExportedHandler<Env>;
 

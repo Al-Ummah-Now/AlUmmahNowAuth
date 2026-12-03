@@ -38,7 +38,6 @@ test.describe('Admin User Creation', () => {
   });
 
   test('should create a new user with role "admin"', async ({ page }) => {
-    // Use prefix that doesn't contain "admin" to avoid matching email AND role badge
     const newAdmin = {
       email: generateAdminCreatedEmail('admin-role-user'),
       role: 'admin' as const,
@@ -47,28 +46,8 @@ test.describe('Admin User Creation', () => {
     // Create user
     await createUser(page, newAdmin);
 
-    // Verify user appears in list with admin role (createUser navigates to /users)
-    // Use polling to wait for role to appear after async revalidation
-    // The role assignment and data refresh can take a moment
-    await expect(async () => {
-      // Re-query the row locator each iteration to get fresh DOM reference
-      const userRow = page.locator(`tr:has-text("${newAdmin.email}")`);
-      await expect(userRow).toBeVisible({ timeout: 3000 });
-
-      // Look for Admin role badge in the roles column (2nd column: User, Roles, Created, Actions)
-      // The role name is displayed as-is from the database ("Admin" with Title Case)
-      const roleCell = userRow.locator('td:nth-child(2)');
-      const hasAdminRole = await roleCell.locator('text=Admin').isVisible();
-
-      if (!hasAdminRole) {
-        // Reload to get fresh data from server
-        await page.reload();
-        await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
-      }
-
-      // Assert the role is visible
-      await expect(roleCell.locator('text=Admin')).toBeVisible({ timeout: 3000 });
-    }).toPass({ timeout: 20000, intervals: [1000, 2000, 3000, 5000] });
+    const userRow = page.getByRole('row').filter({ has: page.getByRole('cell', { name: newAdmin.email, exact: true }) });
+    await expect(userRow.getByRole('cell', { name: 'Admin', exact: true })).toBeVisible({ timeout: 20000 });
   });
 
   test('should show validation error for invalid email', async ({ page }) => {
