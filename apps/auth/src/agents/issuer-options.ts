@@ -19,6 +19,7 @@ import { clientScopeKey, isRevoked, revocationKey, sessionScopeKey, type Revocat
 import { withMetadataClient } from './client-db';
 import { resolveMetadataClient, type MetadataClient, type MetadataProblem } from './cimd';
 import { agentAccessOn, agentResources, isAgentClient, isMetadataClientId, resourceIndicatorOptions, type AgentEnv } from './config';
+import { markConnectionUsed } from './connections';
 import { consentHook, defaultClientDescription, type ConsentEnv } from './consent';
 import { isClientDenied } from './denylist';
 import type { Lang } from './consent-copy';
@@ -99,7 +100,12 @@ export function agentIssuerOptions(env: AgentIssuerEnv, deps: AgentIssuerDeps) {
 						policy: ({ clientID, subjectAudience, resource }: { clientID: string; subjectAudience: string; resource: string }) =>
 							clientID === mcpClientId && subjectAudience === targets.mcp && resource === targets.videosApi,
 						actor: ({ clientID }: { clientID: string }) => ({ sub: targets.mcp, client_id: clientID }),
-						isRevoked: (subject: ExchangeSubject) => exchangeSubjectRevoked(env, subject),
+						isRevoked: async (subject: ExchangeSubject) => {
+							const revoked = await exchangeSubjectRevoked(env, subject);
+							// Every tool call exchanges: the Account Hub's "last used" for the person's app
+							if (!revoked) await markConnectionUsed(env.AUTH_DB, idOf(subject.properties), subject.client_id);
+							return revoked;
+						},
 						ttl: 900,
 					},
 				}

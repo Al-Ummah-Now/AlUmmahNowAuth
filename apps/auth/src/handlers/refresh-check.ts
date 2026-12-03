@@ -83,3 +83,18 @@ export function createRefreshCheck(
 		}
 	};
 }
+
+/**
+ * Runs `onUsed` after a refresh the check let through (agent apps note their last use, wiki
+ * AUN-AGENTS §8.3). A refused refresh is not a use.
+ */
+export function withAgentUse<I extends { userId?: string; clientID: string }, R>(
+	check: (input: I) => Promise<R>,
+	onUsed: (userId: string | undefined, clientId: string) => void,
+): (input: I) => Promise<R> {
+	return async (input) => {
+		const result = await check(input);
+		if (!(result && typeof result === 'object' && 'revoke' in result)) onUsed(input.userId, input.clientID);
+		return result;
+	};
+}
