@@ -74,8 +74,8 @@ describe('the error-page family on Auth (wiki guides/error-pages.md)', () => {
 			// no region of its own: the tile covers the whole page and the card covers the tile
 			expect(html).not.toContain('data-fanous-street-region');
 			expect(html).toContain('[data-component=root]:has(.ep){min-height:100dvh}');
-			// Fawanees' header: the gradient and the gold underline, as on the videos site
-			expect(html).toContain('html[data-theme="fawanees"] .aun-header{--aun-header-bg:linear-gradient(90deg');
+			// Fawanees' header: the gradient and the gold underline, from the shared nav contract
+			expect(html).toContain("html[data-theme='fawanees'],html:not([data-theme]){--aun-header-band:linear-gradient(90deg");
 		}
 		const pinned = await renderNotFoundPage(new Request('https://auth.alummahnow.net/nope', { headers: { Cookie: 'aun_street_variant=3' } }));
 		expect(await pinned.text()).toMatch(/<html[^>]*\sdata-fanous-street-variant="3"/);
