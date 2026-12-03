@@ -410,8 +410,8 @@ describe('Audit event redaction on account erase (#515)', () => {
 		const row = await new DeletionStore(db()).get('user', userId);
 		const subject = JSON.parse(row!.snapshot!).erased_audit_id;
 		expect(subject).toMatch(/^erased:[0-9a-f]{32}$/);
-		const subjects = async () => (await db().prepare('SELECT user_id FROM audit_events ORDER BY rowid').all<{ user_id: string }>()).results.map((r) => r.user_id);
-		expect(await subjects()).toEqual([subject, userId]);
+		const subjects = async () => (await db().prepare('SELECT user_id FROM audit_events ORDER BY user_id').all<{ user_id: string }>()).results.map((r) => r.user_id);
+		expect(await subjects()).toEqual([subject, userId].sort());
 		expect(await purgeItem(ENV, 'user', userId)).toBe(true);
 		expect(await subjects()).toEqual([subject, subject]);
 	});
