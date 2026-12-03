@@ -472,7 +472,8 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
 
     // Agent consent decisions (AUN-AGENTS §4.2.1): the consent page's Allow / Cancel form
     if (request.method === 'POST' && path === CONSENT_PATH && agentAccessOn(env)) {
-      return addSecurityHeaders(await withSignInChrome(await handleConsentPost(request, env, env.OPENAUTH_ISSUER), url, env), isProduction);
+      const theme = openauthThemeFor(compileBuiltin(BUILTIN_DEFAULT_THEME, url.origin)!);
+      return addSecurityHeaders(await withSignInChrome(await handleConsentPost(request, env, env.OPENAUTH_ISSUER, { theme }), url, env), isProduction);
     }
 
     const routedResponse = await timer.stage('router', () => routeRequest(routerContext));

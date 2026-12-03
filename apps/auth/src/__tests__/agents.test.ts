@@ -6,6 +6,9 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { env } from 'cloudflare:test';
 import consentsSql from '../../migrations/0057_agent_consents.sql?raw';
 import { sqlStatements } from '../test-setup';
+import { compileBuiltin } from '../../../../packages/ui/src/auth-theme/builtin.ts';
+import { openauthThemeFor } from '../../../../packages/ui/src/auth-theme/compile.ts';
+import { BUILTIN_DEFAULT_THEME } from '../../../../packages/ui/src/auth-theme/resolve.ts';
 import {
 	fetchMetadataClient,
 	isIpLiteral,
@@ -319,13 +322,16 @@ describe('consent store and form token', () => {
 	it('answers an unusable Allow or Cancel with a page in the form’s language, never a code', async () => {
 		const e = { AUTH_DB: env.AUTH_DB, SESSION_SECRET: SECRET };
 		const post = (fields: Record<string, string>) => new Request(`${ISSUER}/agents/consent`, { method: 'POST', body: new URLSearchParams(fields) });
-		const expired = await handleConsentPost(post({ consent: 'not-a-token', decision: 'allow', lang: 'ar' }), e, ISSUER);
+		const theme = openauthThemeFor(compileBuiltin(BUILTIN_DEFAULT_THEME, ISSUER)!);
+		const expired = await handleConsentPost(post({ consent: 'not-a-token', decision: 'allow', lang: 'ar' }), e, ISSUER, { theme });
 		expect(expired.status).toBe(400);
 		expect(expired.headers.get('content-type')).toContain('text/html');
 		expect(expired.headers.get('location')).toBeNull();
 		const arabic = await expired.text();
 		expect(arabic).toContain('انتهت صلاحية هذا الطلب');
 		expect(arabic).toMatch(/<html[^>]*lang="ar"/);
+		// The site's theme, never openauth's own brand
+		expect(arabic).not.toContain('OpenAuth');
 		// A valid form token, but this browser isn't signed in as its person
 		const token = await signConsentToken(e, { u: 'u1', c: CLIENT, n: 'Example', r: MCP, s: 'videos:read', q: 'client_id=x', d: 'https://agent.example.com/callback', st: 's', x: Date.now() + 60_000 });
 		const signedOut = await handleConsentPost(post({ consent: token, decision: 'allow' }), e, ISSUER);
