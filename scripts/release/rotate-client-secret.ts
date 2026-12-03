@@ -7,7 +7,7 @@
  *     --worker <script>:<SECRET_NAME> [--worker ...] \
  *     [--store-secret <secrets store id>:<secret-name> ...] \
  *     [--gh-secret <owner/repo>:<NAME> ...] \
- *     [--token-url https://auth.example/token --scope "admin:users admin:roles"] \
+ *     [--token-url https://auth.example/token --scope "admin:users admin:roles"] [--auth-only] \
  *     [--probe /admin/users --acting-user <admin user id>] \
  *     [--grace 3600] [--dry-run]
  *
@@ -25,6 +25,11 @@
  * Worker binds, e.g. the AlUmmahNow MCP gateway's mcp-gateway-client-secret[-qa|-stage],
  * which its release creates as the placeholder `unset`: an existing secret gets the
  * new value, a missing one is created.
+ *
+ * --token-url checks the new secret with a client_credentials request. A client that
+ * may not use that grant (the MCP gateway's only grant is the token exchange) adds
+ * --auth-only: Auth checks the secret before the grant, so 403 unauthorized_client
+ * proves the secret, and 401 invalid_client means it is wrong.
  */
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
@@ -81,11 +86,12 @@ export interface RotateArgs {
 	scope?: string;
 	probes: string[];
 	actingUser?: string;
+	authOnly: boolean;
 	dryRun: boolean;
 }
 
 export function parseArgs(argv: string[]): RotateArgs {
-	const args: RotateArgs = { db: '', client: '', grace: 3600, targets: [], probes: [], dryRun: false };
+	const args: RotateArgs = { db: '', client: '', grace: 3600, targets: [], probes: [], authOnly: false, dryRun: false };
 	for (let i = 0; i < argv.length; i++) {
 		const flag = argv[i];
 		const value = () => {
@@ -110,6 +116,7 @@ export function parseArgs(argv: string[]): RotateArgs {
 			case '--scope': args.scope = value(); break;
 			case '--probe': args.probes.push(value()); break;
 			case '--acting-user': args.actingUser = value(); break;
+			case '--auth-only': args.authOnly = true; break;
 			case '--dry-run': args.dryRun = true; break;
 			default: throw new Error(`Unknown flag ${flag}`);
 		}
@@ -117,6 +124,8 @@ export function parseArgs(argv: string[]): RotateArgs {
 	if (!args.db || !args.client) throw new Error('--db and --client are required');
 	if (!Number.isFinite(args.grace) || args.grace < 0) throw new Error('--grace must be a number of seconds');
 	if (args.probes.length > 0 && !args.tokenUrl) throw new Error('--probe needs --token-url');
+	if (args.authOnly && !args.tokenUrl) throw new Error('--auth-only needs --token-url');
+	if (args.authOnly && args.probes.length > 0) throw new Error('--auth-only gets no token, so it takes no --probe');
 	if (args.targets.length === 0) throw new Error('Name at least one consumer with --worker, --store-secret or --gh-secret');
 	return args;
 }
@@ -145,7 +154,7 @@ function putGhSecret(repo: string, name: string, text: string): void {
 	if (res.status !== 0) throw new Error(`gh secret set ${name} --repo ${repo} failed: ${res.stderr?.toString().trim()}`);
 }
 
-async function fetchToken(tokenUrl: string, clientId: string, secret: string, scope?: string): Promise<{ status: number; token?: string }> {
+export async function fetchToken(tokenUrl: string, clientId: string, secret: string, scope?: string): Promise<{ status: number; token?: string; error?: string }> {
 	const url = new URL(tokenUrl);
 	const body = new URLSearchParams({ grant_type: 'client_credentials', client_id: clientId, client_secret: secret });
 	if (scope) body.set('scope', scope);
@@ -158,8 +167,14 @@ async function fetchToken(tokenUrl: string, clientId: string, secret: string, sc
 		},
 		body,
 	});
-	const json = (await res.json().catch(() => ({}))) as { access_token?: string };
-	return { status: res.status, token: res.ok ? json.access_token : undefined };
+	const json = (await res.json().catch(() => ({}))) as { access_token?: string; error?: string };
+	return { status: res.status, token: res.ok ? json.access_token : undefined, error: typeof json.error === 'string' ? json.error : undefined };
+}
+
+/** Whether a token answer proves the secret: a token, or with authOnly Auth's refusal of the grant after the secret passed. */
+export function secretAccepted(answer: { status: number; token?: string; error?: string }, authOnly: boolean): boolean {
+	if (answer.token) return true;
+	return authOnly && answer.status === 403 && answer.error === 'unauthorized_client';
 }
 
 /** GETs `path` on the token's issuer with the M2M token; reports status and item count only. */
@@ -228,9 +243,15 @@ export async function rotate(args: RotateArgs, cf: CfClient = createCfClient()):
 	}
 
 	if (args.tokenUrl) {
-		const { status, token } = await fetchToken(args.tokenUrl, client.id, secret, args.scope);
-		if (!token) throw new Error(`client_credentials with the new secret returned HTTP ${status}`);
-		console.log(`Verified: client_credentials at ${args.tokenUrl} -> ${status} with access_token.`);
+		const answer = await fetchToken(args.tokenUrl, client.id, secret, args.scope);
+		if (!secretAccepted(answer, args.authOnly))
+			throw new Error(`client_credentials with the new secret returned HTTP ${answer.status}${answer.error ? ` ${answer.error}` : ''}`);
+		if (!answer.token) {
+			console.log(`Verified: ${args.tokenUrl} accepted the new secret (${answer.status} ${answer.error}: the client may not use client_credentials).`);
+			return;
+		}
+		const token = answer.token;
+		console.log(`Verified: client_credentials at ${args.tokenUrl} -> ${answer.status} with access_token.`);
 		for (const path of args.probes) console.log(`Probe: ${await probe(args.tokenUrl, path, token, args.actingUser)}`);
 	}
 }
