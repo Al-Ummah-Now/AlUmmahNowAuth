@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { Languages, Undo2 } from "lucide-react";
 import { Input } from "./ui/input";
 import { Badge } from "./ui/badge";
@@ -48,6 +48,9 @@ const FIELD: Record<Lang, { label: string; dir: "ltr" | "rtl"; to: string }> = {
   ar: { label: "العربية", dir: "rtl", to: "Translate to English" },
 };
 
+/** The Undo button in the page's language */
+const UNDO: Record<Lang, string> = { en: "Undo", ar: "تراجع" };
+
 const other = (l: Lang): Lang => (l === "en" ? "ar" : "en");
 
 export function LocalizedPair(props: LocalizedPairProps) {
@@ -60,7 +63,13 @@ export function LocalizedPair(props: LocalizedPairProps) {
   // A field's error hides once it is edited to non-empty text; it shows again if the
   // field is emptied or the next save reports a different message.
   const [edited, setEdited] = useState<Partial<Record<Lang, boolean>>>({});
-  useEffect(() => setEdited({}), [errors?.en, errors?.ar]);
+  // New errors from a save: show them again (reset while rendering, React's "adjust state on a prop change")
+  const errorKey = `${errors?.en ?? ""}\u0000${errors?.ar ?? ""}`;
+  const [shownErrors, setShownErrors] = useState(errorKey);
+  if (shownErrors !== errorKey) {
+    setShownErrors(errorKey);
+    setEdited({});
+  }
 
   async function run(from: Lang) {
     if (!translate) return;
@@ -160,7 +169,7 @@ export function LocalizedPair(props: LocalizedPairProps) {
         {undo && (
           <Button type="button" variant="ghost" size="sm" className="h-6 text-xs" onClick={doUndo}>
             <Undo2 className="me-1 h-3 w-3" aria-hidden="true" />
-            Undo
+            {UNDO[uiLang ?? "en"]}
           </Button>
         )}
       </div>
