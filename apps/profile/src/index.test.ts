@@ -342,3 +342,51 @@ describe("passkeys in the hub (AUTH-PASSKEYS)", () => {
     }
   });
 });
+
+describe("connected apps and agents in the hub (AUN-AGENTS §8.3)", () => {
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW_MS);
+    kv = new FakeKV();
+    db = await fakeD1();
+  });
+
+  const AGENT = "https://agent.example.com/oauth/client.json";
+
+  it("needs a session; Revoke needs this app's origin; only GET the list and DELETE one app", async () => {
+    expect((await get("/api/connections")).status).toBe(401);
+    const send = (path: string, init: RequestInit) => worker.fetch(new Request(`${APP}${path}`, init), env() as never, {} as ExecutionContext);
+    expect((await send(`/api/connections/${encodeURIComponent(AGENT)}`, { method: "DELETE", headers: { Origin: "https://evil.example" } })).status).toBe(403);
+    expect((await send("/api/connections", { method: "POST", headers: { Origin: APP } })).status).toBe(404);
+    expect((await send("/api/connections/a/b", { method: "DELETE", headers: { Origin: APP } })).status).toBe(404);
+  });
+
+  it("forwards the list (with ?lang=ar) and Revoke to Auth with the user's own token", async () => {
+    const cookie = await seedSession(jwt(NOW_S + 900));
+    client.refresh.mockReset();
+    const calls: Array<{ url: string; auth: string | null; method: string }> = [];
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo, init?: RequestInit) => {
+      calls.push({ url: String(input), auth: new Headers(init?.headers).get("Authorization"), method: init?.method ?? "GET" });
+      return init?.method === "DELETE" ? new Response(null, { status: 204 }) : new Response(JSON.stringify({ apps: [] }), { status: 200 });
+    }) as typeof fetch;
+    try {
+      const list = await worker.fetch(new Request(`${APP}/api/connections?lang=ar`, { headers: { Cookie: cookie } }), env() as never, {} as ExecutionContext);
+      expect(list.status).toBe(200);
+      expect(await list.json()).toEqual({ apps: [] });
+      const revoke = await worker.fetch(
+        new Request(`${APP}/api/connections/${encodeURIComponent(AGENT)}`, { method: "DELETE", headers: { Cookie: cookie, Origin: APP } }),
+        env() as never,
+        {} as ExecutionContext,
+      );
+      expect(revoke.status).toBe(204);
+      expect(calls.map((c) => [c.method, c.url])).toEqual([
+        ["GET", `${AUTH}/account/connections?lang=ar`],
+        ["DELETE", `${AUTH}/account/connections/${encodeURIComponent(AGENT)}`],
+      ]);
+      for (const c of calls) expect(c.auth).toMatch(/^Bearer /);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+});

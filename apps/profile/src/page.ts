@@ -92,6 +92,24 @@ const STYLES = `
         .passkey-status[data-tone="error"] { color: var(--fanous-color-danger, #c0392b); }
         .passkey-toast { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; margin-top: .5rem; }
         .passkey-toast[hidden] { display: none; }
+        /* Connected apps and agents: name, then where it comes from and when, then what it can do */
+        .connection-item .connection-scopes-label { margin: .5rem 0 0; font-size: .875rem; color: var(--fanous-color-text-secondary); text-align: start; }
+        .connection-item .connection-scopes { margin: .25rem 0 0; padding-inline-start: 1.25rem; font-size: .875rem; text-align: start; }
+        .connection-item .connection-scopes li { margin: .125rem 0; }
+        /* A details line ("Registered app · Allowed 28 Nov 2026 · Last used 3 Dec 2026"): each fact wraps as a whole, and its
+           separator sits in the gap before it. The row is pulled back by one gap and clipped, so the separator of a fact
+           that starts a line falls outside the box: a separator never ends or starts a line. */
+        .aun-meta { overflow: hidden; }
+        .aun-meta-row { display: flex; flex-wrap: wrap; margin-inline-start: -1.1em; }
+        .aun-meta-part { position: relative; padding-inline-start: 1.1em; min-width: 0; overflow-wrap: anywhere; }
+        .aun-meta-part::before { content: "·"; position: absolute; inset-inline-start: .4em; }
+        /* After Revoke: an Account Hub notice (the welcome card's success tint), not bare text */
+        .connection-notice { display: flex; align-items: flex-start; gap: .6rem; margin: 0 0 1rem; padding: .75rem 1rem; border-radius: 10px; border: 1px solid var(--fanous-color-success-border, rgba(5, 150, 105, .45)); background: linear-gradient(135deg, rgba(5, 150, 105, .15) 0%, rgba(16, 185, 129, .08) 100%), var(--fanous-color-surface); color: var(--fanous-color-text); text-align: start; font-size: .95rem; }
+        .connection-notice[hidden] { display: none; }
+        .connection-notice svg { flex: none; width: 1.25rem; height: 1.25rem; margin-top: .1rem; color: var(--fanous-color-success-text, #0f5a2c); }
+        .connection-notice p { margin: 0; flex: 1; min-width: 0; }
+        .connection-notice button { flex: none; margin: -.25rem -.4rem -.25rem 0; padding: .25rem .4rem; border: 0; background: none; color: inherit; font: inherit; line-height: 1; cursor: pointer; border-radius: 6px; }
+        .connection-notice button:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
         .apps-section { max-width: 600px; margin: 0 auto 2rem; }
         .apps-section h2 { font-size: 1.25rem; color: var(--auth-profile-heading-text, var(--fanous-color-text-primary)); }
         .apps-section-sub { color: var(--fanous-color-text-secondary); font-size: 0.95rem; margin: 0.25rem 0 1rem; }
@@ -363,6 +381,19 @@ export function renderHomePage(o: HomePageOptions): string {
                 </div>
             </section>
 
+            <section class="profile-card connections-card" id="connections" aria-labelledby="connectionsHeading" hidden>
+                <h2 id="connectionsHeading">${e(t.connectionsHeading)}</h2>
+                <p class="apps-section-sub">${e(t.connectionsIntro)}</p>
+                <div class="connection-notice" id="connectionNotice" role="status" hidden>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m7.5 12.3 3 3 6-6.3"/></svg>
+                    <p id="connectionNoticeText"></p>
+                    <button type="button" id="connectionNoticeClose" aria-label="${e(t.connectionNoticeClose)}"><span aria-hidden="true">×</span></button>
+                </div>
+                <ul class="passkey-list connection-list" id="connectionList" aria-live="polite"></ul>
+                <p class="apps-section-sub" id="connectionsEmpty" hidden>${e(t.connectionsEmpty)}</p>
+                <p class="passkey-status" id="connectionStatus" role="status"></p>
+            </section>
+
             ${o.accountDeletion ? `<section class="profile-card delete-account-card" id="delete-account" aria-labelledby="deleteAccountHeading">
                 <h2 id="deleteAccountHeading">${e(t.deleteAccountHeading)}</h2>
                 <p class="apps-section-sub">${e(t.deleteAccountCardIntro)}</p>
@@ -586,7 +617,23 @@ export function renderHomePage(o: HomePageOptions): string {
             return fetch('/api/passkeys' + path + q, { method: method || 'GET', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
                 .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j.__status = r.status; return j; }); });
         }
-        function pkDate(ms) { return aunDate(ms, { dateStyle: 'medium' }); }
+        // "28 Nov 2026" / «٢٨ نوفمبر ٢٠٢٦»: the month by name in both languages, as the rest of the site shows dates
+        function pkDate(ms) { return aunDate(ms, { day: 'numeric', month: 'short', year: 'numeric' }); }
+        // A details line of whole facts with separators that never end or start a line (.aun-meta). ltrFirst: the first
+        // fact is a domain, kept left to right in Arabic.
+        function metaLine(parts, ltrFirst) {
+            var meta = document.createElement('div'); meta.className = 'passkey-meta aun-meta';
+            var row = document.createElement('div'); row.className = 'aun-meta-row';
+            parts.forEach(function (text, i) {
+                // The part follows the page's direction (its separator sits on the page's start side); the text inside keeps its own
+                var part = document.createElement('span'); part.className = 'aun-meta-part';
+                var inner = document.createElement('bdi'); inner.textContent = text;
+                if (i === 0 && ltrFirst) inner.setAttribute('dir', 'ltr');
+                part.appendChild(inner); row.appendChild(part);
+            });
+            meta.appendChild(row);
+            return meta;
+        }
         var passkeyMax = 10; // until the list arrives with the server's limit
         function pkSay(msg, tone) { var el = document.getElementById('passkeyStatus'); el.textContent = msg || ''; if (tone) el.setAttribute('data-tone', tone); else el.removeAttribute('data-tone'); }
         function renderPasskeys(data) {
@@ -608,8 +655,7 @@ export function renderHomePage(o: HomePageOptions): string {
                 var name = document.createElement('div'); name.className = 'passkey-name';
                 // Starts at the page's start edge; <bdi> keeps a name in another script in its own order
                 var nameText = document.createElement('bdi'); nameText.textContent = p.name; name.appendChild(nameText);
-                var meta = document.createElement('div'); meta.className = 'passkey-meta';
-                meta.textContent = [p.synced ? T.passkeySynced : T.passkeyDevice, T.passkeyCreated.replace('{date}', pkDate(p.createdAt)), p.lastUsedAt ? T.passkeyLastUsed.replace('{date}', pkDate(p.lastUsedAt)) : T.passkeyNeverUsed].join(' · ');
+                var meta = metaLine([p.synced ? T.passkeySynced : T.passkeyDevice, T.passkeyCreated.replace('{date}', pkDate(p.createdAt)), p.lastUsedAt ? T.passkeyLastUsed.replace('{date}', pkDate(p.lastUsedAt)) : T.passkeyNeverUsed], false);
                 info.appendChild(name); info.appendChild(meta);
                 var actions = document.createElement('div'); actions.className = 'passkey-actions';
                 var rename = document.createElement('button'); rename.type = 'button'; rename.className = 'btn btn-secondary'; rename.textContent = T.passkeyRename;
@@ -667,6 +713,75 @@ export function renderHomePage(o: HomePageOptions): string {
             pkApi('/' + encodeURIComponent(id) + '/restore', 'POST').then(function (j) { if (j.__status !== 200) pkSay(j.error === 'limit' ? T.passkeyLimit.replace('{n}', aunNum(passkeyMax)) : T.passkeyError, 'error'); loadPasskeys(); });
         });
         loadPasskeys();
+
+        // ---------- Connected apps and agents (AUN-AGENTS §8.3) ----------
+        function cnApi(path, method) {
+            var q = PAGE_LANG === 'ar' ? '?lang=ar' : '';
+            return fetch('/api/connections' + path + q, { method: method || 'GET', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' } })
+                .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j.__status = r.status; return j; }); });
+        }
+        function cnSay(msg, tone) { var el = document.getElementById('connectionStatus'); el.textContent = msg || ''; if (tone) el.setAttribute('data-tone', tone); else el.removeAttribute('data-tone'); }
+        // "Claude no longer has access to your account.": the app's name in its own direction, in the card's notice
+        function cnNotice(appName) {
+            var box = document.getElementById('connectionNotice'), text = document.getElementById('connectionNoticeText');
+            text.textContent = '';
+            var at = T.connectionRevoked.indexOf('{name}');
+            var who = document.createElement('bdi'); var strong = document.createElement('strong'); strong.textContent = appName; who.appendChild(strong);
+            text.appendChild(document.createTextNode(T.connectionRevoked.slice(0, at))); text.appendChild(who); text.appendChild(document.createTextNode(T.connectionRevoked.slice(at + 6)));
+            box.hidden = !appName;
+        }
+        document.getElementById('connectionNoticeClose').addEventListener('click', function () { document.getElementById('connectionNotice').hidden = true; });
+        function renderConnections(data) {
+            var card = document.getElementById('connections');
+            var list = document.getElementById('connectionList');
+            var items = (data && data.apps) || [];
+            card.hidden = false;
+            document.getElementById('connectionsEmpty').hidden = items.length > 0;
+            list.innerHTML = '';
+            items.forEach(function (a) {
+                var li = document.createElement('li');
+                li.className = 'passkey-item connection-item';
+                li.setAttribute('data-client-id', a.clientId);
+                var info = document.createElement('div');
+                var name = document.createElement('div'); name.className = 'passkey-name';
+                var nameText = document.createElement('bdi'); nameText.textContent = a.name; name.appendChild(nameText);
+                var meta = metaLine([a.domain || T.connectionRegistered, T.connectionAllowed.replace('{date}', pkDate(a.grantedAt)), a.lastUsedAt ? T.connectionLastUsed.replace('{date}', pkDate(a.lastUsedAt)) : T.connectionNeverUsed], !!a.domain);
+                info.appendChild(name); info.appendChild(meta);
+                if (a.scopes && a.scopes.length) {
+                    var can = document.createElement('p'); can.className = 'connection-scopes-label'; can.textContent = T.connectionCan;
+                    var ul = document.createElement('ul'); ul.className = 'connection-scopes';
+                    a.scopes.forEach(function (s) { var sli = document.createElement('li'); sli.textContent = s.label; ul.appendChild(sli); });
+                    info.appendChild(can); info.appendChild(ul);
+                }
+                var actions = document.createElement('div'); actions.className = 'passkey-actions';
+                var revoke = document.createElement('button'); revoke.type = 'button'; revoke.className = 'btn btn-danger'; revoke.textContent = T.connectionRevoke;
+                revoke.setAttribute('aria-label', T.connectionRevoke + ': ' + a.name);
+                revoke.addEventListener('click', function () {
+                    askToConfirm(T.connectionRevokeTitle, T.connectionRevokeMessage.replace('{name}', function () { return a.name; }), T.connectionRevoke, function () { revokeConnection(a); });
+                });
+                actions.appendChild(revoke);
+                li.appendChild(info); li.appendChild(actions);
+                list.appendChild(li);
+            });
+        }
+        function loadConnections(retried) {
+            if (!isLoggedIn) return;
+            var failed = function (status) {
+                if (!retried && (status === 0 || status >= 500)) { setTimeout(function () { loadConnections(true); }, 800); return; }
+                // Off (404): no section at all; anything else shows the card with the error
+                if (status === 404) { document.getElementById('connections').hidden = true; return; }
+                document.getElementById('connections').hidden = false;
+                cnSay(T.connectionError, 'error');
+            };
+            cnApi('').then(function (j) { if (j.__status === 200) renderConnections(j); else failed(j.__status); }, function () { failed(0); });
+        }
+        function revokeConnection(a) {
+            cnApi('/' + encodeURIComponent(a.clientId), 'DELETE').then(function (j) {
+                if (j.__status === 204 || j.__status === 404) { cnSay(''); cnNotice(a.name); loadConnections(); }
+                else cnSay(T.connectionError, 'error');
+            }, function () { cnSay(T.connectionError, 'error'); });
+        }
+        loadConnections();
 
         function requestSignOutAll() {
             askToConfirm(T.signOutAllTitle, T.signOutAllMessage, T.signOutAllAction, handleSignOutAll);

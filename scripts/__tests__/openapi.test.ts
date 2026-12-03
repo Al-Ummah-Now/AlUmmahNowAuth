@@ -175,6 +175,7 @@ const LITERALS: Record<string, Record<string, string[]>> = {
 	// Agent sign-in (AUN-AGENTS): only path checks, apart from the consent form
 	'agents/cimd.ts': { '/': DISPATCH },
 	'agents/config.ts': { '/': DISPATCH },
+	'agents/connections.ts': { '/account/connections': ops('GET /account/connections', 'DELETE /account/connections/{}') },
 	'agents/consent.ts': { '/agents/consent': ops('POST /agents/consent') },
 	'agents/issuer-options.ts': { '/token': DISPATCH },
 	'passkeys/native.ts': {
