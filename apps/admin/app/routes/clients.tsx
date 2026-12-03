@@ -790,7 +790,6 @@ export default function ClientsPage() {
               value={newClientName}
               onChange={setNewClientName}
               errors={nameErrors}
-              uiLang={deleteLang}
               translate={translateName}
               placeholder={{ en: "My Application", ar: "تطبيقي" }}
             />
