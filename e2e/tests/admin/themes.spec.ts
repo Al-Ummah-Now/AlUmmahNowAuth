@@ -79,9 +79,11 @@ test.describe('Admin sign-in themes', () => {
       // ---- a test app to give the theme to
       await page.goto(admin('/clients'));
       await page.getByRole('button', { name: 'Add Client' }).click();
-      await page.fill('#client_name', CLIENT_NAME);
-      await page.fill('#redirect_uris', CALLBACK);
-      await page.getByRole('button', { name: 'Create Client' }).click();
+      const clientForm = page.getByRole('dialog');
+      await clientForm.getByRole('textbox', { name: 'English', exact: true }).fill(CLIENT_NAME);
+      await clientForm.getByRole('textbox', { name: 'العربية', exact: true }).fill(`تطبيق اختبار المظهر ${SUFFIX}`);
+      await clientForm.locator('#redirect_uris').fill(CALLBACK);
+      await clientForm.getByRole('button', { name: 'Create Client' }).click();
       const idBox = page.locator('[role="dialog"]').filter({ hasText: 'Client ID' }).locator('code').first();
       await expect(idBox).toBeVisible({ timeout: 20000 });
       clientId = (await idBox.textContent())!.trim();
@@ -94,10 +96,11 @@ test.describe('Admin sign-in themes', () => {
       for (const id of ['classic', 'fawanees', 'lantern', 'nahas', 'zujaj']) await expect(page.getByTestId(`theme-${id}`)).toBeVisible();
       await shot(page, 'list');
       await page.getByTestId('theme-nahas').getByRole('button', { name: 'Duplicate' }).click();
-      await page.fill('#dup-id', THEME_ID);
-      await page.fill('#dup-en', `E2E ${SUFFIX}`);
-      await page.fill('#dup-ar', `اختبار ${SUFFIX}`);
-      await page.locator('[role="dialog"]').getByRole('button', { name: 'Duplicate' }).click();
+      const duplicateForm = page.getByRole('dialog');
+      await duplicateForm.locator('#dup-id').fill(THEME_ID);
+      await duplicateForm.getByRole('textbox', { name: 'English', exact: true }).fill(`E2E ${SUFFIX}`);
+      await duplicateForm.getByRole('textbox', { name: 'العربية', exact: true }).fill(`اختبار ${SUFFIX}`);
+      await duplicateForm.getByRole('button', { name: 'Duplicate' }).click();
       await expect(page).toHaveURL(admin(`/themes/${THEME_ID}`), { timeout: 20000 });
       themeCreated = true;
       await expect(page.getByText('Not published yet', { exact: true })).toBeVisible();
