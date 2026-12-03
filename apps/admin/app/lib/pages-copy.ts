@@ -365,7 +365,7 @@ const clients = {
     copySecret: "Copy the secret",
     keepSafe: "Store these credentials securely. The secret will not be shown again.",
     done: "Done",
-    grantNames: { authorization_code: "Authorization Code", refresh_token: "Refresh Token", client_credentials: "Client Credentials" } as Record<string, string>,
+    grantNames: { authorization_code: "Authorization Code", refresh_token: "Refresh Token", client_credentials: "Client Credentials", "urn:ietf:params:oauth:grant-type:device_code": "Device Code" } as Record<string, string>,
     scopeHints: {
       openid: "Required for OIDC",
       profile: "User profile info",
@@ -436,7 +436,7 @@ const clients = {
     copySecret: "نسخ السر",
     keepSafe: "احفظ بيانات الاعتماد هذه في مكان آمن. لن يظهر السر مرة أخرى.",
     done: "تم",
-    grantNames: { authorization_code: "رمز التفويض", refresh_token: "رمز التحديث", client_credentials: "بيانات اعتماد العميل" } as Record<string, string>,
+    grantNames: { authorization_code: "رمز التفويض", refresh_token: "رمز التحديث", client_credentials: "بيانات اعتماد العميل", "urn:ietf:params:oauth:grant-type:device_code": "رمز الجهاز" } as Record<string, string>,
     scopeHints: {
       openid: "مطلوب لـ OpenID Connect",
       profile: "بيانات الملف الشخصي",
