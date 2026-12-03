@@ -19,6 +19,7 @@ import { clientDomain, denyClientKey, denyDomainKey, domainsOf, isClientDenied }
 import { metadataClientRow, withMetadataClient } from '../agents/client-db';
 import {
 	consentHook,
+	handleConsentPost,
 	resumeQuery,
 	signConsentToken,
 	storeConsent,
@@ -313,6 +314,24 @@ describe('consent store and form token', () => {
 		expect(await hook({ ...input, clientID: 'web', resource: undefined }, new Request(`${ISSUER}/authorize`))).toBeUndefined();
 		// An agent without a resource never gets a code
 		expect((await hook({ ...input, resource: undefined }, new Request(`${ISSUER}/authorize`)))?.status).toBe(403);
+	});
+
+	it('answers an unusable Allow or Cancel with a page in the form’s language, never a code', async () => {
+		const e = { AUTH_DB: env.AUTH_DB, SESSION_SECRET: SECRET };
+		const post = (fields: Record<string, string>) => new Request(`${ISSUER}/agents/consent`, { method: 'POST', body: new URLSearchParams(fields) });
+		const expired = await handleConsentPost(post({ consent: 'not-a-token', decision: 'allow', lang: 'ar' }), e, ISSUER);
+		expect(expired.status).toBe(400);
+		expect(expired.headers.get('content-type')).toContain('text/html');
+		expect(expired.headers.get('location')).toBeNull();
+		const arabic = await expired.text();
+		expect(arabic).toContain('انتهت صلاحية هذا الطلب');
+		expect(arabic).toMatch(/<html[^>]*lang="ar"/);
+		// A valid form token, but this browser isn't signed in as its person
+		const token = await signConsentToken(e, { u: 'u1', c: CLIENT, n: 'Example', r: MCP, s: 'videos:read', q: 'client_id=x', d: 'https://agent.example.com/callback', st: 's', x: Date.now() + 60_000 });
+		const signedOut = await handleConsentPost(post({ consent: token, decision: 'allow' }), e, ISSUER);
+		expect(signedOut.status).toBe(403);
+		expect(await signedOut.text()).toContain('This request has expired.');
+		expect(await storedConsentCovers(env.AUTH_DB, 'u1', CLIENT, MCP, 'videos:read')).toBe(false);
 	});
 });
 

@@ -3563,6 +3563,72 @@
         "security": []
       }
     },
+    "/agents/consent": {
+      "post": {
+        "tags": [
+          "Pages"
+        ],
+        "operationId": "agentConsentDecision",
+        "summary": "Allow or Cancel on the consent page for an AI assistant or the aun CLI",
+        "description": "The consent page's form (only while agent access is on). Allow stores the consent and resumes the sign-in; Cancel sends the app access_denied. A form that is too old, or a browser no longer signed in as its person, gets a page saying to start again from the app.",
+        "x-audience": "page",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "consent",
+                  "decision"
+                ],
+                "properties": {
+                  "consent": {
+                    "type": "string",
+                    "description": "The page's signed form token"
+                  },
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "allow",
+                      "deny"
+                    ]
+                  },
+                  "lang": {
+                    "type": "string",
+                    "enum": [
+                      "en",
+                      "ar"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "302": {
+            "description": "Back to the sign-in (Allow) or to the app with access_denied (Cancel)"
+          },
+          "400": {
+            "description": "The form is too old or not ours",
+            "content": {
+              "text/html": {}
+            }
+          },
+          "403": {
+            "description": "This browser is no longer signed in as the person who saw the page",
+            "content": {
+              "text/html": {}
+            }
+          },
+          "404": {
+            "description": "Agent access is off"
+          }
+        },
+        "security": []
+      }
+    },
     "/passkeys/register/options": {
       "post": {
         "tags": [
