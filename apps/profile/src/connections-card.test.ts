@@ -25,6 +25,21 @@ describe("account hub: connected apps and agents", () => {
     expect(html).toContain("if (status === 404) { document.getElementById('connections').hidden = true; return; }");
     expect(html).toContain("askToConfirm(T.connectionRevokeTitle");
     expect(html).not.toMatch(/\bconfirm\(|\balert\(|\bprompt\(/);
+    // After Revoke: the card's notice names the app (not bare status text), with a labelled close button
+    expect(html).toMatch(/<div class="connection-notice" id="connectionNotice" role="status" hidden>/);
+    expect(html).toContain(`aria-label="${t.connectionNoticeClose}"`);
+    expect(html).toContain("cnNotice(a.name)");
+    expect(t.connectionRevoked).toContain("{name}");
+  });
+
+  it("dates name the month and details lines keep their separators off line ends", () => {
+    const html = renderHomePage({ ...base, locale: "ar", path: "/?lang=ar" });
+    expect(html).toContain("aunDate(ms, { day: 'numeric', month: 'short', year: 'numeric' })");
+    expect(html).not.toContain(".join(' · ')");
+    expect(html).toMatch(/\.aun-meta-row \{ display: flex; flex-wrap: wrap; margin-inline-start: -1\.1em; \}/);
+    expect(html).toMatch(/\.aun-meta \{ overflow: hidden; \}/);
+    const fmt = new Intl.DateTimeFormat("ar-u-nu-arab", { day: "numeric", month: "short", year: "numeric" });
+    expect(fmt.format(new Date("2026-11-28T12:00:00Z"))).toBe("٢٨ نوفمبر ٢٠٢٦");
   });
 
   it("the Arabic copy has no Latin letters or ASCII digits", () => {
