@@ -249,7 +249,9 @@ jobs:
         run: pnpm install
 
       - name: Install WebKit and Chromium
-        run: pnpm exec playwright install --with-deps webkit chromium
+        uses: ./.github/actions/playwright-install
+        with:
+          browsers: chromium webkit
 
       - name: Arabic hydration check
         run: pnpm test:hydration

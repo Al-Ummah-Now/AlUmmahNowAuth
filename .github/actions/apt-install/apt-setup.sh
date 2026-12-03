@@ -12,8 +12,9 @@ set -uo pipefail
 printf 'Acquire::Retries "2";\nAcquire::http::Timeout "20";\nAcquire::https::Timeout "20";\n' \
   | sudo tee /etc/apt/apt.conf.d/80-ci-retries > /dev/null
 
-# "" keeps whatever the sources say now (the runner's default, or a mirror an earlier call chose)
-MIRRORS=("" "http://archive.ubuntu.com/ubuntu/" "http://us.archive.ubuntu.com/ubuntu/" "http://mirrors.edge.kernel.org/ubuntu/")
+# By default, try the configured sources first. A download retry can select a
+# different first mirror even when the previous mirror's package index loaded.
+MIRRORS=("${1:-}" "http://archive.ubuntu.com/ubuntu/" "http://us.archive.ubuntu.com/ubuntu/" "http://mirrors.edge.kernel.org/ubuntu/")
 SOURCES=(/etc/apt/sources.list.d/ubuntu.sources /etc/apt/sources.list)
 PATTERN='mirror\+file:/etc/apt/apt-mirrors\.txt|https?://([a-z]+\.)?archive\.ubuntu\.com/ubuntu/?|https?://security\.ubuntu\.com/ubuntu/?|https?://mirrors\.edge\.kernel\.org/ubuntu/?'
 
@@ -28,7 +29,7 @@ use_mirror() {
 
 for m in "${MIRRORS[@]}"; do
   use_mirror "$m"
-  out=$(timeout 180 sudo apt-get update 2>&1)
+  out=$(sudo timeout --kill-after=15s 180 apt-get update 2>&1)
   code=$?
   if [ "$code" -eq 0 ] && ! grep -qE '^(W|E): (Failed to fetch|Some index files failed)' <<< "$out"; then
     echo "apt: package index ready${m:+ from $m}"
