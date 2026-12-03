@@ -46,12 +46,14 @@
 --   migrations/0054_webhook_dlq_replay_timestamps.sql
 --   migrations/0055_billing_roles.sql
 --   migrations/0056_content_editor_role.sql
+--   migrations/0057_agent_consents.sql
 
 CREATE TABLE _openauth_migrations (name TEXT PRIMARY KEY, applied_at INTEGER NOT NULL, checksum TEXT);
 CREATE TABLE account_event_deliveries (jti TEXT PRIMARY KEY, seq INTEGER NOT NULL, client_id TEXT NOT NULL, user_id TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'delivered', 'failed')), attempts INTEGER NOT NULL DEFAULT 0, error TEXT, next_at INTEGER NOT NULL, created_at INTEGER NOT NULL, settled_at INTEGER);
 CREATE TABLE account_events (seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, type TEXT NOT NULL, user_id TEXT NOT NULL DEFAULT '', reason TEXT, export_id TEXT, created_at INTEGER NOT NULL);
 CREATE TABLE account_sessions (id TEXT PRIMARY KEY, browser_session_id TEXT NOT NULL, user_id TEXT NOT NULL, is_active INTEGER NOT NULL DEFAULT 0, authenticated_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, subject_type TEXT NOT NULL, subject_properties TEXT, refresh_token TEXT NOT NULL, client_id TEXT NOT NULL, FOREIGN KEY (browser_session_id) REFERENCES browser_sessions(id) ON DELETE CASCADE);
 CREATE TABLE admin_deletions (kind TEXT NOT NULL, item_id TEXT NOT NULL, tenant_id TEXT NOT NULL DEFAULT 'default', label TEXT, deleted_at INTEGER NOT NULL, deleted_by TEXT NOT NULL, deleted_by_email TEXT, reason TEXT, purge_requested_at INTEGER, purge_requested_by TEXT, snapshot TEXT, attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT, PRIMARY KEY (kind, item_id));
+CREATE TABLE alummahnow_agent_consents (user_id TEXT NOT NULL, client_id TEXT NOT NULL, resource TEXT NOT NULL, scope TEXT NOT NULL, client_name TEXT NOT NULL, granted_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY (user_id, client_id, resource)) WITHOUT ROWID;
 CREATE TABLE app_sessions (id TEXT PRIMARY KEY, app TEXT NOT NULL, user_json TEXT NOT NULL, access_token TEXT NOT NULL, refresh_token TEXT, expires_at INTEGER NOT NULL, revoked_at INTEGER, refresh_lock TEXT, refresh_lock_until INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
 CREATE TABLE audit_daily_counts (day TEXT NOT NULL, event_type TEXT NOT NULL, severity TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, event_type, severity));
 CREATE TABLE audit_events (id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))), timestamp TEXT NOT NULL, event_type TEXT NOT NULL, severity TEXT NOT NULL DEFAULT 'info', user_id TEXT, ip_address TEXT, user_agent TEXT, request_id TEXT, metadata TEXT, success INTEGER NOT NULL DEFAULT 1, error_message TEXT, tenant_id TEXT NOT NULL DEFAULT 'default', FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE);

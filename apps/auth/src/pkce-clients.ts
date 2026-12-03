@@ -26,4 +26,5 @@ export const PKCE_REQUIRED_CLIENTS: readonly string[] = [
 	'd06fd65a-5b79-45bc-8bfd-a856b8502330', // CMS (stage, production)
 	'0abd9eac-e47e-4a1a-90bd-18cffec0303c', // scholar sites (QA)
 	'81f2bb95-15c6-4896-b414-be2c24155a74', // scholar sites (stage, production)
+	'aun-cli', // aun, the command line (every environment, AUN-AGENTS)
 ];

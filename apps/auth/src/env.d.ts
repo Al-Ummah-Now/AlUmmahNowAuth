@@ -48,6 +48,14 @@ declare global {
     SITES_REGISTRY_URL?: string;
     PREVIEW_WORKERS_SUBDOMAIN?: string;
     PROFILE_CLIENT_ID?: string;
+    /** Agent access (AUN-AGENTS, agents/config.ts): "on" enables it; off by default */
+    AGENT_ACCESS?: string;
+    /** Local stacks: "<mcp resource> <videos api resource>" instead of the ones derived from the issuer */
+    AGENT_RESOURCES?: string;
+    /** The MCP gateway's confidential client: the only client allowed the token exchange */
+    AGENT_MCP_CLIENT_ID?: string;
+    /** Registered agent clients (comma-separated): they must name a resource */
+    AGENT_CLIENT_IDS?: string;
     RESEND_API_KEY: SecretBinding;
     ALLOWED_ORIGINS: string;
     OPENAUTH_ISSUER: string;

@@ -100,7 +100,7 @@
     "wrangler": "~4.166.0"
   },
   "dependencies": {
-    "@al-ummah-now/openauth": "1.2.4"
+    "@al-ummah-now/openauth": "1.3.0"
   },
   "pnpm": {
     "overrides": {
