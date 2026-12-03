@@ -4,6 +4,7 @@ import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Badge } from "./ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
+import { formatNumber } from "../../../../packages/ui/src/format.ts";
 import type { Lang } from "../../../../packages/ui/src/l10n/localized";
 import { translateAll, translateMessage, type TranslateFieldName, type TranslateItem } from "../lib/translate-client";
 
@@ -45,12 +46,12 @@ const COPY = {
   ar: {
     title: (to: Lang) => `ترجمة ${to === "ar" ? "العربية" : "الإنجليزية"} الناقصة`,
     description: "اقتراحات آلية. راجع كلًّا منها وعدّله؛ لا يُحفظ إلا ما حدّدته.",
-    translating: (n: number) => `جارٍ الترجمة (${n.toLocaleString("ar-EG-u-nu-arab")})…`,
-    done: (n: number, refused: number) => `جاهز للمراجعة: ${n.toLocaleString("ar-EG-u-nu-arab")}${refused ? `، ولم يُترجم: ${refused.toLocaleString("ar-EG-u-nu-arab")}` : ""}.`,
+    translating: (n: number) => `جارٍ الترجمة (${formatNumber(n, "ar")})…`,
+    done: (n: number, refused: number) => `جاهز للمراجعة: ${formatNumber(n, "ar")}${refused ? `، ولم يُترجم: ${formatNumber(refused, "ar")}` : ""}.`,
     now: "الآن:",
     include: (label: string) => `احفظ ${label}`,
     cancel: "إلغاء",
-    save: (n: number) => `احفظ ما راجعته (${n.toLocaleString("ar-EG-u-nu-arab")})`,
+    save: (n: number) => `احفظ ما راجعته (${formatNumber(n, "ar")})`,
     saving: "جارٍ الحفظ…",
     retry: "حاول مرة أخرى",
     to: (to: Lang) => (to === "ar" ? "العربية" : "الإنجليزية"),
