@@ -1,8 +1,8 @@
 const AUTHORIZE_LIMITS = {
-	client_id: 256, redirect_uri: 4096, response_type: 16, provider: 32, state: 2048,
+	client_id: 2048, redirect_uri: 4096, response_type: 16, provider: 32, state: 2048,
 	audience: 512, code_challenge: 128, code_challenge_method: 32, prompt: 32,
 	login_hint: 254, account_hint: 256, max_age: 10, nonce: 1024, scope: 2048,
-	lang: 16, theme: 128,
+	lang: 16, theme: 128, resource: 2048,
 } as const;
 
 // eslint-disable-next-line no-control-regex
@@ -49,11 +49,14 @@ export function withTrustedIssuerUrl(request: Request): Request {
 }
 
 const TOKEN_LIMITS: Readonly<Record<string, number>> = {
-	grant_type: 64, client_id: 256, client_secret: 512, redirect_uri: 4096, code: 512,
+	grant_type: 128, client_id: 2048, client_secret: 512, redirect_uri: 4096, code: 512,
 	code_verifier: 128, refresh_token: 4096, token: 16384, token_type_hint: 64, scope: 2048,
 	provider: 32, install_id: 256, device_code: 512,
+	// Resource indicators (RFC 8707) and token exchange (RFC 8693), AUN-AGENTS
+	resource: 2048, subject_token: 16384, subject_token_type: 128, requested_token_type: 128,
+	actor_token: 16384, actor_token_type: 128, audience: 2048,
 };
-const TOKEN_KEY_FIELDS = new Set(['code', 'refresh_token', 'token', 'device_code']);
+const TOKEN_KEY_FIELDS = new Set(['code', 'refresh_token', 'token', 'device_code', 'subject_token']);
 
 export async function tokenInputError(request: Request): Promise<'invalid_request' | 'invalid_scope' | undefined> {
 	const auth = request.headers.get('Authorization');

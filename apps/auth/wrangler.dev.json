@@ -172,7 +172,9 @@
     "AUDIT_WEBHOOK_SECRET": "",
     "SIGN_IN_FALLBACK_URL": "http://localhost:3302/",
     "FRONTCHANNEL_LOGOUT_URLS": "http://localhost:3302/logout,http://localhost:5175/logout",
-    "CLIENT_REGISTRY_MODE": "enforce"
+    "CLIENT_REGISTRY_MODE": "enforce",
+    "AGENT_ACCESS": "off",
+    "AGENT_CLIENT_IDS": "aun-cli"
   },
   "observability": {
     "enabled": true,

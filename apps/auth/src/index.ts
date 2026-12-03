@@ -22,6 +22,9 @@ import { markCreatedRunUser } from './custom/run-user-marker';
 import { systemAccountGuard } from './custom/system-account-guard';
 import { signInFallbackUrl, clientRegistryMode } from "./utils/sign-in-restart";
 import { withAddedRedirect, withPreviewRedirects } from "./utils/preview-redirects";
+import { agentIssuerOptions, prepareAgentRequest } from "./agents/issuer-options";
+import { agentAccessOn } from "./agents/config";
+import { CONSENT_PATH, handleConsentPost } from "./agents/consent";
 import { allowedSiteRedirect } from "./utils/site-redirects";
 import { sessionSecretUsable } from "./utils/session-secret";
 import { createOnSuccessHandler, createSendCodeHandler } from "./handlers/auth-handlers";
@@ -470,6 +473,11 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
       adminEnterpriseRoutes,
     };
 
+    // Agent consent decisions (AUN-AGENTS §4.2.1): the consent page's Allow / Cancel form
+    if (request.method === 'POST' && path === CONSENT_PATH && agentAccessOn(env)) {
+      return addSecurityHeaders(await handleConsentPost(request, env, env.OPENAUTH_ISSUER), isProduction);
+    }
+
     const routedResponse = await timer.stage('router', () => routeRequest(routerContext));
     if (routedResponse) {
       return routedResponse;
@@ -585,6 +593,13 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
       // "Sign in with a passkey" and passkeys in the email autofill (AUTH-PASSKEYS)
       passkey: true,
     });
+    // Agent access (AUN-AGENTS, off unless AGENT_ACCESS=on): metadata-document clients and the
+    // admin denylist are checked before the issuer reads the client
+    const registryDb = siteRedirect
+      ? withAddedRedirect(env.AUTH_DB, siteRedirect.clientId, siteRedirect.redirectUri)
+      : withPreviewRedirects(env.AUTH_DB, env, request);
+    const agentRequest = await prepareAgentRequest(env, request, url, path, registryDb);
+    if (!agentRequest.ok) return addSecurityHeaders(agentRequest.response, isProduction);
     const { app } = createMultiTenantIssuer({
       // Pin the issuer: used for the `iss` claim, discovery documents and token
       // verification instead of the request Host / X-Forwarded-* headers.
@@ -611,9 +626,13 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
       subjects,
       rbacService,
       // QA only: per-PR web previews (see preview-redirects.ts); every env: scholar sites (site-redirects.ts)
-      clientDb: siteRedirect
-        ? withAddedRedirect(env.AUTH_DB, siteRedirect.clientId, siteRedirect.redirectUri)
-        : withPreviewRedirects(env.AUTH_DB, env, request),
+      clientDb: agentRequest.db,
+      // Resource indicators, consent, token exchange for the MCP gateway ({} while off)
+      ...agentIssuerOptions(env, {
+        lang: (req) => (new URL(req.url).searchParams.get('lang') === 'ar' ? 'ar' : 'en'),
+        theme: openauthTheme,
+        metadataClient: agentRequest.metadataClient,
+      }),
       // Unrecoverable sign-in state (stale tab, bookmark, cookies cleared) shows a
       // friendly en/ar "Start sign-in again" page; this is where it links when the
       // sign-in's app is unknown.

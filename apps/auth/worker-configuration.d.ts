@@ -17,6 +17,8 @@ declare namespace Cloudflare {
 		SIGN_IN_FALLBACK_URL: string;
 		FRONTCHANNEL_LOGOUT_URLS: string;
 		CLIENT_REGISTRY_MODE: string;
+		AGENT_ACCESS: string;
+		AGENT_CLIENT_IDS: string;
 		PROFILE_APP_URL: string;
 		E2E_CODE_SINK_SECRET: string;
 		RESEND_API_KEY: string;
