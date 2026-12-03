@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { Languages, Undo2 } from "lucide-react";
 import { Input } from "./ui/input";
 import { Badge } from "./ui/badge";
@@ -87,7 +87,13 @@ export function LocalizedPair(props: LocalizedPairProps) {
   // A field's error hides once it is edited to non-empty text; it shows again if the
   // field is emptied or the next save reports a different message.
   const [edited, setEdited] = useState<Partial<Record<Lang, boolean>>>({});
-  useEffect(() => setEdited({}), [errors?.en, errors?.ar]);
+  // New errors from a save: show them again (reset while rendering, React's "adjust state on a prop change")
+  const errorKey = `${errors?.en ?? ""}\u0000${errors?.ar ?? ""}`;
+  const [shownErrors, setShownErrors] = useState(errorKey);
+  if (shownErrors !== errorKey) {
+    setShownErrors(errorKey);
+    setEdited({});
+  }
 
   async function run(from: Lang) {
     if (!translate) return;
