@@ -67,7 +67,7 @@ export function userRoleRoutes(db: D1Database, kv: KVNamespace, issuer?: string)
           r.id,
           r.name,
           r.description,
-          r.is_system,
+          r.is_system_role AS is_system,
           ur.assigned_at,
           ur.expires_at,
           ur.assigned_by
