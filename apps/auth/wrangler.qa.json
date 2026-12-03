@@ -89,7 +89,7 @@
     "SIGN_IN_FALLBACK_URL": "https://videos.qa.alummahnow.net/",
     "FRONTCHANNEL_LOGOUT_URLS": "https://profile.auth.qa.alummahnow.net/logout,https://admin.auth.qa.alummahnow.net/logout,https://videos.qa.alummahnow.net/api/auth/logout,https://admin.qa.alummahnow.net/api/auth/logout,https://www.qa.alummahnow.net/auth/logout,https://cms.qa.alummahnow.net/sso/logout",
     "CLIENT_REGISTRY_MODE": "enforce",
-    "AGENT_ACCESS": "off",
+    "AGENT_ACCESS": "on",
     "AGENT_CLIENT_IDS": "aun-cli",
     "AGENT_MCP_CLIENT_ID": "aun-mcp-gateway",
     "PREVIEW_WEB_CLIENT_ID": "e0de3c30-0304-4ac4-86d6-1e185dec0439",
