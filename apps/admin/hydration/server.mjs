@@ -158,6 +158,14 @@ const server = createHttpServer(async (req, res) => {
       ] });
     }
     if (url.pathname === "/api/me") return json(res, { id: "u-10", email: "yusuf.rahman@mail.alummahnow.net", roles: [] });
+    const streetTile = /^\/fanous\/street\/(street-tile-(?:dark-)?[1-4]\.webp)$/.exec(url.pathname);
+    if (streetTile) {
+      const bytes = await readFile(resolve(adminRoot, "../auth/public/fanous/street", streetTile[1])).catch(() => null);
+      if (bytes) {
+        res.writeHead(200, { "Content-Type": "image/webp" });
+        return res.end(bytes);
+      }
+    }
     const asset = resolve(adminRoot, "public", "." + url.pathname);
     if (asset.startsWith(resolve(adminRoot, "public") + "/")) {
       const bytes = await readFile(asset).catch(() => null);
