@@ -58,7 +58,7 @@ import { adminContextMiddleware, methodCompatMiddleware, clientResponseCompatMid
 import { requireAdmin } from "./middleware/admin-auth";
 import { handleTokenCron } from "./cron/token-cron";
 import { hideDeleted, refuseDeletedRoleAssignment, softDeleteRoute } from "./deletions/routes";
-import { routeRequest, type RouterContext } from "./router";
+import { routeRequest, withSignInChrome, type RouterContext } from "./router";
 import { ACCOUNT_PICKER_REMOVE_PATH, afterAccountPickerRemove } from "./handlers/account-picker-signout";
 import { deepHealth } from "./health";
 import { applyLogLevel } from "../../../packages/ui/src/log-level.ts";
@@ -472,7 +472,7 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
 
     // Agent consent decisions (AUN-AGENTS §4.2.1): the consent page's Allow / Cancel form
     if (request.method === 'POST' && path === CONSENT_PATH && agentAccessOn(env)) {
-      return addSecurityHeaders(await handleConsentPost(request, env, env.OPENAUTH_ISSUER), isProduction);
+      return addSecurityHeaders(await withSignInChrome(await handleConsentPost(request, env, env.OPENAUTH_ISSUER), url, env), isProduction);
     }
 
     const routedResponse = await timer.stage('router', () => routeRequest(routerContext));
@@ -596,7 +596,7 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
       ? withAddedRedirect(env.AUTH_DB, siteRedirect.clientId, siteRedirect.redirectUri)
       : withPreviewRedirects(env.AUTH_DB, env, request);
     const agentRequest = await prepareAgentRequest(env, request, url, path, registryDb);
-    if (!agentRequest.ok) return addSecurityHeaders(agentRequest.response, isProduction);
+    if ('response' in agentRequest) return addSecurityHeaders(agentRequest.response, isProduction);
     const { app } = createMultiTenantIssuer({
       // Pin the issuer: used for the `iss` claim, discovery documents and token
       // verification instead of the request Host / X-Forwarded-* headers.

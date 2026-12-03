@@ -172,6 +172,11 @@ const LITERALS: Record<string, Record<string, string[]>> = {
 	'moderation/client-routes.ts': {
 		'/^\\/moderation\\/requests(?:\\/([^/]+))?(\\/info)?\\/?$/': ops('POST /moderation/requests', 'GET /moderation/requests', 'GET /moderation/requests/{}', 'POST /moderation/requests/{}/info'),
 	},
+	// Agent sign-in (AUN-AGENTS): only path checks, apart from the consent form
+	'agents/cimd.ts': { '/': DISPATCH },
+	'agents/config.ts': { '/': DISPATCH },
+	'agents/consent.ts': { '/agents/consent': ops('POST /agents/consent') },
+	'agents/issuer-options.ts': { '/token': DISPATCH },
 	'passkeys/native.ts': {
 		'/native/passkey/register/options': ops('POST /native/passkey/register/options'),
 		'/native/passkey/register/verify': ops('POST /native/passkey/register/verify'),

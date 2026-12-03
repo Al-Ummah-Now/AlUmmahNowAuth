@@ -12,7 +12,7 @@
  * consent and sends the browser back to /authorize with the same parameters; single sign-on then
  * issues the code. "Cancel" returns `access_denied` to the app.
  */
-import { html } from 'hono/html';
+import { html, raw } from 'hono/html';
 import { Layout } from '@al-ummah-now/openauth/ui/base';
 import type { Theme } from '@al-ummah-now/openauth/ui/theme';
 import { signedInAccount } from '../passkeys/session';
@@ -22,6 +22,31 @@ import { consentText, scopeLabel, type Lang } from './consent-copy';
 
 export const CONSENT_PATH = '/agents/consent';
 const TOKEN_TTL_MS = 10 * 60 * 1000;
+
+/**
+ * The page's own layout, like the passkey card's (passkeys/pages.ts): one rhythm, full-width
+ * actions with an outlined Cancel, the warnings set apart, the app's details as label/value rows.
+ * Every theme token has a fallback, so the classic theme and stored themes read the same.
+ */
+const STYLE = `
+[data-page="agent-consent"] { display:flex; flex-direction:column; gap:1rem; }
+[data-page="agent-consent"] > * { margin:0; }
+[data-page="agent-consent"] [data-component="title"] { font-size:1.25rem; font-weight:600; line-height:1.4; }
+[data-page="agent-consent"] [data-warning] { padding:.75rem 1rem; border-radius:var(--border-radius, .5rem); border:1px solid var(--fanous-color-outline, color-mix(in srgb, currentColor 30%, transparent)); border-inline-start:4px solid var(--fanous-color-primary, var(--color-primary)); background:var(--fanous-color-surface-raised, color-mix(in srgb, currentColor 6%, transparent)); }
+[data-page="agent-consent"] [data-part="client"] { display:grid; grid-template-columns:max-content minmax(0, 1fr); gap:.375rem 1rem; font-size:var(--font-size-sm, .875rem); }
+[data-page="agent-consent"] [data-part="client"] dt { color:var(--fanous-color-text-muted, inherit); }
+/* Phones: each label above its value, so an email or a long domain keeps its line */
+@media (max-width: 30rem) { [data-page="agent-consent"] [data-part="client"] { grid-template-columns:minmax(0, 1fr); row-gap:0; } [data-page="agent-consent"] [data-part="client"] dd + dt { margin-block-start:.5rem; } }
+[data-page="agent-consent"] [data-part="client"] dd { margin:0; overflow-wrap:anywhere; text-align:left; }
+/* The values are left-to-right (domains, an email): in Arabic they still line up with the labels */
+[dir="rtl"] [data-page="agent-consent"] [data-part="client"] dd { text-align:right; }
+[data-page="agent-consent"] [data-part="wants"] { font-weight:600; }
+[data-page="agent-consent"] [data-part="scopes"] { margin-block-start:-.5rem; padding-inline-start:1.25rem; display:flex; flex-direction:column; gap:.25rem; }
+[data-page="agent-consent"] [data-part="note"] { font-size:var(--font-size-sm, .875rem); color:var(--fanous-color-text-muted, inherit); }
+[data-page="agent-consent"] form { display:flex; flex-direction:column; gap:.75rem; }
+[data-page="agent-consent"] [data-component="button"] { width:100%; }
+[data-page="agent-consent"] [data-component="button"][data-color="ghost"] { background:transparent; color:inherit; border:1px solid color-mix(in srgb, currentColor 55%, transparent); box-shadow:none; }
+`;
 
 export interface ConsentEnv extends AgentEnv {
 	AUTH_DB: D1Database;
@@ -157,7 +182,7 @@ export async function renderConsentPage(input: {
 }): Promise<Response> {
 	const { lang, client } = input;
 	const t = (key: Parameters<typeof consentText>[1], values?: Record<string, unknown>) => consentText(lang, key, values);
-	let redirectHost = '';
+	let redirectHost: string;
 	let loopback = false;
 	try {
 		const url = new URL(input.redirectUri);
@@ -168,7 +193,10 @@ export async function renderConsentPage(input: {
 	}
 	const list = scopes(input.scope);
 	// hono/html escapes every interpolated value
-	const body = html`<div data-component="form" data-page="agent-consent">
+	const body = html`<style>
+			${raw(STYLE)}
+		</style>
+		<div data-component="form" data-page="agent-consent">
 		<h1 data-component="title">${t('title', { clientName: client.name })}</h1>
 		<p data-component="description">${t('intro', { clientName: client.name })}</p>
 		${!client.registered
@@ -180,13 +208,14 @@ export async function renderConsentPage(input: {
 			<dt>${t('redirectLabel')}</dt><dd dir="ltr">${redirectHost}</dd>
 			${input.email ? html`<dt>${t('signedInAs')}</dt><dd dir="ltr">${input.email}</dd>` : ''}
 		</dl>
-		<p data-component="description"><strong>${t('wants')}</strong></p>
+		<p data-component="description" data-part="wants">${t('wants')}</p>
 		<ul data-component="description" data-part="scopes">
 			${list.map((s) => html`<li data-scope="${s}">${scopeLabel(s, lang)}</li>`)}
 		</ul>
-		<p data-component="description">${t('reviewNote')}</p>
+		<p data-component="description" data-part="note">${t('reviewNote')}</p>
 		<form method="post" action="${CONSENT_PATH}">
 			<input type="hidden" name="consent" value="${input.token}" />
+			<input type="hidden" name="lang" value="${lang}" />
 			<button data-component="button" type="submit" name="decision" value="allow">${t('allow')}</button>
 			<button data-component="button" data-color="ghost" type="submit" name="decision" value="deny">${t('deny')}</button>
 		</form>
@@ -202,6 +231,21 @@ export async function renderConsentPage(input: {
 			'X-Frame-Options': 'DENY',
 			'Content-Security-Policy': "frame-ancestors 'none'",
 		},
+	});
+}
+
+/**
+ * An Allow or Cancel that can't be used: the form is over 10 minutes old, was tampered with, or
+ * this browser is no longer signed in as the person who saw it. They start again from the app.
+ */
+export async function renderConsentExpired(lang: Lang, status: 400 | 403): Promise<Response> {
+	const body = html`<div data-component="form" data-page="agent-consent" role="alert">
+		<h1 data-component="title">${consentText(lang, 'expired')}</h1>
+	</div>`;
+	const page = Layout({ locale: lang, children: body });
+	return new Response(`<!DOCTYPE html>${await page.toString()}`, {
+		status,
+		headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Language': lang, 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': "frame-ancestors 'none'" },
 	});
 }
 
@@ -268,14 +312,11 @@ export async function handleConsentPost(request: Request, env: ConsentEnv, issue
 	const raw = form?.get('consent');
 	const decision = form?.get('decision');
 	const body = typeof raw === 'string' ? await verifyConsentToken(env, raw, now) : null;
-	if (!body || (decision !== 'allow' && decision !== 'deny')) {
-		return new Response(consentText('en', 'expired'), { status: 400, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
-	}
+	const lang: Lang = form?.get('lang') === 'ar' ? 'ar' : 'en';
+	if (!body || (decision !== 'allow' && decision !== 'deny')) return renderConsentExpired(lang, 400);
 	// The same person, still signed in on this browser (a form token can't be replayed by someone else)
 	const account = await signedInAccount(request, env);
-	if (!account || account.userId !== body.u) {
-		return new Response('Forbidden', { status: 403, headers: { 'Cache-Control': 'no-store' } });
-	}
+	if (!account || account.userId !== body.u) return renderConsentExpired(lang, 403);
 	if (decision === 'deny') {
 		const url = new URL(body.d);
 		url.searchParams.set('error', 'access_denied');
