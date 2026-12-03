@@ -284,12 +284,12 @@ describe("admin ?lang=ar persistence and localized UI/action copy", () => {
   describe("action error localization (?lang=ar only, never Accept-Language or cookie)", () => {
     it("clients.action localizes invalid metadata JSON and unknown action", async () => {
       const createAr = await clientsMod.action(
-        actionArgs("/clients?lang=ar", { intent: "create", name: "App", metadata: "{bad" }),
+        actionArgs("/clients?lang=ar", { intent: "create", name: "App", name_ar: "تطبيق", metadata: "{bad" }),
       );
       expect(createAr).toEqual({ error: pagesCopy("ar").clients.invalidMetadataJson });
 
       const updateAr = await clientsMod.action(
-        actionArgs("/clients?lang=ar", { intent: "update", client_id: "c1", redirect_uris: "https://a.test/cb", metadata: "{bad" }),
+        actionArgs("/clients?lang=ar", { intent: "update", client_id: "c1", name: "App", name_ar: "تطبيق", redirect_uris: "https://a.test/cb", metadata: "{bad" }),
       );
       expect(updateAr).toEqual({ error: pagesCopy("ar").clients.invalidMetadataJson });
 
@@ -300,7 +300,7 @@ describe("admin ?lang=ar persistence and localized UI/action copy", () => {
       const createEn = await clientsMod.action(
         actionArgs(
           "/clients",
-          { intent: "create", name: "App", metadata: "{bad" },
+          { intent: "create", name: "App", name_ar: "تطبيق", metadata: "{bad" },
           { "Accept-Language": "ar-SA,ar;q=0.9", Cookie: "lang=ar; locale=ar" },
         ),
       );

@@ -18,7 +18,9 @@ import { missingLabel, missingLangs, type Lang, type LocalizedPairValue } from "
  * - `flagMissing` shows "Arabic missing" / "English missing" badges for legacy
  *   values (an Arabic field with no Arabic letters counts as missing).
  */
-export type TranslateFn = (text: string, from: Lang, to: Lang) => Promise<string>;
+export interface TranslateFn {
+  (text: string, from: Lang, to: Lang): Promise<string>;
+}
 
 export interface LocalizedPairProps {
   label: string;
