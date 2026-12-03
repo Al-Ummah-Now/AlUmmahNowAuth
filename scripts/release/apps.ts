@@ -61,6 +61,8 @@ export const APPS: AppRule[] = [
 				SIGN_IN_FALLBACK_URL: 'https://videos.alummahnow.net/',
 				FRONTCHANNEL_LOGOUT_URLS: 'https://profile.auth.alummahnow.net/logout,https://admin.auth.alummahnow.net/logout,https://videos.alummahnow.net/api/auth/logout,https://admin.alummahnow.net/api/auth/logout,https://www.alummahnow.net/auth/logout,https://cms.alummahnow.net/sso/logout',
 				CLIENT_REGISTRY_MODE: 'enforce',
+				// Agent access (wiki AUN-AGENTS) stays off in production until the owner decides; QA and stage have it on
+				AGENT_ACCESS: 'off',
 			},
 			requiredBindings: AUTH_BINDINGS,
 			allowedHosts: ['auth.alummahnow.net'],

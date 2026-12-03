@@ -317,7 +317,7 @@
         "SIGN_IN_FALLBACK_URL": "https://profile.auth.stage.alummahnow.net/",
         "FRONTCHANNEL_LOGOUT_URLS": "https://profile.auth.stage.alummahnow.net/logout,https://admin.auth.stage.alummahnow.net/logout,https://videos.stage.alummahnow.net/api/auth/logout,https://admin.stage.alummahnow.net/api/auth/logout,https://www.stage.alummahnow.net/auth/logout,https://cms.stage.alummahnow.net/sso/logout",
         "CLIENT_REGISTRY_MODE": "enforce",
-        "AGENT_ACCESS": "off",
+        "AGENT_ACCESS": "on",
         "AGENT_CLIENT_IDS": "aun-cli",
         "AGENT_MCP_CLIENT_ID": "aun-mcp-gateway"
       },
