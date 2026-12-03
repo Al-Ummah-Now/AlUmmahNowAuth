@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkWorker, type Deps } from '../check-secrets.ts';
 import type { WorkerBinding } from '../cf-api.ts';
-import { generateClientSecret, hashClientSecret, parseArgs, putStoreSecret, verifyClientSecret } from '../rotate-client-secret.ts';
+import { generateClientSecret, hashClientSecret, parseArgs, putStoreSecret, secretAccepted, verifyClientSecret } from '../rotate-client-secret.ts';
 import type { CfClient } from '../cf-api.ts';
 import { SECRETS_MANIFEST, type WorkerSecrets } from '../secrets-manifest.ts';
 
@@ -92,6 +92,18 @@ describe('rotate-client-secret', () => {
 		expect(hash).toMatch(/^\$pbkdf2-sha256\$100000\$[A-Za-z0-9_-]{22}\$[A-Za-z0-9_-]{43}$/);
 		expect(await verifyClientSecret(secret, hash)).toBe(true);
 		expect(await verifyClientSecret(`${secret}x`, hash)).toBe(false);
+	});
+
+	it('--auth-only: a refused grant after the secret passed proves it; a refused secret never does', () => {
+		const base = ['--db', 'd', '--client', 'aun-mcp-gateway', '--store-secret', 's:mcp-gateway-client-secret-qa'];
+		expect(parseArgs([...base, '--token-url', 'https://auth.qa.alummahnow.net/token', '--auth-only']).authOnly).toBe(true);
+		expect(() => parseArgs([...base, '--auth-only'])).toThrow(/needs --token-url/);
+		expect(() => parseArgs([...base, '--token-url', 'https://a/token', '--auth-only', '--probe', '/x'])).toThrow(/no --probe/);
+		expect(secretAccepted({ status: 403, error: 'unauthorized_client' }, true)).toBe(true);
+		expect(secretAccepted({ status: 403, error: 'unauthorized_client' }, false)).toBe(false);
+		expect(secretAccepted({ status: 401, error: 'invalid_client' }, true)).toBe(false);
+		expect(secretAccepted({ status: 400, error: 'invalid_request' }, true)).toBe(false);
+		expect(secretAccepted({ status: 200, token: 't' }, false)).toBe(true);
 	});
 
 	it('requires every consumer to be named', () => {
