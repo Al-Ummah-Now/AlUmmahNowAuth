@@ -178,7 +178,8 @@ describe('self-service account endpoints (worker)', () => {
 	});
 
 	it('rejects M2M tokens, other issuers, bad signatures and missing tokens', async () => {
-		const m2m = await token({ client_id: 'svc', scope: 'admin:*', properties: { id: 'usr_alice' }, auth_time: now() });
+		// openauth signs client_credentials tokens with mode "m2m"
+		const m2m = await token({ mode: 'm2m', type: undefined, client_id: 'svc', scope: 'admin:*', properties: { id: 'usr_alice' }, auth_time: now() });
 		const foreign = await token({ properties: { id: 'usr_alice' }, auth_time: now() }, { iss: 'https://evil.example' });
 		const tampered = (await userToken('usr_alice')).slice(0, -4) + 'AAAA';
 		for (const t of [m2m, foreign, tampered]) expect((await del(t)).status).toBe(401);
@@ -240,8 +241,10 @@ describe('self-service account endpoints (worker)', () => {
 
 		it('rejects no token, a non-user token, an empty body and bad values', async () => {
 			expect((await call('/account/name', { method: 'PUT', body: '{}' })).status).toBe(401);
-			const m2m = await token({ type: 'user', client_id: 'svc', properties: { id: 'usr_alice' } });
+			const m2m = await token({ mode: 'm2m', client_id: 'svc', properties: { id: 'usr_alice' } });
 			expect((await put(m2m, { firstName: 'X' })).status).toBe(401);
+			// A user token names the app signed in to (client_id, RFC 9068, openauth 1.3): still a user token
+			expect((await put(await token({ client_id: 'viewer-mobile', properties: { id: 'usr_alice' } }), { firstName: 'Abu' })).status).toBe(200);
 			const t = await userToken('usr_alice');
 			expect((await put(t, {})).status).toBe(400);
 			expect((await put(t, { firstName: 5 })).status).toBe(400);
