@@ -1,4 +1,5 @@
 import { DEFERRED_TOKEN_REVOKE_PATH, maintenanceResponse, writeFreezeActive, writeFreezeResponse } from './write-freeze';
+import { markAgentRefresh } from './agents/connections';
 import { ageBandClaims, ageBandClaimsSupported } from './birth-date/band';
 import { Hono } from "hono";
 import { roleAdminRoutes } from './custom/role-admin-routes';
@@ -28,7 +29,7 @@ import { CONSENT_PATH, handleConsentPost } from "./agents/consent";
 import { allowedSiteRedirect } from "./utils/site-redirects";
 import { sessionSecretUsable } from "./utils/session-secret";
 import { createOnSuccessHandler, createSendCodeHandler } from "./handlers/auth-handlers";
-import { createRefreshCheck } from "./handlers/refresh-check";
+import { createRefreshCheck, withAgentUse } from "./handlers/refresh-check";
 import { PasswordProvider } from "@al-ummah-now/openauth/provider/password";
 import { PasswordUI } from "@al-ummah-now/openauth/ui/password";
 import { PasskeyProvider } from "@al-ummah-now/openauth/provider/passkey";
@@ -706,15 +707,19 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
       // re-reads the roles from RBAC, so refreshed tokens carry current roles
       // and the staff passkey deadline follows the admin setting (AUTH-PASSKEYS)
       // A system account's refresh is refused, audited and flagged (security/system-accounts.ts)
-      onRefresh: createRefreshCheck(
-        userService,
-        (userId, roles) => passkeyDeadline(env.AUTH_DB, userId, roles, env),
-        (userId, clientId) => flagSystemAccountAttempt(env, ctx, { userId, attempt: 'token_refresh', detail: clientId, request, requestId }),
-        // The native Admin apps need a staff role at every refresh (#363)
-        {
-          clientIds: ADMIN_NATIVE_CLIENT_IDS,
-          currentRoles: async (tenantId, userId) => (await rbacService.getUserRoles(userId, tenantId)).map((r) => r.name),
-        },
+      // A refresh by an agent app also notes its last use for the Account Hub (agents/connections.ts)
+      onRefresh: withAgentUse(
+        createRefreshCheck(
+          userService,
+          (userId, roles) => passkeyDeadline(env.AUTH_DB, userId, roles, env),
+          (userId, clientId) => flagSystemAccountAttempt(env, ctx, { userId, attempt: 'token_refresh', detail: clientId, request, requestId }),
+          // The native Admin apps need a staff role at every refresh (#363)
+          {
+            clientIds: ADMIN_NATIVE_CLIENT_IDS,
+            currentRoles: async (tenantId, userId) => (await rbacService.getUserRoles(userId, tenantId)).map((r) => r.name),
+          },
+        ),
+        (userId, clientId) => markAgentRefresh(env, ctx, userId, clientId),
       ),
       // Suspended/deleted accounts (D1) are refused with an en/ar page (#662)
       onSuccess: createOnSuccessHandler(userService, rbacService, {

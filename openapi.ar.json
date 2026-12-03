@@ -133,5 +133,13 @@
   "client_credentials only": "مع client_credentials فقط",
   "inv_ and 32 hex digits": "inv_ مع {N32} رقمًا ست عشريًا",
   "true unless set to false": "قيمته true ما لم تُجعل false",
-  "usr_ and 32 hex digits": "usr_ مع {N32} رقمًا ست عشريًا"
+  "usr_ and 32 hex digits": "usr_ مع {N32} رقمًا ست عشريًا",
+  "Only with a token for a first-party app: an agent's token is refused (403). 404 while agent access is off.": "برمز تطبيق من تطبيقاتنا فقط: يُرفض رمز المساعد ({N403})، ويُرجع {N404} ما دام وصول المساعدين معطّلًا.",
+  "One entry per app": "عنصر واحد لكل تطبيق",
+  "Not a first-party app's token": "ليس رمزًا لتطبيق من تطبيقاتنا",
+  "Agent access is off": "وصول المساعدين معطّل",
+  "URL-encoded client id": "معرّف التطبيق بترميز URL",
+  "Revoked": "أُلغي الوصول",
+  "No such connected app, or agent access is off": "لا يوجد تطبيق متصل بهذا المعرّف، أو وصول المساعدين معطّل",
+  "Maintenance: try again later": "صيانة: حاول لاحقًا"
 }
