@@ -66,26 +66,31 @@ test.describe('Fawanees lantern street in the accounts admin', () => {
 
 	test("the street follows the mode with the server's tile variant, nothing see-through; a cookie pins it; Lantern has none", async ({ page }) => {
 		await loginAdmin(page, TEST_USERS.admin().email);
+		// Emulate each scheme before loading any themed document. The dashboard left by login
+		// follows the device and would otherwise request its own tile during the navigation.
+		await page.goto('about:blank');
 		const problems: string[] = [];
 		for (const mode of ['light', 'dark'] as const) {
+			const modePage = await page.context().newPage();
 			// the admin's saved choice, with the device saying the other mode
-			await page.emulateMedia({ colorScheme: mode === 'light' ? 'dark' : 'light' });
-			await page.addInitScript((m) => localStorage.setItem('theme', m), mode);
-			const fetched = watchTiles(page);
-			await page.goto(`${TEST_URLS.adminDashboard}/users?theme=fawanees`);
-			await expect(page.locator('a:has-text("Users")').first()).toBeVisible();
-			await page.waitForLoadState('networkidle').catch(() => {});
-			await expect(page.locator('html'), mode).toHaveClass(/fanous-street/);
-			await expect(page.locator('html'), mode).toHaveClass(new RegExp(`\\b${mode}\\b`));
-			const s = await street(page);
+			await modePage.emulateMedia({ colorScheme: mode === 'light' ? 'dark' : 'light' });
+			await modePage.addInitScript((m) => localStorage.setItem('theme', m), mode);
+			const fetched = watchTiles(modePage);
+			await modePage.goto(`${TEST_URLS.adminDashboard}/users?theme=fawanees`);
+			await expect(modePage.locator('a:has-text("Users")').first()).toBeVisible();
+			await modePage.waitForLoadState('networkidle').catch(() => {});
+			await expect(modePage.locator('html'), mode).toHaveClass(/fanous-street/);
+			await expect(modePage.locator('html'), mode).toHaveClass(new RegExp(`\\b${mode}\\b`));
+			const s = await street(modePage);
 			expect(s.variant, `${mode}: a variant from the server`).toMatch(/^[1-4]$/);
 			expect(s.tile, `${mode}: this mode's tile, the server's variant`).toContain(`/fanous/street/street-tile${mode === 'dark' ? '-dark' : ''}-${s.variant}.webp`);
 			expect(s.repeat, mode).toBe('repeat');
 			expect(s.covers, `${mode}: down the whole page`).toBe(true);
 			expect([...fetched], `${mode}: only the picked variant downloads`).toEqual([`street-tile${mode === 'dark' ? '-dark' : ''}-${s.variant}.webp`]);
 			// over the theme's page colour for this mode
-			expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(mode === 'light' ? 'rgb(243, 238, 229)' : 'rgb(9, 21, 30)');
-			for (const x of await seeThrough(page)) problems.push(`${mode} see-through: ${x}`);
+			expect(await modePage.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(mode === 'light' ? 'rgb(243, 238, 229)' : 'rgb(9, 21, 30)');
+			for (const x of await seeThrough(modePage)) problems.push(`${mode} see-through: ${x}`);
+			await modePage.close();
 		}
 		expect(problems, problems.join('\n')).toEqual([]);
 
