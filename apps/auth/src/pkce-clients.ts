@@ -27,4 +27,5 @@ export const PKCE_REQUIRED_CLIENTS: readonly string[] = [
 	'0abd9eac-e47e-4a1a-90bd-18cffec0303c', // scholar sites (QA)
 	'81f2bb95-15c6-4896-b414-be2c24155a74', // scholar sites (stage, production)
 	'aun-cli', // aun, the command line (every environment, AUN-AGENTS)
+	'aun-mcp-gateway', // the MCP gateway's /connect sign-in check (every environment, AUN-AGENTS)
 ];
