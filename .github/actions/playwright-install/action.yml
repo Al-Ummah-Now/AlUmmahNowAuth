@@ -60,11 +60,18 @@ runs:
     - name: OS dependencies
       shell: bash
       working-directory: ${{ inputs.working-directory }}
+      env:
+        BROWSERS: ${{ inputs.browsers }}
       run: |
-        for attempt in 1 2 3; do
-          bash "${{ github.action_path }}/../apt-install/apt-setup.sh" \
-            && timeout 900 ${{ inputs.runner }} playwright install-deps ${{ inputs.browsers }} && exit 0
-          echo "::warning::playwright install-deps failed (attempt $attempt), retrying"
-          sleep $((attempt * 15))
+        node_bin=$(command -v node)
+        playwright_cli=$(node -p 'require.resolve("@playwright/test/cli")')
+        for mirror in "" "http://archive.ubuntu.com/ubuntu/" "http://us.archive.ubuntu.com/ubuntu/"; do
+          # Run the timeout as root so it can stop Playwright's apt children.
+          # Otherwise a timed-out install can keep the dpkg lock through every retry.
+          if bash "${{ github.action_path }}/../apt-install/apt-setup.sh" "$mirror" \
+            && sudo timeout --kill-after=15s 360 "$node_bin" "$playwright_cli" install-deps $BROWSERS; then
+            exit 0
+          fi
+          echo "::warning::playwright install-deps failed on ${mirror:-the configured mirror}"
         done
         exit 1
