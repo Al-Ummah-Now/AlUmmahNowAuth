@@ -52,6 +52,27 @@ describe("TranslateMissingDialog", () => {
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Try again" })));
     expect(failing).toHaveBeenCalledTimes(2);
   });
+
+  it("clears the previous review while translating after reopening", async () => {
+    const translate = vi.fn<typeof translateAll>()
+      .mockResolvedValueOnce([{ text: "المرئيات" }])
+      .mockImplementationOnce(() => new Promise(() => {}));
+    const props = {
+      onOpenChange: vi.fn(),
+      rows: rows.slice(0, 1),
+      to: "ar",
+      field: "clients.name",
+      onSave: vi.fn(),
+      translator: translate,
+    } as const;
+    const { rerender } = render(<TranslateMissingDialog {...props} open />);
+    await screen.findByTestId("translate-missing-review");
+    rerender(<TranslateMissingDialog {...props} open={false} />);
+    rerender(<TranslateMissingDialog {...props} open />);
+    expect(screen.getByRole("status").textContent).toContain("Translating 1 name");
+    expect(screen.queryByTestId("translate-missing-review")).toBeNull();
+    expect(translate).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("fieldTranslator", () => {
