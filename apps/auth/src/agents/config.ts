@@ -89,6 +89,16 @@ export function isAgentClient(env: AgentEnv, clientId: string | null | undefined
 	return isMetadataClientId(clientId) || listedAgentClients(env).includes(clientId) || clientId === env.AGENT_MCP_CLIENT_ID;
 }
 
+/**
+ * The MCP gateway's own sign-in (wiki AUN-AGENTS §5.4): its /connect relay signs the browser in only
+ * to learn who it is, so it names no resource and sees no consent screen. Its token's audience is
+ * the gateway's id: the token exchange wants an MCP-audience token, and the account routes refuse it.
+ */
+export function isGatewayClient(env: AgentEnv, clientId: string | null | undefined): boolean {
+	const gateway = env.AGENT_MCP_CLIENT_ID?.trim();
+	return !!gateway && clientId === gateway;
+}
+
 /** openauth `resources` option (RFC 8707), or undefined while agent access is off. */
 export function resourceIndicatorOptions(env: AgentEnv) {
 	if (!agentAccessOn(env)) return undefined;
@@ -98,7 +108,7 @@ export function resourceIndicatorOptions(env: AgentEnv) {
 		uris: [resources.mcp, resources.videosApi],
 		scopes: () => AGENT_SCOPES,
 		defaultScopes: () => AGENT_DEFAULT_SCOPES,
-		required: (clientID: string) => isAgentClient(env, clientID),
+		required: (clientID: string) => isAgentClient(env, clientID) && !isGatewayClient(env, clientID),
 	};
 }
 

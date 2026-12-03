@@ -67,6 +67,10 @@ describe('stageRedirectUrisFor', () => {
 		expect(stageRedirectUrisFor(undefined, ['https://cms.alummahnow.net/sso/callback'])).toEqual(['https://cms.stage.alummahnow.net/sso/callback']);
 	});
 
+	it("rewrites the MCP gateway's /connect callback (AUN-AGENTS)", () => {
+		expect(stageRedirectUrisFor(undefined, ['https://mcp.alummahnow.net/connect/callback'])).toEqual(['https://mcp.stage.alummahnow.net/connect/callback']);
+	});
+
 	it('is a no-op for rows already rewritten to stage', () => {
 		expect(stageRedirectUrisFor(undefined, ['https://cms.stage.alummahnow.net/sso/callback'])).toEqual([]);
 	});

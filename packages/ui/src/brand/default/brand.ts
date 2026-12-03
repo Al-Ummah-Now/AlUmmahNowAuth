@@ -40,6 +40,7 @@ export const ALUMMAHNOW_BRAND: Brand = {
 		confidential: [
 			'1448ed27-39a6-417d-b4c8-07f881e81269', // auth admin (dev, stage, production)
 			'2448ed27-39a6-417d-b4c8-07f881e81269', // auth admin (QA)
+			'aun-mcp-gateway', // the MCP gateway's /connect sign-in check (every environment, AUN-AGENTS)
 		],
 		pkceRequired: [
 			'109a1087-6626-40f7-8a7f-7f42f83f4f30', // profile (QA, stage, production)
@@ -56,6 +57,7 @@ export const ALUMMAHNOW_BRAND: Brand = {
 			'0abd9eac-e47e-4a1a-90bd-18cffec0303c', // scholar sites (QA)
 			'81f2bb95-15c6-4896-b414-be2c24155a74', // scholar sites (stage, production)
 			'aun-cli', // aun, the command line (every environment, AUN-AGENTS)
+			'aun-mcp-gateway', // the MCP gateway's /connect sign-in check (every environment, AUN-AGENTS)
 		],
 		adminNative: [
 			// prod + stage

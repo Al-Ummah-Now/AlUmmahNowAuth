@@ -182,7 +182,9 @@ describe('self-service account endpoints (worker)', () => {
 		const m2m = await token({ mode: 'm2m', type: undefined, client_id: 'svc', scope: 'admin:*', properties: { id: 'usr_alice' }, auth_time: now() });
 		const foreign = await token({ properties: { id: 'usr_alice' }, auth_time: now() }, { iss: 'https://evil.example' });
 		const tampered = (await userToken('usr_alice')).slice(0, -4) + 'AAAA';
-		for (const t of [m2m, foreign, tampered]) expect((await del(t)).status).toBe(401);
+		// The MCP gateway's /connect check token only says who is signed in (AlUmmahNow#2273)
+		const gateway = await token({ aud: 'aun-mcp-gateway', properties: { id: 'usr_alice', roles: [] }, auth_time: now() });
+		for (const t of [m2m, foreign, tampered, gateway]) expect((await del(t)).status).toBe(401);
 		expect((await call('/account', { method: 'DELETE' })).status).toBe(401);
 		expect((await userRow('usr_alice'))!.status).toBe('active');
 	});
