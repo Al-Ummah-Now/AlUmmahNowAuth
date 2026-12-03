@@ -118,7 +118,8 @@ describe('the receipt of an account deletion (worker)', () => {
 		const old = await ask(await token('usr_alice', { auth_time: now() - REAUTH_MAX_AGE_SECONDS - 60 }));
 		expect(old.status).toBe(401);
 		expect(((await old.json()) as { error: string }).error).toBe('insufficient_user_authentication');
-		expect((await ask(await token('usr_alice', { client_id: 'svc' }))).status).toBe(401);
+		// A client_credentials token (openauth signs those with mode "m2m"); a user token naming its app (client_id) is fine
+		expect((await ask(await token('usr_alice', { mode: 'm2m', client_id: 'svc' }))).status).toBe(401);
 		expect((await ask(await token('usr_alice', {}, now() - 60))).status).toBe(401);
 		expect((await call('/account/deletion-receipt', { method: 'POST' })).status).toBe(401);
 		expect((await ask(await token('usr_nobody'))).status).toBe(404);
