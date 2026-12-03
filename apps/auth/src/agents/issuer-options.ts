@@ -181,7 +181,7 @@ export async function prepareAgentRequest(
 
 	if (!isMetadataClientId(clientId)) return { ok: true, db };
 	const resolved = await resolveMetadataClient(clientId, { cache: env.APP_CONFIG });
-	if (!resolved.ok) {
+	if ('reason' in resolved) {
 		return { ok: false, response: errorResponse(400, endpoint === 'token' ? 'invalid_client' : 'invalid_request', PROBLEM_TEXT[resolved.reason]) };
 	}
 	return { ok: true, db: withMetadataClient(db, resolved.client), metadataClient: resolved.client };
