@@ -12,8 +12,13 @@ set -uo pipefail
 printf 'Acquire::Retries "2";\nAcquire::http::Timeout "20";\nAcquire::https::Timeout "20";\n' \
   | sudo tee /etc/apt/apt.conf.d/80-ci-retries > /dev/null
 
-# "" keeps whatever the sources say now (the runner's default, or a mirror an earlier call chose)
-MIRRORS=("" "http://archive.ubuntu.com/ubuntu/" "http://us.archive.ubuntu.com/ubuntu/" "http://mirrors.edge.kernel.org/ubuntu/")
+# Tries the mirror given as $1 first ("" or none: whatever the sources say now, the runner's
+# default or a mirror an earlier call chose), so a retry can start from a different mirror.
+#
+# 2026-12-03: a slow azure mirror download timed out, but `timeout` ran as the runner user and
+# could not stop the root apt it started; that apt kept dpkg's frontend lock through every retry.
+# Every apt call is now time-boxed as root (sudo timeout --kill-after).
+MIRRORS=("${1:-}" "http://archive.ubuntu.com/ubuntu/" "http://us.archive.ubuntu.com/ubuntu/" "http://mirrors.edge.kernel.org/ubuntu/")
 SOURCES=(/etc/apt/sources.list.d/ubuntu.sources /etc/apt/sources.list)
 PATTERN='mirror\+file:/etc/apt/apt-mirrors\.txt|https?://([a-z]+\.)?archive\.ubuntu\.com/ubuntu/?|https?://security\.ubuntu\.com/ubuntu/?|https?://mirrors\.edge\.kernel\.org/ubuntu/?'
 
@@ -26,9 +31,13 @@ use_mirror() {
   echo "apt: switched sources to $m"
 }
 
+# An apt killed by an earlier time-box can leave dpkg half-configured; the next apt call would
+# then stop with "dpkg was interrupted". Finish that first (a no-op when nothing is pending).
+sudo timeout --kill-after=15s 120 dpkg --configure -a || true
+
 for m in "${MIRRORS[@]}"; do
   use_mirror "$m"
-  out=$(timeout 180 sudo apt-get update 2>&1)
+  out=$(sudo timeout --kill-after=15s 180 apt-get update 2>&1)
   code=$?
   if [ "$code" -eq 0 ] && ! grep -qE '^(W|E): (Failed to fetch|Some index files failed)' <<< "$out"; then
     echo "apt: package index ready${m:+ from $m}"
