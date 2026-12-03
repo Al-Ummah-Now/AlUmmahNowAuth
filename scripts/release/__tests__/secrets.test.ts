@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { checkWorker, type Deps } from '../check-secrets.ts';
 import type { WorkerBinding } from '../cf-api.ts';
-import { generateClientSecret, hashClientSecret, parseArgs, verifyClientSecret } from '../rotate-client-secret.ts';
+import { generateClientSecret, hashClientSecret, parseArgs, putStoreSecret, verifyClientSecret } from '../rotate-client-secret.ts';
+import type { CfClient } from '../cf-api.ts';
 import { SECRETS_MANIFEST, type WorkerSecrets } from '../secrets-manifest.ts';
 
 const STORE = 'store1';
@@ -95,9 +96,29 @@ describe('rotate-client-secret', () => {
 
 	it('requires every consumer to be named', () => {
 		expect(() => parseArgs(['--db', 'd', '--client', 'c'])).toThrow(/at least one consumer/);
-		expect(parseArgs(['--db', 'd', '--client', 'c', '--worker', 'w:NAME', '--gh-secret', 'o/r:GH']).targets).toEqual([
+		expect(parseArgs(['--db', 'd', '--client', 'c', '--worker', 'w:NAME', '--store-secret', 'store1:mcp-gateway-client-secret-qa', '--gh-secret', 'o/r:GH']).targets).toEqual([
 			{ kind: 'worker', scope: 'w', name: 'NAME' },
+			{ kind: 'store', scope: 'store1', name: 'mcp-gateway-client-secret-qa' },
 			{ kind: 'gh', scope: 'o/r', name: 'GH' },
 		]);
+	});
+
+	it('writes a Secrets Store secret: the placeholder by id when it exists, else a new one with scope workers', async () => {
+		const calls: { method: string; path: string; body?: unknown }[] = [];
+		const cf = (existing: { id: string; name: string }[]): CfClient =>
+			({
+				request: async (method: string, path: string, body?: unknown) => {
+					calls.push({ method, path, body });
+					return method === 'GET' ? existing : {};
+				},
+			}) as unknown as CfClient;
+		expect(await putStoreSecret(cf([{ id: 'sec1', name: 'mcp-gateway-client-secret-qa' }]), STORE, 'mcp-gateway-client-secret-qa', 'v1')).toBe('updated');
+		expect(calls.at(-1)).toEqual({ method: 'PATCH', path: `/secrets_store/stores/${STORE}/secrets/sec1`, body: { value: 'v1' } });
+		expect(await putStoreSecret(cf([{ id: 'other', name: 'other' }]), STORE, 'mcp-gateway-client-secret', 'v2')).toBe('created');
+		expect(calls.at(-1)).toEqual({
+			method: 'POST',
+			path: `/secrets_store/stores/${STORE}/secrets`,
+			body: [{ name: 'mcp-gateway-client-secret', value: 'v2', scopes: ['workers'], comment: 'OAuth client secret (rotate-client-secret.ts)' }],
+		});
 	});
 });

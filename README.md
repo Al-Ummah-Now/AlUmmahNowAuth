@@ -253,14 +253,16 @@ GitHub secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` (deploys), `RESE
 
 **Check:** `pnpm check:secrets [--env production|qa|stage]` reads what is *deployed* and fails on any missing secret, any Secrets Store binding to a deleted secret, any test-only secret in production, or any client id missing from that env's auth D1. It runs daily, on PRs that touch configs, and as a reusable workflow (`.github/workflows/secrets-check.yml`) for the release pipeline's pre-promote step.
 
-**Rotating a client secret:** secrets are stored only as hashes, so "seeding" one means rotating it. First list **every** consumer: worker secrets and GitHub secrets in both repos. Then run:
+**Rotating a client secret:** secrets are stored only as hashes, so "seeding" one means rotating it. First list **every** consumer: worker secrets, Secrets Store secrets and GitHub secrets in both repos. Then run:
 
 ```bash
 node --experimental-strip-types scripts/release/rotate-client-secret.ts \
   --db <auth D1 uuid> --client <oauth_clients.id> \
-  --worker <worker>:<SECRET_NAME> [--gh-secret <owner/repo>:<NAME>] \
+  --worker <worker>:<SECRET_NAME> [--store-secret <secrets store id>:<secret-name>] [--gh-secret <owner/repo>:<NAME>] \
   --token-url https://auth[.qa].alummahnow.net/token --scope "admin:users admin:roles"
 ```
+
+`--store-secret` writes a Cloudflare Secrets Store secret that a Worker binds (the existing one by name, else a new one with scope workers). The AlUmmahNow MCP gateway (`aun-mcp-gateway`) takes its secret this way: `--store-secret <store id>:mcp-gateway-client-secret[-qa|-stage]`, no `--token-url` (its only grant is the token exchange).
 
 The old secret stays valid for `--grace` seconds (default 3600) while consumers update. The new value is never printed or written to disk. To set a missing generated secret (for example `SESSION_SECRET`), use `scripts/release/seed-worker-secret.ts --worker <worker>:<NAME>`. It refuses to overwrite an existing secret without `--force`.
 
