@@ -79,7 +79,8 @@
     "FRONTCHANNEL_LOGOUT_URLS": "http://localhost:3302/logout,http://localhost:5175/logout",
     "CLIENT_REGISTRY_MODE": "enforce",
     "AGENT_ACCESS": "off",
-    "AGENT_CLIENT_IDS": "aun-cli"
+    "AGENT_CLIENT_IDS": "aun-cli",
+    "AGENT_MCP_CLIENT_ID": "aun-mcp-gateway"
   },
   "observability": {
     "enabled": true,
@@ -180,7 +181,8 @@
         "FRONTCHANNEL_LOGOUT_URLS": "https://profile.auth.alummahnow.net/logout,https://admin.auth.alummahnow.net/logout,https://videos.alummahnow.net/api/auth/logout,https://admin.alummahnow.net/api/auth/logout,https://www.alummahnow.net/auth/logout,https://cms.alummahnow.net/sso/logout",
         "CLIENT_REGISTRY_MODE": "enforce",
         "AGENT_ACCESS": "off",
-        "AGENT_CLIENT_IDS": "aun-cli"
+        "AGENT_CLIENT_IDS": "aun-cli",
+        "AGENT_MCP_CLIENT_ID": "aun-mcp-gateway"
       },
       "triggers": {
         "crons": [
@@ -316,7 +318,8 @@
         "FRONTCHANNEL_LOGOUT_URLS": "https://profile.auth.stage.alummahnow.net/logout,https://admin.auth.stage.alummahnow.net/logout,https://videos.stage.alummahnow.net/api/auth/logout,https://admin.stage.alummahnow.net/api/auth/logout,https://www.stage.alummahnow.net/auth/logout,https://cms.stage.alummahnow.net/sso/logout",
         "CLIENT_REGISTRY_MODE": "enforce",
         "AGENT_ACCESS": "off",
-        "AGENT_CLIENT_IDS": "aun-cli"
+        "AGENT_CLIENT_IDS": "aun-cli",
+        "AGENT_MCP_CLIENT_ID": "aun-mcp-gateway"
       },
       "triggers": {
         "crons": [

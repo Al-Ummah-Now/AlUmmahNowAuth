@@ -174,7 +174,8 @@
     "FRONTCHANNEL_LOGOUT_URLS": "http://localhost:3302/logout,http://localhost:5175/logout",
     "CLIENT_REGISTRY_MODE": "enforce",
     "AGENT_ACCESS": "off",
-    "AGENT_CLIENT_IDS": "aun-cli"
+    "AGENT_CLIENT_IDS": "aun-cli",
+    "AGENT_MCP_CLIENT_ID": "aun-mcp-gateway"
   },
   "observability": {
     "enabled": true,

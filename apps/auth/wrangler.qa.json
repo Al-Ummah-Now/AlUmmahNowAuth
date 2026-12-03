@@ -91,6 +91,7 @@
     "CLIENT_REGISTRY_MODE": "enforce",
     "AGENT_ACCESS": "off",
     "AGENT_CLIENT_IDS": "aun-cli",
+    "AGENT_MCP_CLIENT_ID": "aun-mcp-gateway",
     "PREVIEW_WEB_CLIENT_ID": "e0de3c30-0304-4ac4-86d6-1e185dec0439",
     "PREVIEW_WORKERS_SUBDOMAIN": "mahmoud-s-darwish"
   },
