@@ -504,7 +504,7 @@ export default function ClientsPage() {
   );
   const grantBadges = (client: OAuthClient) =>
     client.allowed_grants.map((grant) => (
-      <Badge key={grant} variant="outline" className="text-xs">
+      <Badge key={grant} variant="outline" className="max-w-full whitespace-normal break-all text-xs">
         {t.grantNames[grant] ?? grant.replace(/_/g, " ")}
       </Badge>
     ));
@@ -623,11 +623,11 @@ export default function ClientsPage() {
                       </div>
                       {typeBadge(client)}
                     </div>
-                    <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+                    <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
                       <dt className="text-muted-foreground">{t.grants}</dt>
-                      <dd className="flex flex-wrap gap-1">{grantBadges(client)}</dd>
+                      <dd className="flex min-w-0 flex-wrap gap-1">{grantBadges(client)}</dd>
                       <dt className="text-muted-foreground">{t.scopes}</dt>
-                      <dd className="flex flex-wrap gap-1">{scopeBadges(client)}</dd>
+                      <dd className="flex min-w-0 flex-wrap gap-1">{scopeBadges(client)}</dd>
                       <dt className="text-muted-foreground">{t.redirects}</dt>
                       <dd className="min-w-0">{redirectList(client)}</dd>
                       <dt className="text-muted-foreground">{c.created}</dt>
