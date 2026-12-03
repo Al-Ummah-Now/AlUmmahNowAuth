@@ -4,6 +4,7 @@
  * Handles all pathname-based routing logic, delegating to appropriate handlers.
  */
 
+import { CONNECTIONS_PATH, routeConnections } from './agents/connections';
 import { handleGetBirthDate, handlePutBirthDate } from './birth-date/routes';
 import { STUB_SCRIPT_PATH, stubScriptResponse } from './security/turnstile';
 import { Hono } from 'hono';
@@ -632,6 +633,12 @@ export async function routeRequest(rctx: RouterContext): Promise<RouteResult> {
 	if (pathname.startsWith('/passkeys/') || pathname === '/account/passkeys' || pathname.startsWith('/account/passkeys/') || pathname === '/admin/settings/staff-passkeys' || /^\/admin\/users\/[^/]+\/passkeys/.test(pathname)) {
 		const response = await routePasskeys({ request, env: rctx.env as never, ctx: rctx.ctx, requestId: rctx.requestId, theme: passkeyPageTheme(url), emailAvailable: rctx.emailAvailable });
 		if (response) return addSecurityHeaders(await withSignInChrome(response, url, rctx.env), rctx.isProduction);
+	}
+
+	// Account Hub: connected apps and agents, with Revoke access (agents/connections.ts, AUN-AGENTS §8.3)
+	if (pathname === CONNECTIONS_PATH || pathname.startsWith(`${CONNECTIONS_PATH}/`)) {
+		const response = await routeConnections({ request, env: rctx.env as never, ctx: rctx.ctx, requestId: rctx.requestId });
+		if (response) return addSecurityHeaders(response, rctx.isProduction);
 	}
 
 	if (pathname === '/account' || pathname.startsWith('/account/')) {

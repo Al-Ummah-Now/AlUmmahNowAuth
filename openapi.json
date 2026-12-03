@@ -1719,6 +1719,147 @@
         ]
       }
     },
+    "/account/connections": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "operationId": "listConnectedApps",
+        "summary": "The apps and agents the user allowed (Account Hub)",
+        "x-summary-ar": "التطبيقات والمساعدون الذين سمح لهم المستخدم",
+        "x-audience": "app",
+        "description": "Only with a token for a first-party app: an agent's token is refused (403). 404 while agent access is off.",
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "ar"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One entry per app",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "apps": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "clientId": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "domain": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "scopes": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "scope": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          },
+                          "grantedAt": {
+                            "type": "integer"
+                          },
+                          "lastUsedAt": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "Not a first-party app's token"
+          },
+          "404": {
+            "description": "Agent access is off"
+          }
+        },
+        "security": [
+          {
+            "userToken": []
+          }
+        ]
+      }
+    },
+    "/account/connections/{clientId}": {
+      "delete": {
+        "tags": [
+          "Account"
+        ],
+        "operationId": "revokeConnectedApp",
+        "summary": "Revoke an app's access and forget its consent",
+        "x-summary-ar": "إلغاء وصول تطبيق ونسيان إذنه",
+        "x-audience": "app",
+        "parameters": [
+          {
+            "name": "clientId",
+            "in": "path",
+            "required": true,
+            "description": "URL-encoded client id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Revoked"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "Not a first-party app's token"
+          },
+          "404": {
+            "description": "No such connected app, or agent access is off"
+          },
+          "503": {
+            "description": "Maintenance: try again later"
+          }
+        },
+        "security": [
+          {
+            "userToken": []
+          }
+        ]
+      }
+    },
     "/account/passkeys": {
       "get": {
         "tags": [

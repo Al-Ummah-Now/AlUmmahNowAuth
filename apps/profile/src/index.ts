@@ -384,6 +384,23 @@ const profile = {
       return new Response(res.body, { status: res.status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
     }
 
+    // Connected apps and agents (AUN-AGENTS §8.3): the list and Revoke access, through the user's own token
+    if (url.pathname === '/api/connections' || url.pathname.startsWith('/api/connections/')) {
+      const json = (body: unknown, status = 200) =>
+        new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+      // Changes only from this app's own page (CSRF)
+      if (request.method !== 'GET' && request.headers.get('Origin') !== url.origin) return json({ error: 'forbidden' }, 403);
+      const rest = url.pathname.slice('/api/connections'.length);
+      if (rest ? request.method !== 'DELETE' || !/^\/[A-Za-z0-9%._~-]{1,1536}$/.test(rest) : request.method !== 'GET') return json({ error: 'not_found' }, 404);
+      const { session } = await getFreshSession(request, env, authServerUrl);
+      if (!session || !session.user?.id) return json({ error: 'Not authenticated' }, 401);
+      const upstream = new URL(`/account/connections${rest}`, authServerUrl);
+      if (url.searchParams.get('lang') === 'ar') upstream.searchParams.set('lang', 'ar');
+      const res = await fetch(upstream.toString(), { method: request.method, headers: { Authorization: `Bearer ${session.tokens.access}` } });
+      if (res.status === 204) return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
+      return new Response(res.body, { status: res.status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+    }
+
     // Self-service account deletion API (AlUmmahNowAuth#532): one bounded step per request (delete-account.ts)
     if (url.pathname === '/api/account' && request.method === 'DELETE') {
       const json = (body: unknown, status = 200, extra: Record<string, string> = {}, cookiesToSet: string[] = []) => {

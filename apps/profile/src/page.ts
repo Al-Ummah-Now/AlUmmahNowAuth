@@ -95,6 +95,11 @@ const STYLES = `
         .passkey-status[data-tone="error"] { color: var(--fanous-color-danger, #c0392b); }
         .passkey-toast { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; margin-top: .5rem; }
         .passkey-toast[hidden] { display: none; }
+        /* Connected apps and agents: name, then where it comes from and when, then what it can do */
+        .connection-item .connection-scopes-label { margin: .5rem 0 0; font-size: .875rem; color: var(--fanous-color-text-secondary); text-align: start; }
+        .connection-item .connection-scopes { margin: .25rem 0 0; padding-inline-start: 1.25rem; font-size: .875rem; text-align: start; }
+        .connection-item .connection-scopes li { margin: .125rem 0; }
+        .connection-item .connection-part { display: inline-block; }
         .apps-section { max-width: 600px; margin: 0 auto 2rem; }
         .apps-section h2 { font-size: 1.25rem; color: var(--auth-profile-heading-text, var(--fanous-color-text-primary)); }
         .apps-section-sub { color: var(--fanous-color-text-secondary); font-size: 0.95rem; margin: 0.25rem 0 1rem; }
@@ -365,6 +370,14 @@ export function renderHomePage(o: HomePageOptions): string {
                 <div class="card-actions">
                     <a class="btn btn-primary" id="passkeyAdd" href="/passkeys/add${o.locale === "ar" ? "?lang=ar" : ""}">${e(t.passkeyAdd)}</a>
                 </div>
+            </section>
+
+            <section class="profile-card connections-card" id="connections" aria-labelledby="connectionsHeading" hidden>
+                <h2 id="connectionsHeading">${e(t.connectionsHeading)}</h2>
+                <p class="apps-section-sub">${e(t.connectionsIntro)}</p>
+                <ul class="passkey-list connection-list" id="connectionList" aria-live="polite"></ul>
+                <p class="apps-section-sub" id="connectionsEmpty" hidden>${e(t.connectionsEmpty)}</p>
+                <p class="passkey-status" id="connectionStatus" role="status"></p>
             </section>
 
             ${o.accountDeletion ? `<section class="profile-card delete-account-card" id="delete-account" aria-labelledby="deleteAccountHeading">
@@ -671,6 +684,72 @@ export function renderHomePage(o: HomePageOptions): string {
             pkApi('/' + encodeURIComponent(id) + '/restore', 'POST').then(function (j) { if (j.__status !== 200) pkSay(j.error === 'limit' ? T.passkeyLimit.replace('{n}', aunNum(passkeyMax)) : T.passkeyError, 'error'); loadPasskeys(); });
         });
         loadPasskeys();
+
+        // ---------- Connected apps and agents (AUN-AGENTS §8.3) ----------
+        function cnApi(path, method) {
+            var q = PAGE_LANG === 'ar' ? '?lang=ar' : '';
+            return fetch('/api/connections' + path + q, { method: method || 'GET', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' } })
+                .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j.__status = r.status; return j; }); });
+        }
+        function cnSay(msg, tone) { var el = document.getElementById('connectionStatus'); el.textContent = msg || ''; if (tone) el.setAttribute('data-tone', tone); else el.removeAttribute('data-tone'); }
+        function renderConnections(data) {
+            var card = document.getElementById('connections');
+            var list = document.getElementById('connectionList');
+            var items = (data && data.apps) || [];
+            card.hidden = false;
+            document.getElementById('connectionsEmpty').hidden = items.length > 0;
+            list.innerHTML = '';
+            items.forEach(function (a) {
+                var li = document.createElement('li');
+                li.className = 'passkey-item connection-item';
+                li.setAttribute('data-client-id', a.clientId);
+                var info = document.createElement('div');
+                var name = document.createElement('div'); name.className = 'passkey-name';
+                var nameText = document.createElement('bdi'); nameText.textContent = a.name; name.appendChild(nameText);
+                var meta = document.createElement('div'); meta.className = 'passkey-meta';
+                // Each part wraps as a whole ("Last used 2 Dec 2026" never splits); the domain keeps its own direction
+                [a.domain || T.connectionRegistered, T.connectionAllowed.replace('{date}', pkDate(a.grantedAt)), a.lastUsedAt ? T.connectionLastUsed.replace('{date}', pkDate(a.lastUsedAt)) : T.connectionNeverUsed].forEach(function (text, i) {
+                    if (i) meta.appendChild(document.createTextNode(' · '));
+                    var part = document.createElement('bdi'); part.className = 'connection-part'; part.textContent = text;
+                    if (i === 0 && a.domain) part.setAttribute('dir', 'ltr');
+                    meta.appendChild(part);
+                });
+                info.appendChild(name); info.appendChild(meta);
+                if (a.scopes && a.scopes.length) {
+                    var can = document.createElement('p'); can.className = 'connection-scopes-label'; can.textContent = T.connectionCan;
+                    var ul = document.createElement('ul'); ul.className = 'connection-scopes';
+                    a.scopes.forEach(function (s) { var sli = document.createElement('li'); sli.textContent = s.label; ul.appendChild(sli); });
+                    info.appendChild(can); info.appendChild(ul);
+                }
+                var actions = document.createElement('div'); actions.className = 'passkey-actions';
+                var revoke = document.createElement('button'); revoke.type = 'button'; revoke.className = 'btn btn-danger'; revoke.textContent = T.connectionRevoke;
+                revoke.setAttribute('aria-label', T.connectionRevoke + ': ' + a.name);
+                revoke.addEventListener('click', function () {
+                    askToConfirm(T.connectionRevokeTitle, T.connectionRevokeMessage.replace('{name}', function () { return a.name; }), T.connectionRevoke, function () { revokeConnection(a); });
+                });
+                actions.appendChild(revoke);
+                li.appendChild(info); li.appendChild(actions);
+                list.appendChild(li);
+            });
+        }
+        function loadConnections(retried) {
+            if (!isLoggedIn) return;
+            var failed = function (status) {
+                if (!retried && (status === 0 || status >= 500)) { setTimeout(function () { loadConnections(true); }, 800); return; }
+                // Off (404): no section at all; anything else shows the card with the error
+                if (status === 404) { document.getElementById('connections').hidden = true; return; }
+                document.getElementById('connections').hidden = false;
+                cnSay(T.connectionError, 'error');
+            };
+            cnApi('').then(function (j) { if (j.__status === 200) renderConnections(j); else failed(j.__status); }, function () { failed(0); });
+        }
+        function revokeConnection(a) {
+            cnApi('/' + encodeURIComponent(a.clientId), 'DELETE').then(function (j) {
+                if (j.__status === 204 || j.__status === 404) { cnSay(T.connectionRevoked); loadConnections(); }
+                else cnSay(T.connectionError, 'error');
+            }, function () { cnSay(T.connectionError, 'error'); });
+        }
+        loadConnections();
 
         function requestSignOutAll() {
             askToConfirm(T.signOutAllTitle, T.signOutAllMessage, T.signOutAllAction, handleSignOutAll);
