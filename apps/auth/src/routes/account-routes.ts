@@ -87,8 +87,9 @@ export async function verifyUserToken(token: string, env: Env): Promise<Verified
 		logger.warn('[account] Token verification failed', { error: String(error) });
 		return unauthorized('The access token is invalid or expired');
 	}
-	// User access tokens only: no M2M (client_credentials) or admin service tokens
-	if (claims.mode !== 'access' || claims.type !== 'user' || claims.client_id || !claims.properties?.id) {
+	// User access tokens only: no M2M (client_credentials) or admin service tokens. Those are signed
+	// with mode "m2m"; a user token carries client_id too (the app signed in to, RFC 9068, openauth 1.3)
+	if (claims.mode !== 'access' || claims.type !== 'user' || !claims.properties?.id) {
 		return unauthorized('A user access token is required');
 	}
 	// Tokens issued for longer than ACCESS_TOKEN_TTL (the 30-day tokens from

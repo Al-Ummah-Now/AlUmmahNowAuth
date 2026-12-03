@@ -58,7 +58,8 @@ async function defaultVerifyAccessToken(token: string, env: Env): Promise<Access
 			// Allow brief clock skew and recently expired access tokens during sign-out without widening to REVOCATION_TTL_SECONDS.
 			clockTolerance: DEFER_CLOCK_TOLERANCE_S,
 		});
-		if (payload.mode !== 'access' || payload.type !== 'user' || payload.client_id || !payload.properties?.id) {
+		// A user's access token (M2M tokens are mode "m2m"; user tokens carry client_id since openauth 1.3)
+		if (payload.mode !== 'access' || payload.type !== 'user' || !payload.properties?.id) {
 			return null;
 		}
 		return payload;
