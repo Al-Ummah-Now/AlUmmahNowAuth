@@ -30,6 +30,7 @@ export const STAGE_HOSTS: Record<string, string> = {
 	'admin.auth.alummahnow.net': 'admin.auth.stage.alummahnow.net',
 	'www.alummahnow.net': 'www.stage.alummahnow.net',
 	'cms.alummahnow.net': 'cms.stage.alummahnow.net',
+	'mcp.alummahnow.net': 'mcp.stage.alummahnow.net',
 };
 
 /** The native apps' private-use URI schemes (Epic 9.1): the same on every environment. */
