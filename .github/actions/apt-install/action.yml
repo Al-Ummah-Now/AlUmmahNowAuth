@@ -27,10 +27,11 @@ runs:
       run: |
         extra=()
         [ "$NO_RECOMMENDS" = true ] && extra+=(--no-install-recommends)
-        for attempt in 1 2 3; do
+        # Each attempt starts from a different mirror; the timeout runs as root so it can stop
+        # apt itself (a timed-out apt left running keeps the dpkg lock through every retry).
+        for mirror in "" "http://archive.ubuntu.com/ubuntu/" "http://us.archive.ubuntu.com/ubuntu/"; do
           # shellcheck disable=SC2086 # PACKAGES is a word list (and may hold a glob)
-          if bash "$SETUP" && timeout 600 sudo apt-get install -y -qq "${extra[@]}" $PACKAGES; then exit 0; fi
-          echo "::warning::apt-get install $PACKAGES failed (attempt $attempt), retrying"
-          sleep $((attempt * 15))
+          if bash "$SETUP" "$mirror" && sudo timeout --kill-after=15s 600 apt-get install -y -qq "${extra[@]}" $PACKAGES; then exit 0; fi
+          echo "::warning::apt-get install $PACKAGES failed on ${mirror:-the configured mirror}, retrying"
         done
         exit 1

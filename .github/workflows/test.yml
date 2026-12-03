@@ -248,8 +248,12 @@ jobs:
       - name: Install dependencies
         run: pnpm install
 
+      # Cached browsers; OS packages time-boxed as root and retried on other mirrors
+      # (2026-12-03: a slow mirror ran the bare `install --with-deps` into the job timeout twice)
       - name: Install WebKit and Chromium
-        run: pnpm exec playwright install --with-deps webkit chromium
+        uses: ./.github/actions/playwright-install
+        with:
+          browsers: webkit chromium
 
       - name: Arabic hydration check
         run: pnpm test:hydration
