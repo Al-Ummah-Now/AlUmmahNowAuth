@@ -18,12 +18,14 @@ import {
 	MaintenanceFreezeError,
 	REVOCATION_TTL_SECONDS,
 	clientScopeKey,
+	installScopeKey,
 	isRevoked,
 	readRefreshRevocations,
 	readRevocation,
 	readRevocationForRefresh,
 	revocationKey,
 	revokeScope,
+	mirroredToResourceServers,
 	sessionScopeKey,
 	revokeUser,
 	type RevocationEntry,
@@ -324,6 +326,20 @@ describe('AU-4: the refresh path reads revocations from D1', () => {
 			scoped: t / 1000 + 21,
 		});
 		expect(prepare).toHaveBeenCalledTimes(1);
+	});
+
+	it('mirrors session and client revocations to KV for the resource servers, never install ones', async () => {
+		const { kv, data } = memoryKv();
+		const t = Date.UTC(2026, 11, 2, 12, 0, 0);
+		const client = clientScopeKey('usr_agents1', 'https://agent.example.com/client.json');
+		await revokeScope({ db: E.AUTH_DB, kv }, client, 'client_signed_out', t);
+		await revokeScope({ db: E.AUTH_DB, kv }, sessionScopeKey('sid_agents1'), 'device_signed_out', t);
+		await revokeScope({ db: E.AUTH_DB, kv }, installScopeKey('usr_agents1', 'inst_1'), 'install_signed_out', t);
+		expect(JSON.parse(data.get(client)!)).toMatchObject({ v: 1, before: t / 1000 + 1, reason: 'client_signed_out' });
+		expect(data.has('s:sid_agents1')).toBe(true);
+		expect(data.has('i:usr_agents1:inst_1')).toBe(false);
+		expect(mirroredToResourceServers('c:u:x')).toBe(true);
+		expect(mirroredToResourceServers('i:u:x')).toBe(false);
 	});
 
 	it('revocations written to KV before D1 had them still count, and the later of the two wins', async () => {

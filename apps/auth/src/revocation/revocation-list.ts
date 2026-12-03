@@ -193,12 +193,15 @@ export function isRevoked(entry: RevocationEntry | null | undefined, token: Toke
  *                            access tokens carry `sid`, so the KV copy lets the resource
  *                            servers refuse them too
  *   i:<user_id>:<install_id> one native app install's refresh tokens (D1 only)
- *   c:<user_id>:<client_id>  every refresh token of one user at one client (D1 only)
+ *   c:<user_id>:<client_id>  every sign-in of one user at one client (an app or agent the
+ *                            user disconnected in Profile, AUN-AGENTS); access tokens carry
+ *                            `client_id` (exchanged tokens `act.client_id`), so the KV copy
+ *                            lets the resource servers refuse them too
  *
  * Same rule as `u:`: a token whose sign-in predates `before` is dead; a later
  * sign-in on that device or install works. D1 `scoped_revocations` is read by the
- * refresh path (current everywhere); `s:` entries are also written to KV with the
- * same layout as `u:` for the resource servers.
+ * refresh path (current everywhere); `s:` and `c:` entries are also written to KV with
+ * the same layout as `u:` for the resource servers.
  */
 export type ScopedRevocationReason =
 	| 'admin_session_terminated'
@@ -210,6 +213,15 @@ export type ScopedRevocationReason =
 export const sessionScopeKey = (sid: string) => `s:${sid}`;
 export const installScopeKey = (userId: string, installId: string) => `i:${userId}:${installId}`;
 export const clientScopeKey = (userId: string, clientId: string) => `c:${userId}:${clientId}`;
+
+/**
+ * Scopes the resource servers check on every request (they read KV, never D1): one browser
+ * sign-in (`s:`) and one user's access at one client (`c:`). `i:` stays D1-only: access
+ * tokens don't carry the install id, so its refresh tokens are what is refused.
+ */
+export function mirroredToResourceServers(scopeKey: string): boolean {
+	return scopeKey.startsWith('s:') || scopeKey.startsWith('c:');
+}
 
 /** Ends the sign-ins under `scopeKey` made up to now. Returns the stored `before`. */
 export async function revokeScope(
@@ -238,7 +250,7 @@ export async function revokeScope(
 		.bind(scopeKey, before, reason, now)
 		.first<{ revoked_before: number }>();
 	if (row) before = row.revoked_before;
-	if (scopeKey.startsWith('s:')) {
+	if (mirroredToResourceServers(scopeKey)) {
 		if (stores.kv) {
 			const existing = await stores.kv.get<RevocationEntry>(scopeKey, 'json');
 			before = Math.max(existing?.before ?? 0, before);
@@ -246,7 +258,7 @@ export async function revokeScope(
 				expirationTtl: REVOCATION_TTL_SECONDS,
 			});
 		} else {
-			logger.warn('[revocation] TOKEN_REVOCATIONS is not bound; resource servers will not see this session revocation', { reason });
+			logger.warn('[revocation] TOKEN_REVOCATIONS is not bound; resource servers will not see this scoped revocation', { scope: scopeKey.slice(0, 2), reason });
 		}
 	}
 	logger.info('[revocation] Scoped sign-ins revoked', { scope: scopeKey.slice(0, 2), reason, before });
