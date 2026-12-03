@@ -16,7 +16,7 @@ const client = {
   allowed_grants: ["urn:ietf:params:oauth:grant-type:device_code", "refresh_token"],
   redirect_uris: ["alummahnow://auth/callback"],
   scopes: ["account-events:receive", "moderation:request", "legacy:custom"],
-  metadata: {},
+  metadata: { name_ar: "المرئيات" },
 };
 
 vi.mock("../lib/auth.server", () => ({ requireAuth: async () => admin }));
@@ -65,7 +65,8 @@ it("creates a client with any of the Auth service scopes", async () => {
   const t = pagesCopy("en").clients;
   fireEvent.click(screen.getByRole("button", { name: t.add }));
   const dialog = within(screen.getByRole("dialog"));
-  fireEvent.change(dialog.getByRole("textbox", { name: t.nameLabel }), { target: { value: "Service Client" } });
+  fireEvent.change(dialog.getByRole("textbox", { name: "English" }), { target: { value: "Service Client" } });
+  fireEvent.change(dialog.getByRole("textbox", { name: "العربية" }), { target: { value: "عميل الخدمة" } });
 
   const serviceScopes = ["account-events:receive", "account-exports:write", "moderation:request", "invites:provision", "tokens:revoke"];
   for (const scope of serviceScopes) {
@@ -75,6 +76,7 @@ it("creates a client with any of the Auth service scopes", async () => {
 
   await waitFor(() => expect(api.createClient).toHaveBeenCalledWith(expect.anything(), admin, expect.objectContaining({
     name: "Service Client",
+    metadata: expect.objectContaining({ name_ar: "عميل الخدمة" }),
     scopes: ["openid", "profile", "email", ...serviceScopes],
   })));
 });
