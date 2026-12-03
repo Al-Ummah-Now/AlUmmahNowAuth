@@ -17,7 +17,7 @@ import { Layout } from '@al-ummah-now/openauth/ui/base';
 import type { Theme } from '@al-ummah-now/openauth/ui/theme';
 import { signedInAccount } from '../passkeys/session';
 import { sessionCookieKey } from '../utils/session-secret';
-import { isAgentClient, isLoopbackHost, isMetadataClientId, type AgentEnv } from './config';
+import { isAgentClient, isGatewayClient, isLoopbackHost, isMetadataClientId, type AgentEnv } from './config';
 import { consentText, scopeLabel, type Lang } from './consent-copy';
 
 export const CONSENT_PATH = '/agents/consent';
@@ -268,6 +268,8 @@ export function consentHook(deps: ConsentHookDeps) {
 		req: Request,
 	): Promise<Response | undefined> => {
 		const { env } = deps;
+		// The gateway's /connect check: who is signed in, nothing more (never a resource token)
+		if (isGatewayClient(env, input.clientID)) return input.resource ? new Response('Forbidden', { status: 403 }) : undefined;
 		if (!input.resource && !isAgentClient(env, input.clientID)) return undefined;
 		const userId = typeof input.properties?.id === 'string' ? input.properties.id : '';
 		// Agent clients always name a resource (openauth `resources.required`); never a code without one

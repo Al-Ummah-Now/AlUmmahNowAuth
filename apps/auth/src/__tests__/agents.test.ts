@@ -17,7 +17,7 @@ import {
 	validateMetadataDocument,
 	type MetadataCache,
 } from '../agents/cimd';
-import { agentAccessOn, agentResources, isAgentClient, isMetadataClientId, resourceIndicatorOptions } from '../agents/config';
+import { agentAccessOn, agentResources, isAgentClient, isGatewayClient, isMetadataClientId, resourceIndicatorOptions } from '../agents/config';
 import { clientDomain, denyClientKey, denyDomainKey, domainsOf, isClientDenied } from '../agents/denylist';
 import { metadataClientRow, withMetadataClient } from '../agents/client-db';
 import {
@@ -110,6 +110,14 @@ describe('agent access config', () => {
 		expect(options.required!(CLIENT)).toBe(true);
 		expect(options.required!('aun-cli')).toBe(true);
 		expect(options.required!('web')).toBe(false);
+	});
+
+	it("the gateway's own /connect sign-in names no resource (AlUmmahNow#2273)", () => {
+		const options = resourceIndicatorOptions({ AGENT_ACCESS: 'on', OPENAUTH_ISSUER: ISSUER, AGENT_MCP_CLIENT_ID: 'aun-mcp-gateway' })!;
+		expect(options.required!('aun-mcp-gateway')).toBe(false);
+		expect(isGatewayClient({ AGENT_MCP_CLIENT_ID: 'aun-mcp-gateway' }, 'aun-mcp-gateway')).toBe(true);
+		expect(isGatewayClient({ AGENT_MCP_CLIENT_ID: 'aun-mcp-gateway' }, 'aun-cli')).toBe(false);
+		expect(isGatewayClient({}, undefined)).toBe(false);
 	});
 });
 
@@ -317,6 +325,16 @@ describe('consent store and form token', () => {
 		expect(await hook({ ...input, clientID: 'web', resource: undefined }, new Request(`${ISSUER}/authorize`))).toBeUndefined();
 		// An agent without a resource never gets a code
 		expect((await hook({ ...input, resource: undefined }, new Request(`${ISSUER}/authorize`)))?.status).toBe(403);
+
+		// The gateway's /connect check: who is signed in, no consent page; never with a resource
+		const gatewayHook = consentHook({
+			env: { AUTH_DB: env.AUTH_DB, SESSION_SECRET: SECRET, AGENT_MCP_CLIENT_ID: 'aun-mcp-gateway' },
+			lang: () => 'en',
+			describeClient: async () => ({ name: 'Agent connector', registered: true }),
+		});
+		const gateway = { ...input, clientID: 'aun-mcp-gateway', redirectURI: 'https://mcp.qa.alummahnow.net/connect/callback', scope: 'openid', resource: undefined };
+		expect(await gatewayHook(gateway, new Request(`${ISSUER}/authorize`))).toBeUndefined();
+		expect((await gatewayHook({ ...gateway, resource: MCP }, new Request(`${ISSUER}/authorize`)))?.status).toBe(403);
 	});
 
 	it('answers an unusable Allow or Cancel with a page in the form’s language, never a code', async () => {
