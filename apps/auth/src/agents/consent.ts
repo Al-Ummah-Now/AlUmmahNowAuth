@@ -238,11 +238,12 @@ export async function renderConsentPage(input: {
  * An Allow or Cancel that can't be used: the form is over 10 minutes old, was tampered with, or
  * this browser is no longer signed in as the person who saw it. They start again from the app.
  */
-export async function renderConsentExpired(lang: Lang, status: 400 | 403): Promise<Response> {
+export async function renderConsentExpired(lang: Lang, status: 400 | 403, theme?: Theme): Promise<Response> {
 	const body = html`<div data-component="form" data-page="agent-consent" role="alert">
 		<h1 data-component="title">${consentText(lang, 'expired')}</h1>
 	</div>`;
-	const page = Layout({ locale: lang, children: body });
+	// The site's theme (logo, name, colours), never openauth's own default
+	const page = Layout({ theme, locale: lang, children: body });
 	return new Response(`<!DOCTYPE html>${await page.toString()}`, {
 		status,
 		headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Language': lang, 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': "frame-ancestors 'none'" },
@@ -307,16 +308,17 @@ export function defaultClientDescription(clientId: string, metadata?: { name: st
 
 // ---------- POST /agents/consent ----------
 
-export async function handleConsentPost(request: Request, env: ConsentEnv, issuer: string, now = Date.now()): Promise<Response> {
+export async function handleConsentPost(request: Request, env: ConsentEnv, issuer: string, opts: { theme?: Theme; now?: number } = {}): Promise<Response> {
+	const now = opts.now ?? Date.now();
 	const form = await request.formData().catch(() => null);
 	const raw = form?.get('consent');
 	const decision = form?.get('decision');
 	const body = typeof raw === 'string' ? await verifyConsentToken(env, raw, now) : null;
 	const lang: Lang = form?.get('lang') === 'ar' ? 'ar' : 'en';
-	if (!body || (decision !== 'allow' && decision !== 'deny')) return renderConsentExpired(lang, 400);
+	if (!body || (decision !== 'allow' && decision !== 'deny')) return renderConsentExpired(lang, 400, opts.theme);
 	// The same person, still signed in on this browser (a form token can't be replayed by someone else)
 	const account = await signedInAccount(request, env);
-	if (!account || account.userId !== body.u) return renderConsentExpired(lang, 403);
+	if (!account || account.userId !== body.u) return renderConsentExpired(lang, 403, opts.theme);
 	if (decision === 'deny') {
 		const url = new URL(body.d);
 		url.searchParams.set('error', 'access_denied');
