@@ -91,11 +91,16 @@ export function TranslateMissingDialog({
   const [texts, setTexts] = useState<Record<string, string>>({});
   const [include, setInclude] = useState<Record<string, boolean>>({});
   const [attempt, setAttempt] = useState(0);
+  const [wasOpen, setWasOpen] = useState(open);
+
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setState({ phase: "translating" });
+  }
 
   useEffect(() => {
     if (!open) return;
     let live = true;
-    setState({ phase: "translating" });
     translator(field, from, to, rows.map((r) => r.source), uiLang)
       .then((items) => {
         if (!live) return;
@@ -139,7 +144,10 @@ export function TranslateMissingDialog({
         {state.phase === "error" && (
           <div className="space-y-2">
             <p role="alert" className="text-sm text-[var(--color-destructive-text)]">{state.message}</p>
-            <Button type="button" variant="outline" size="sm" onClick={() => setAttempt((a) => a + 1)}>
+            <Button type="button" variant="outline" size="sm" onClick={() => {
+              setState({ phase: "translating" });
+              setAttempt((a) => a + 1);
+            }}>
               <Languages className="me-1 h-4 w-4" aria-hidden="true" />
               {t.retry}
             </Button>
