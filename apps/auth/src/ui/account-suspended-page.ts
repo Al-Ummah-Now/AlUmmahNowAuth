@@ -7,6 +7,7 @@
 import { html } from 'hono/html';
 import { Layout } from '@al-ummah-now/openauth/ui/base';
 import type { Theme } from '@al-ummah-now/openauth/ui/theme';
+import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
 
 type Locale = 'en' | 'ar';
 
@@ -25,7 +26,7 @@ const COPY: Record<Locale, { title: string; message: string; support: string; ba
 	},
 };
 
-const SUPPORT_EMAIL = 'support@alummahnow.net';
+const SUPPORT_EMAIL = BRAND.email.support;
 
 export async function renderAccountSuspendedPage(locale: string, homeUrl: string, theme?: Theme): Promise<Response> {
 	const lang: Locale = locale === 'ar' ? 'ar' : 'en';

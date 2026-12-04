@@ -27,6 +27,7 @@ import type { RequestTimer } from '../utils/request-timing';
 import { passkeyDeadline } from '../passkeys/policy';
 import { afterSignInCard } from '../passkeys/card';
 import { flagSystemAccountAttempt, isSystemUser, type SystemAccountEnv } from '../security/system-accounts';
+import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
 
 /** Times `fn` as a stage of the request when there is a timer (#804). */
 function staged<T>(timer: RequestTimer | undefined, name: string, fn: () => Promise<T>): Promise<T> {
@@ -607,7 +608,7 @@ export function createSendCodeHandler(
 
 			const emailResult = await staged(timer, 'sendcode.email', () => SendEmail({
 				apiKey,
-				from: 'Al Ummah Now <login@alummahnow.net>',
+				from: BRAND.email.from,
 				to: email,
 				subject,
 				html: htmlContent,

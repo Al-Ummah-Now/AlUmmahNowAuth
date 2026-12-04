@@ -10,8 +10,9 @@ import { formatEmailDate, renderEmail, type EmailDoc, type EmailLocale } from '.
 import { logger } from '../logger';
 import { requireSecret } from '../utils/secrets';
 import { shouldSinkCode, storeSinkCode, type E2ESinkEnv } from '../utils/e2e-sink';
+import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
 
-const FROM = 'Al Ummah Now <login@alummahnow.net>';
+const FROM = BRAND.email.from;
 
 /** The emailed code works this long (recordCode/checkCode). */
 const CODE_MINUTES = CODE_TTL_SECONDS / 60;
