@@ -32,22 +32,43 @@ function walk(d: string, prefix = ''): string[] {
 	return readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n), `${prefix}${n}/`) : [`${prefix}${n}`]));
 }
 
-export function build(): { files: Record<string, string>; staticFiles: Record<string, Buffer>; problems: string[] } {
+export interface BuildThemesOptions {
+	/** Directories of `<id>/theme.json` theme packages to bundle. Defaults to `packages/ui/src/auth-theme/themes`. */
+	themesDirs?: readonly string[];
+}
+
+export function build(options: BuildThemesOptions = {}): { files: Record<string, string>; staticFiles: Record<string, Buffer>; problems: string[]; themeIds: string[] } {
 	const problems: string[] = [];
 	const vendored = JSON.parse(readFileSync(join(root, 'packages/ui/src/theme-packages/theme-package.v1.schema.json'), 'utf8'));
 	if (JSON.stringify(vendored) !== JSON.stringify(SCHEMA)) problems.push('theme-packages: schema.generated.ts and theme-package.v1.schema.json disagree');
 
-	const themesDir = join(dir, 'themes');
-	const ids = readdirSync(themesDir).filter((n) => existsSync(join(themesDir, n, 'theme.json'))).sort();
+	const themesDirs = options.themesDirs?.length ? [...options.themesDirs] : [join(dir, 'themes')];
+	const entries: { id: string; themeDir: string }[] = [];
+	for (const themesDir of themesDirs) {
+		if (!existsSync(themesDir)) {
+			problems.push(`themes directory not found: ${themesDir}`);
+			continue;
+		}
+		for (const id of readdirSync(themesDir).filter((n) => existsSync(join(themesDir, n, 'theme.json'))).sort()) {
+			entries.push({ id, themeDir: join(themesDir, id) });
+		}
+	}
+	entries.sort((a, b) => a.id.localeCompare(b.id));
 	const packages: Record<string, unknown> = {};
 	const blobs: Record<string, unknown> = {};
 	const statics: Record<string, string> = {};
 	const staticFiles: Record<string, Buffer> = {};
-	for (const id of ids) {
-		const theme = JSON.parse(readFileSync(join(themesDir, id, 'theme.json'), 'utf8'));
+	const themeIds: string[] = [];
+	for (const { id, themeDir } of entries) {
+		if (id in packages) {
+			problems.push(`duplicate theme id: ${id}`);
+			continue;
+		}
+		themeIds.push(id);
+		const theme = JSON.parse(readFileSync(join(themeDir, 'theme.json'), 'utf8'));
 		delete theme.$schema;
 		const tiles = new Set<string>([...(theme.street?.tile?.light ?? []), ...(theme.street?.tile?.dark ?? [])]);
-		const assetsDir = join(themesDir, id, 'assets');
+		const assetsDir = join(themeDir, 'assets');
 		const assets: Record<string, unknown> = {};
 		const bytes: Record<string, Uint8Array> = {};
 		for (const rel of existsSync(assetsDir) ? walk(assetsDir).sort() : []) {
@@ -89,7 +110,27 @@ export function build(): { files: Record<string, string>; staticFiles: Record<st
 		},
 		staticFiles,
 		problems,
+		themeIds,
 	};
+}
+
+/** Writes the built theme files and reconciles static street tiles; returns the number of changed files. */
+export function writeThemes(built: ReturnType<typeof build>): number {
+	let changed = 0;
+	for (const file of staleStatic(built.staticFiles)) {
+		changed++;
+		if (file in built.staticFiles) {
+			mkdirSync(STATIC_DIR, { recursive: true });
+			writeFileSync(file, built.staticFiles[file]!);
+		} else rmSync(file);
+	}
+	for (const [file, content] of Object.entries(built.files)) {
+		const current = existsSync(file) ? readFileSync(file, 'utf8') : '';
+		if (current === content) continue;
+		changed++;
+		writeFileSync(file, content);
+	}
+	return changed;
 }
 
 /** Files in the static directory that differ from what the build writes (stale or extra). */

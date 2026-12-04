@@ -61,4 +61,9 @@ The baseline only shrinks. Each brand PR moves one area into the brand and lower
 6. Links to Al Ummah Now services (done, `BRAND.services`): errors ingest, sites registry,
    videos erase (profile deletes Auth directly when off), front-channel logout, and invites
    are boolean flags on the brand; invite emails read `BRAND.name`.
-7. Brand swap at build time: a deployment points `BRAND` at its own brand module.
+7. Brand swap at build time (done, `packages/ui/src/brand/active.ts`, `scripts/brand/apply.ts`,
+   `scripts/brand/validate.ts`): a deployment runs
+   `node --experimental-strip-types scripts/brand/apply.ts --brand <brand.json> --themes <dir>`
+   before building/deploying, which validates the brand config, swaps `active.ts`, and compiles
+   the brand's theme packages into `packages/ui/src/auth-theme/builtin.generated.ts`. `--reset`
+   restores the Al Ummah Now default.
