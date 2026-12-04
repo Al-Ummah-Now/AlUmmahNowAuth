@@ -1,9 +1,10 @@
+import { BRAND } from '../brand/index.ts';
 /**
  * Which theme a page gets: the one the app asked for (?theme=, if it is one
  * of Auth's published themes), else the app's own default, else Auth's
  * default, else the built-in default. Every step must be a published theme.
  */
-export const BUILTIN_DEFAULT_THEME = 'fawanees';
+export const BUILTIN_DEFAULT_THEME = BRAND.theme.defaultThemeId;
 
 export interface ThemeChoice {
 	requested?: string | null;
