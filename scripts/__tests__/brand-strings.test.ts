@@ -32,6 +32,9 @@ describe('brand strings', () => {
 		expect(BRAND.fileSlug).toBe('alummahnow');
 		expect(BRAND.name).toEqual({ en: 'Al Ummah Now', ar: 'الأمة الآن' });
 		expect(BRAND.nameWithArticle.en).toBe('an Al Ummah Now');
+		expect(BRAND.theme.defaultThemeId).toBe('fawanees');
+		expect(BRAND.theme.email.header).toBe('#0b3443');
+		expect(BRAND.theme.email.lantern).toBe('#f5a443');
 		expect(BRAND.site).toEqual({ url: 'https://www.alummahnow.net', emailLogoUrl: 'https://www.alummahnow.net/brand/alummah-now-logo.png' });
 	});
 

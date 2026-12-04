@@ -7,6 +7,7 @@
  * the after-sign-in card and /passkeys/setup); the account hub links there.
  */
 import { rpIdForHost } from '@al-ummah-now/openauth/passkey';
+import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
 
 export interface RpEnv {
 	OPENAUTH_ISSUER?: string;
@@ -33,10 +34,10 @@ export function rpOrigins(env: RpEnv, request: Request): string[] {
 }
 
 export function rpName(env: RpEnv): string {
-	if (env.ENVIRONMENT === 'qa') return 'Al Ummah Now QA';
-	if (env.ENVIRONMENT === 'stage') return 'Al Ummah Now Stage';
-	if (env.ENVIRONMENT === 'development') return 'Al Ummah Now Local';
-	return 'Al Ummah Now';
+	if (env.ENVIRONMENT === 'qa') return `${BRAND.name.en} QA`;
+	if (env.ENVIRONMENT === 'stage') return `${BRAND.name.en} Stage`;
+	if (env.ENVIRONMENT === 'development') return `${BRAND.name.en} Local`;
+	return BRAND.name.en;
 }
 
 /** The account hub's passkeys section. */

@@ -11,6 +11,33 @@ export interface LocalizedText {
 	ar: string;
 }
 
+export interface EmailColors {
+	page: string;
+	card: string;
+	text: string;
+	soft: string;
+	line: string;
+	link: string;
+	button: string;
+	buttonText: string;
+	codeBg: string;
+	codeLine: string;
+	codeText: string;
+	accent: string;
+	warnBg: string;
+	warnLine: string;
+}
+
+export interface EmailPalette {
+	light: EmailColors;
+	dark: EmailColors;
+	/** The header band (dark in both modes) and its text. */
+	header: string;
+	headerText: string;
+	/** Accent line under the header and on quotes. */
+	lantern: string;
+}
+
 export interface Brand {
 	/** Stable id, lowercase (e.g. "alummahnow"). */
 	id: string;
@@ -22,6 +49,13 @@ export interface Brand {
 	site: { url: string; emailLogoUrl: string };
 	/** Used in file names people download (e.g. "<slug>-account.json"). */
 	fileSlug: string;
+	/** The brand's look. The theme belongs to the brand: pages, profile, admin and email. */
+	theme: {
+		/** Built-in theme package the pages use when nothing else is chosen. */
+		defaultThemeId: string;
+		/** Email palette: light and dark cards, the header band and its accent line. */
+		email: EmailPalette;
+	};
 	email: {
 		/** RFC 5322 "Name <address>" sender for every email Auth sends. */
 		from: string;
