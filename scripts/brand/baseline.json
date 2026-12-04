@@ -107,8 +107,6 @@
 	"packages/ui/src/auth-theme/themes/lantern/theme.json": 4,
 	"packages/ui/src/auth-theme/themes/nahas/theme.json": 4,
 	"packages/ui/src/auth-theme/themes/zujaj/theme.json": 4,
-	"packages/ui/src/brand/index.ts": 5,
-	"packages/ui/src/brand/types.ts": 4,
 	"packages/ui/src/components/account-switcher.tsx": 8,
 	"packages/ui/src/document-security.ts": 1,
 	"packages/ui/src/fanous-street/fanous-street.css": 2,
