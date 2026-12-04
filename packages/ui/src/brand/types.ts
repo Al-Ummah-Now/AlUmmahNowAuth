@@ -84,6 +84,34 @@ export interface BrandHosts {
 	agentMcp?: PerEnv;
 }
 
+export interface BrandClients {
+	/** Account hub (profile) OAuth client id. */
+	profile: string;
+	/** Default Auth admin OAuth client id (used when ADMIN_CLIENT_ID / OAUTH_CLIENT_ID is unset). */
+	admin: string;
+	/** Confidential clients that must authenticate with their client secret on authorization_code and refresh_token. */
+	confidential: readonly string[];
+	/** Clients whose authorization codes require PKCE (or client auth) at /token. */
+	pkceRequired: readonly string[];
+	/** Staff-only native admin clients: refresh is refused once the user holds no staff role. */
+	adminNative: readonly string[];
+	/** Public native clients allowed to use native passkey sign-in and registration. */
+	nativePasskey: readonly string[];
+	/** Clients whose access tokens may carry the `age_band` claim when date-of-birth is enabled. */
+	ageBand: readonly string[];
+}
+
+export interface BrandRoles {
+	/** Normalised staff role names (lower-case, spaces → `_`): passkey enforcement & staff-only native clients. */
+	staff: readonly string[];
+	/** Arabic display labels keyed by lower-cased space-separated role name (e.g. "super admin"). */
+	labelsAr: Record<string, string>;
+	/** Optional English display label overrides keyed by lower-cased space-separated role name. */
+	labelsEn?: Record<string, string>;
+	/** Arabic translations for built-in seeded role descriptions, keyed by the English description text. */
+	descriptionsAr: Record<string, string>;
+}
+
 export interface Brand {
 	/** Stable id, lowercase (e.g. "alummahnow"). */
 	id: string;
@@ -97,6 +125,10 @@ export interface Brand {
 	site: { url: string; emailLogoUrl: string };
 	/** Hosts and host patterns: issuer, account hub, admin, owned domains and the brand's other services. */
 	hosts: BrandHosts;
+	/** First-party OAuth client ids and policy lists (PKCE, confidential, native, age band). */
+	clients: BrandClients;
+	/** Staff role policy and localized role labels/descriptions. */
+	roles: BrandRoles;
 	/** Used in file names people download (e.g. "<slug>-account.json"). */
 	fileSlug: string;
 	/** The brand's look. The theme belongs to the brand: pages, profile, admin and email. */

@@ -34,6 +34,107 @@ export const ALUMMAHNOW_BRAND: Brand = {
 		videosApi: { production: 'https://videos.api.alummahnow.net', stage: 'https://videos.api.stage.alummahnow.net', qa: 'https://videos.api.qa.alummahnow.net' },
 		agentMcp: { production: 'https://mcp.alummahnow.net/mcp', stage: 'https://mcp.stage.alummahnow.net/mcp', qa: 'https://mcp.qa.alummahnow.net/mcp' },
 	},
+	clients: {
+		profile: '109a1087-6626-40f7-8a7f-7f42f83f4f30',
+		admin: '1448ed27-39a6-417d-b4c8-07f881e81269',
+		confidential: [
+			'1448ed27-39a6-417d-b4c8-07f881e81269', // auth admin (dev, stage, production)
+			'2448ed27-39a6-417d-b4c8-07f881e81269', // auth admin (QA)
+		],
+		pkceRequired: [
+			'109a1087-6626-40f7-8a7f-7f42f83f4f30', // profile (QA, stage, production)
+			'1448ed27-39a6-417d-b4c8-07f881e81269', // auth admin (stage, production)
+			'2448ed27-39a6-417d-b4c8-07f881e81269', // auth admin (QA)
+			'e0de3c30-0304-4ac4-86d6-1e185dec0439', // videos web (QA)
+			'f0de3c30-0304-4ac4-86d6-1e185dec0439', // videos web (stage, production)
+			'b24e39de-601d-463b-b50d-37a0a94e986b', // videos admin (QA)
+			'a24e39de-601d-463b-b50d-37a0a94e986b', // videos admin (stage, production)
+			'ecda6f18-89cb-415c-b746-7e77184d75a2', // www (QA)
+			'd34701ed-03de-43f8-95a8-91cd1e1874bb', // www (stage, production)
+			'0e613f49-674b-490a-93e5-97a35d586da1', // CMS (QA)
+			'd06fd65a-5b79-45bc-8bfd-a856b8502330', // CMS (stage, production)
+			'0abd9eac-e47e-4a1a-90bd-18cffec0303c', // scholar sites (QA)
+			'81f2bb95-15c6-4896-b414-be2c24155a74', // scholar sites (stage, production)
+			'aun-cli', // aun, the command line (every environment, AUN-AGENTS)
+		],
+		adminNative: [
+			// prod + stage
+			'95adb86e-fdfb-4955-984b-347aa16a5023', // Admin (iOS)
+			'6a65d365-1352-4ffa-922f-4053d461ac3a', // Admin (macOS)
+			'288b80b9-ecc6-4927-8b5a-bded5aa00e55', // Admin (Windows)
+			'6634c4c9-a80d-4961-9427-d997349f8ea2', // Admin (Android)
+			'cf0d26c6-4cd1-4bbf-8247-c63a5d417b15', // Admin Tools (desktop)
+			// QA
+			'77330b47-5747-4058-ba00-921e159f1ced', // Admin (iOS)
+			'1c230211-7b90-4d0a-be9d-3068ebd79d5b', // Admin (macOS)
+			'306b6f10-d9f0-4609-84a1-23c92da978e9', // Admin (Windows)
+			'5b44a4f7-d369-4d12-bc69-028d0276604a', // Admin (Android)
+			'75f36653-4dfd-44af-8f67-588a5b7e9613', // Admin Tools (desktop)
+		],
+		nativePasskey: [
+			// prod + stage
+			'6f8073c6-754b-4d63-bf80-0546214e0d62', // Studio (iOS / Android)
+			'950e2b3b-6353-4472-affe-7c1f57f4e6a4', // Studio (desktop)
+			'95adb86e-fdfb-4955-984b-347aa16a5023', // Admin (iOS)
+			'6a65d365-1352-4ffa-922f-4053d461ac3a', // Admin (macOS)
+			'288b80b9-ecc6-4927-8b5a-bded5aa00e55', // Admin (Windows)
+			'6634c4c9-a80d-4961-9427-d997349f8ea2', // Admin (Android)
+			// QA
+			'45364a42-21f4-4359-a76c-0a1e6615fd7b', // Studio (iOS / Android)
+			'29b4792a-caad-4814-a83f-4337bc6a1aeb', // Studio (desktop)
+			'77330b47-5747-4058-ba00-921e159f1ced', // Admin (iOS)
+			'1c230211-7b90-4d0a-be9d-3068ebd79d5b', // Admin (macOS)
+			'306b6f10-d9f0-4609-84a1-23c92da978e9', // Admin (Windows)
+			'5b44a4f7-d369-4d12-bc69-028d0276604a', // Admin (Android)
+		],
+		ageBand: [
+			'e0de3c30-0304-4ac4-86d6-1e185dec0439', // videos web (QA)
+			'f0de3c30-0304-4ac4-86d6-1e185dec0439', // videos web (stage, production)
+			'567a2cbc-dab8-4d5c-9437-a9e61c7120f5', // Viewer (iOS / Android) (stage, production)
+			'111648c6-24e6-4c35-8bcf-f50ab5c0d96d', // Viewer (TV) (stage, production)
+			'f97abe68-ef61-41b6-bf08-d86650cc7cb3', // Viewer (desktop) (stage, production)
+			'6f8073c6-754b-4d63-bf80-0546214e0d62', // Studio (iOS / Android) (stage, production)
+			'950e2b3b-6353-4472-affe-7c1f57f4e6a4', // Studio (desktop) (stage, production)
+			'31389afb-d4f8-4c26-9492-4c77f4d07e65', // Viewer (iOS / Android) (QA)
+			'9c3a81c8-3f9c-4873-abb1-a51e4f1d9543', // Viewer (TV) (QA)
+			'ce7de8a4-59dd-4682-ab4d-105399105294', // Viewer (desktop) (QA)
+			'45364a42-21f4-4359-a76c-0a1e6615fd7b', // Studio (iOS / Android) (QA)
+			'29b4792a-caad-4814-a83f-4337bc6a1aeb', // Studio (desktop) (QA)
+		],
+	},
+	roles: {
+		staff: ['super_admin', 'admin', 'moderator', 'writer', 'content_editor', 'content_reviewer', 'senior_reviewer', 'billing_admin', 'billing_viewer'],
+		labelsAr: {
+			admin: 'مشرف',
+			'super admin': 'مشرف عام',
+			member: 'عضو',
+			moderator: 'مراقب',
+			scholar: 'عالم',
+			writer: 'كاتب',
+			creator: 'صانع محتوى',
+			'content editor': 'محرر المحتوى',
+			'content reviewer': 'مراجع محتوى',
+			'senior reviewer': 'مراجع أول',
+			'billing admin': 'مشرف الفوترة',
+			'billing viewer': 'مطّلع على الفوترة',
+		},
+		labelsEn: {
+			'billing admin': 'Billing Admin',
+			'billing viewer': 'Billing Viewer',
+		},
+		descriptionsAr: {
+			'Edit website content in the CMS': 'تحرير محتوى الموقع في نظام إدارة المحتوى',
+			'Manage plans, assignments and overrides': 'إدارة الخطط وتعييناتها والتجاوزات',
+			'View plans, assignments and overrides': 'عرض الخطط وتعييناتها والتجاوزات',
+			'Administrative access': 'صلاحيات الإدارة',
+			'Basic member access': 'صلاحيات العضو الأساسية',
+			'Video platform content moderation': 'الإشراف على محتوى منصة المرئيات',
+			'Writes and edits Al Ummah Now': 'يكتب ويحرّر محتوى الأمة الآن',
+			'Writes articles in the CMS (own posts only) for their scholar page on www': 'يكتب مقالات في نظام إدارة المحتوى (منشوراته فقط) لصفحته العلمية على الموقع',
+			'Decides videos and images held by pre-publication review (not escalations)': 'يقرّر في المرئيات والصور المعلّقة في المراجعة قبل النشر (دون الحالات المصعّدة)',
+			'Decides held items including escalations, minor-present items and appeals': 'يقرّر في العناصر المعلّقة، ومنها الحالات المصعّدة والعناصر التي يظهر فيها قاصرون والطعون',
+		},
+	},
 	fileSlug: 'alummahnow',
 	theme: {
 		defaultThemeId: 'fawanees',

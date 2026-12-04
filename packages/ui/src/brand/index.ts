@@ -5,7 +5,7 @@
 import { ALUMMAHNOW_BRAND } from './default/brand.ts';
 import type { Brand, BrandEnv } from './types.ts';
 
-export type { Brand, BrandApps, BrandEnv, BrandHosts, LocalizedText, PerEnv } from './types.ts';
+export type { Brand, BrandApps, BrandClients, BrandEnv, BrandHosts, BrandRoles, LocalizedText, PerEnv } from './types.ts';
 
 export const BRAND: Brand = ALUMMAHNOW_BRAND;
 

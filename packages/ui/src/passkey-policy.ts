@@ -8,8 +8,10 @@
  * while staff enforcement is on.
  */
 
-/** Normalised staff role names (lower-case, spaces → `_`). */
-export const STAFF_ROLES = ['super_admin', 'admin', 'moderator', 'writer', 'content_editor', 'content_reviewer', 'senior_reviewer', 'billing_admin', 'billing_viewer'] as const;
+import { BRAND, type Brand } from './brand/index.ts';
+
+/** Normalised staff role names (lower-case, spaces → `_`), from the brand. */
+export const STAFF_ROLES: readonly string[] = BRAND.roles.staff;
 
 /** Step-up window for high-risk admin actions (AD5): 15 minutes. */
 export const STEP_UP_MAX_AGE_SECONDS = 900;
@@ -18,12 +20,12 @@ export function normaliseRole(name: string): string {
 	return name.trim().toLowerCase().replace(/[\s-]+/g, '_');
 }
 
-export function isStaffRole(name: string): boolean {
-	return (STAFF_ROLES as readonly string[]).includes(normaliseRole(name));
+export function isStaffRole(name: string, brand: Brand = BRAND): boolean {
+	return brand.roles.staff.includes(normaliseRole(name));
 }
 
-export function isStaff(roles: readonly string[] | undefined | null): boolean {
-	return !!roles && roles.some((r) => typeof r === 'string' && isStaffRole(r));
+export function isStaff(roles: readonly string[] | undefined | null, brand: Brand = BRAND): boolean {
+	return !!roles && roles.some((r) => typeof r === 'string' && isStaffRole(r, brand));
 }
 
 export interface PasskeyClaims {

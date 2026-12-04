@@ -15,6 +15,7 @@
  */
 import type { Theme } from '@al-ummah-now/openauth/ui/theme';
 import { AGENT_SCOPES, IDENTITY_SCOPES } from '../../../../packages/auth-contract/client-scopes';
+import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
 import { clientScopeKey, isRevoked, revocationKey, sessionScopeKey, type RevocationEntry } from '../revocation/revocation-list';
 import { withMetadataClient } from './client-db';
 import { resolveMetadataClient, type MetadataClient, type MetadataProblem } from './cimd';
@@ -176,7 +177,7 @@ export async function prepareAgentRequest(
 		return { ok: false, response: errorResponse(503, 'temporarily_unavailable', 'Try again in a moment') };
 	}
 	if (denied) {
-		return { ok: false, response: errorResponse(endpoint === 'token' ? 400 : 403, endpoint === 'token' ? 'invalid_client' : 'unauthorized_client', 'This app has been blocked by Al Ummah Now') };
+		return { ok: false, response: errorResponse(endpoint === 'token' ? 400 : 403, endpoint === 'token' ? 'invalid_client' : 'unauthorized_client', `This app has been blocked by ${BRAND.name.en}`) };
 	}
 
 	if (!isMetadataClientId(clientId)) return { ok: true, db };

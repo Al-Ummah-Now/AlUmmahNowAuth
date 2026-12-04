@@ -56,6 +56,19 @@ describe('brand strings', () => {
 		expect(h.agentMcp?.qa).toBe('https://mcp.qa.alummahnow.net/mcp');
 	});
 
+	it("Al Ummah Now's clients and roles are unchanged", () => {
+		expect(BRAND.clients.profile).toBe('109a1087-6626-40f7-8a7f-7f42f83f4f30');
+		expect(BRAND.clients.admin).toBe('1448ed27-39a6-417d-b4c8-07f881e81269');
+		expect(BRAND.clients.confidential).toHaveLength(2);
+		expect(BRAND.clients.pkceRequired).toHaveLength(14);
+		expect(BRAND.clients.adminNative).toHaveLength(10);
+		expect(BRAND.clients.nativePasskey).toHaveLength(12);
+		expect(BRAND.clients.ageBand).toHaveLength(12);
+		expect(BRAND.roles.staff).toHaveLength(9);
+		expect(BRAND.roles.labelsAr['super admin']).toBe('مشرف عام');
+		expect(BRAND.roles.descriptionsAr['Writes and edits Al Ummah Now']).toBe('يكتب ويحرّر محتوى الأمة الآن');
+	});
+
 	it('the pattern catches every spelling', () => {
 		for (const s of ['Al Ummah Now', 'AlUmmahNow', 'alummahnow.net', 'al-ummah-now', 'الأمة الآن', 'لأمة الآن']) {
 			expect(s.match(BRAND_PATTERN)?.length, s).toBe(1);

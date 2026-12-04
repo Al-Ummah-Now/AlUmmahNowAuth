@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { AccountSwitcher } from "@al-ummah-now/ui";
 import { otherApps } from "../lib/app-links";
+import { config } from "../lib/config";
 import { langOf } from "../lib/deletion-copy";
 import { langSwitchHref, shellCopy, withLang, type NavKey } from "../lib/shell-copy";
 import { adminCopy } from "../lib/admin-copy";
@@ -124,7 +125,7 @@ export function AdminLayout({ children, user, authServerUrl, passkeyGraceUntil }
               authServerUrl={authServerUrl}
               currentUser={user}
               apps={otherApps(authServerUrl, lang)}
-              clientId="1448ed27-39a6-417d-b4c8-07f881e81269"
+              clientId={config.oauth.clientId}
               labels={menu}
             />
           )}
