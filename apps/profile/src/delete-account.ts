@@ -12,7 +12,7 @@
  *   4. After `complete: true`, record it and call Auth `DELETE /account`. Auth's own row settles a lost answer.
  */
 import { redactLogValue } from '../../../packages/ui/src/log-redaction.ts';
-import { BRAND } from '../../../packages/ui/src/brand/index.ts';
+import { BRAND, type Brand } from '../../../packages/ui/src/brand/index.ts';
 import type { AppEnv } from "./apps";
 import type { DeleteProgress, Leftover, StoredProgress } from "./delete-progress";
 
@@ -164,9 +164,11 @@ export async function orchestrateAccountDeletion(opts: {
   acceptLeftover?: Leftover;
   nowMs?: number;
   fetchFn?: typeof fetch;
+  brand?: Brand;
 }): Promise<EraseAccountOutcome> {
   const fetchFn = opts.fetchFn ?? fetch;
   const nowMs = opts.nowMs ?? Date.now();
+  const brand = opts.brand ?? BRAND;
   const { state } = opts;
 
   if (tokenUserIdOf(opts.accessToken) !== opts.expectedUserId) {
@@ -192,8 +194,10 @@ export async function orchestrateAccountDeletion(opts: {
   if (!isRecentSignIn(opts.accessToken, nowMs, maxAge)) {
     return { ok: false, status: 401, error: "insufficient_user_authentication", maxAge, started: saved !== null };
   }
-  // Never delete the sign-in account alone
-  if (!opts.videosApiUrl) return { ok: false, status: 503, error: "videos_api_unconfigured", started: saved !== null };
+  // Never delete the sign-in account alone when the brand runs a Videos service to erase first
+  if (brand.services.videosErase && !opts.videosApiUrl) {
+    return { ok: false, status: 503, error: "videos_api_unconfigured", started: saved !== null };
+  }
 
   // The marker, before any call. An earlier or concurrent attempt's is taken over with all it holds
   const attempt = crypto.randomUUID();
@@ -250,73 +254,89 @@ export async function orchestrateAccountDeletion(opts: {
     }
   };
 
-  // Videos: one bounded pass, with the person's own token
-  let res: Response;
-  try {
-    res = await fetchFn(`${opts.videosApiUrl}/api/privacy/data`, {
-      method: "DELETE",
-      headers: { Authorization: `Bearer ${opts.accessToken}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ confirm: "DELETE", ...(resumeToken ? { resumeToken } : {}) }),
-    });
-  } catch {
-    return { ok: false, status: 502, error: "videos_erasure_failed", started: true };
-  }
-  if (REFUSED.has(res.status)) {
-    const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
-    const after = await nothingErased();
-    if ("settled" in after) return { ok: true, complete: true, settled: after.settled };
-    const { started } = after;
-    if (res.status === 401 && body?.error === "insufficient_user_authentication") {
-      return { ok: false, status: 401, error: "insufficient_user_authentication", maxAge, started };
+  let leftover: Leftover | undefined = record.leftover;
+  if (brand.services.videosErase && opts.videosApiUrl) {
+    // Videos: one bounded pass, with the person's own token
+    let res: Response;
+    try {
+      res = await fetchFn(`${opts.videosApiUrl}/api/privacy/data`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${opts.accessToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ confirm: "DELETE", ...(resumeToken ? { resumeToken } : {}) }),
+      });
+    } catch {
+      return { ok: false, status: 502, error: "videos_erasure_failed", started: true };
     }
-    if (res.status === 429) {
-      return { ok: false, status: 503, error: "videos_busy", retryAfter: retryAfterSeconds(res.headers.get("Retry-After"), nowMs), started };
+    if (REFUSED.has(res.status)) {
+      const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
+      const after = await nothingErased();
+      if ("settled" in after) return { ok: true, complete: true, settled: after.settled };
+      const { started } = after;
+      if (res.status === 401 && body?.error === "insufficient_user_authentication") {
+        return { ok: false, status: 401, error: "insufficient_user_authentication", maxAge, started };
+      }
+      if (res.status === 429) {
+        return { ok: false, status: 503, error: "videos_busy", retryAfter: retryAfterSeconds(res.headers.get("Retry-After"), nowMs), started };
+      }
+      return { ok: false, status: 502, error: "videos_erasure_refused", started };
     }
-    return { ok: false, status: 502, error: "videos_erasure_refused", started };
-  }
-  if (res.status === 503) {
-    const body = (await res.json().catch(() => null)) as { code?: unknown } | null;
-    return {
-      ok: false,
-      status: 503,
-      error: body?.code === "resume_unavailable" ? "resume_unavailable" : "videos_busy",
-      retryAfter: retryAfterSeconds(res.headers.get("Retry-After"), nowMs),
-      started: true,
-    };
-  }
-  if (!res.ok) return { ok: false, status: 502, error: "videos_erasure_failed", started: true };
+    if (res.status === 503) {
+      const body = (await res.json().catch(() => null)) as { code?: unknown } | null;
+      return {
+        ok: false,
+        status: 503,
+        error: body?.code === "resume_unavailable" ? "resume_unavailable" : "videos_busy",
+        retryAfter: retryAfterSeconds(res.headers.get("Retry-After"), nowMs),
+        started: true,
+      };
+    }
+    if (!res.ok) return { ok: false, status: 502, error: "videos_erasure_failed", started: true };
 
-  const data = (await res.json().catch(() => null)) as {
-    complete?: unknown;
-    resumeToken?: unknown;
-    restarted?: unknown;
-    errors?: unknown;
-  } | null;
-  const restarted = data?.restarted === true;
-  // Reported across the passes of one run; a run from the beginning reports again what it cannot remove
-  const reported = worse(resumeToken && !restarted ? saved?.leftover : undefined, leftoverOf(data?.errors));
-  const next = typeof data?.resumeToken === "string" && data.resumeToken ? data.resumeToken : undefined;
-  if (data?.complete !== true && !next) return { ok: false, status: 502, error: "videos_erasure_incomplete", started: true };
+    const data = (await res.json().catch(() => null)) as {
+      complete?: unknown;
+      resumeToken?: unknown;
+      restarted?: unknown;
+      errors?: unknown;
+    } | null;
+    const restarted = data?.restarted === true;
+    // Reported across the passes of one run; a run from the beginning reports again what it cannot remove
+    const reported = worse(resumeToken && !restarted ? saved?.leftover : undefined, leftoverOf(data?.errors));
+    const next = typeof data?.resumeToken === "string" && data.resumeToken ? data.resumeToken : undefined;
+    if (data?.complete !== true && !next) return { ok: false, status: 502, error: "videos_erasure_incomplete", started: true };
 
-  try {
-    const settled = await keep({
-      stage: data?.complete === true ? "content_erased" : "started",
-      ...(data?.complete === true ? {} : { resumeToken: next }),
-      ...(reported ? { leftover: reported } : {}),
-      attempt,
-      startedAt: record.startedAt,
-      updatedAt: nowMs,
-    });
-    if (settled) return { ok: true, complete: true, settled: settled.settled };
-  } catch (error) {
-    // The earlier record still says "started": the next attempt repeats this pass
-    console.error("Account deletion progress could not be written", redactLogValue(error));
-    return { ok: false, status: 503, error: "progress_unavailable", started: true };
+    try {
+      const settled = await keep({
+        stage: data?.complete === true ? "content_erased" : "started",
+        ...(data?.complete === true ? {} : { resumeToken: next }),
+        ...(reported ? { leftover: reported } : {}),
+        attempt,
+        startedAt: record.startedAt,
+        updatedAt: nowMs,
+      });
+      if (settled) return { ok: true, complete: true, settled: settled.settled };
+    } catch (error) {
+      // The earlier record still says "started": the next attempt repeats this pass
+      console.error("Account deletion progress could not be written", redactLogValue(error));
+      return { ok: false, status: 503, error: "progress_unavailable", started: true };
+    }
+    if (data?.complete !== true) return { ok: true, complete: false, restarted };
+    leftover = record.leftover;
+    // Never more than what they were told about
+    if (leftover && opts.acceptLeftover !== leftover && opts.acceptLeftover !== "channel") return { ok: true, complete: false, leftover };
+  } else {
+    try {
+      const settled = await keep({
+        stage: "content_erased",
+        attempt,
+        startedAt: record.startedAt,
+        updatedAt: nowMs,
+      });
+      if (settled) return { ok: true, complete: true, settled: settled.settled };
+    } catch (error) {
+      console.error("Account deletion progress could not be written", redactLogValue(error));
+      return { ok: false, status: 503, error: "progress_unavailable", started: true };
+    }
   }
-  if (data?.complete !== true) return { ok: true, complete: false, restarted };
-  const leftover = record.leftover;
-  // Never more than what they were told about
-  if (leftover && opts.acceptLeftover !== leftover && opts.acceptLeftover !== "channel") return { ok: true, complete: false, leftover };
 
   // Auth: the account, its sessions and refresh tokens; the purge follows in 30 days
   const done = (deletedAt?: unknown): EraseAccountOutcome => ({

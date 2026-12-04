@@ -30,19 +30,21 @@ export function resetSiteRedirectCache(): void {
 }
 
 /** The host of a sites-client callback, or null when this request is not one. */
-export function siteCallbackHost(env: SiteRedirectEnv, clientId: string | null, redirectUri: string | null): string | null {
+export function siteCallbackHost(env: SiteRedirectEnv, clientId: string | null, redirectUri: string | null, brand: Brand = BRAND): string | null {
+	if (!brand.services.sitesRegistry) return null;
 	const client = env.SITES_CLIENT_ID?.trim();
 	if (!client || clientId !== client || !redirectUri || !env.SITES_REGISTRY_URL) return null;
 	const host = CALLBACK.exec(redirectUri)?.[1] ?? null;
-	return host && !isPlatformHost(host) ? host : null;
+	return host && !isPlatformHost(host, brand) ? host : null;
 }
 
 type Fetcher = (url: string, init: RequestInit) => Promise<Response>;
 
 /** Is `host` the primary host of a live site? Fails closed (registry down → no). */
-export async function isLiveSiteHost(env: SiteRedirectEnv, host: string, fetcher: Fetcher = (u, i) => fetch(u, i), now = Date.now()): Promise<boolean> {
+export async function isLiveSiteHost(env: SiteRedirectEnv, host: string, fetcher: Fetcher = (u, i) => fetch(u, i), now = Date.now(), brand: Brand = BRAND): Promise<boolean> {
+	if (!brand.services.sitesRegistry) return false;
 	const base = env.SITES_REGISTRY_URL?.replace(/\/+$/, '');
-	if (!base || isPlatformHost(host)) return false;
+	if (!base || isPlatformHost(host, brand)) return false;
 	const cached = memo.get(host);
 	if (cached && now - cached.at < FRESH_MS) return cached.live;
 	let live = false;
@@ -71,7 +73,8 @@ export async function allowedSiteRedirect(env: SiteRedirectEnv, request: Request
 }
 
 /** Whether auth /logout may end on this URL: a live site's own page. */
-export async function isSiteReturnUrl(env: SiteRedirectEnv, target: URL, fetcher?: Fetcher): Promise<boolean> {
+export async function isSiteReturnUrl(env: SiteRedirectEnv, target: URL, fetcher?: Fetcher, brand: Brand = BRAND): Promise<boolean> {
+	if (!brand.services.sitesRegistry) return false;
 	if (target.protocol !== 'https:' || target.port || !env.SITES_CLIENT_ID) return false;
-	return isLiveSiteHost(env, target.hostname, fetcher);
+	return isLiveSiteHost(env, target.hostname, fetcher, Date.now(), brand);
 }

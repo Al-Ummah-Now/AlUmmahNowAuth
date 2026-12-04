@@ -69,6 +69,16 @@ describe('brand strings', () => {
 		expect(BRAND.roles.descriptionsAr['Writes and edits Al Ummah Now']).toBe('يكتب ويحرّر محتوى الأمة الآن');
 	});
 
+	it("Al Ummah Now's companion services stay enabled", () => {
+		expect(BRAND.services).toEqual({
+			errorsIngest: true,
+			sitesRegistry: true,
+			videosErase: true,
+			frontChannelLogout: true,
+			invites: true,
+		});
+	});
+
 	it('the pattern catches every spelling', () => {
 		for (const s of ['Al Ummah Now', 'AlUmmahNow', 'alummahnow.net', 'al-ummah-now', 'الأمة الآن', 'لأمة الآن']) {
 			expect(s.match(BRAND_PATTERN)?.length, s).toBe(1);

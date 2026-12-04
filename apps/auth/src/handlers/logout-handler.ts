@@ -20,6 +20,7 @@
  * only that page's same-origin POST signs out.
  */
 
+import { BRAND, type Brand } from '../../../../packages/ui/src/brand/index.ts';
 import { logger } from '../logger';
 import { getUserSession, deleteSession, clearSessionCookie } from '../session';
 import { getClientIP } from '../rate-limit';
@@ -64,8 +65,9 @@ function httpUrl(value: string): URL | null {
 	}
 }
 
-/** Each app's front-channel logout endpoint, in order. */
-export function frontChannelLogoutUrls(env: Pick<LogoutEnv, 'FRONTCHANNEL_LOGOUT_URLS'>): URL[] {
+/** Each app's front-channel logout endpoint, in order. Empty when the brand disables front-channel logout. */
+export function frontChannelLogoutUrls(env: Pick<LogoutEnv, 'FRONTCHANNEL_LOGOUT_URLS'>, brand: Brand = BRAND): URL[] {
+	if (!brand.services.frontChannelLogout) return [];
 	return (env.FRONTCHANNEL_LOGOUT_URLS ?? '')
 		.split(',')
 		.map((s) => (s.trim() ? httpUrl(s) : null))

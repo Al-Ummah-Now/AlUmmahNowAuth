@@ -135,6 +135,13 @@ export const ALUMMAHNOW_BRAND: Brand = {
 			'Decides held items including escalations, minor-present items and appeals': 'يقرّر في العناصر المعلّقة، ومنها الحالات المصعّدة والعناصر التي يظهر فيها قاصرون والطعون',
 		},
 	},
+	services: {
+		errorsIngest: true,
+		sitesRegistry: true,
+		videosErase: true,
+		frontChannelLogout: true,
+		invites: true,
+	},
 	fileSlug: 'alummahnow',
 	theme: {
 		defaultThemeId: 'fawanees',

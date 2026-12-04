@@ -11,6 +11,7 @@
  * sent at most once every 10 s; repeats are counted into the next report, so a
  * failing dependency cannot flood the ingest.
  */
+import { BRAND, type Brand } from '../../../../packages/ui/src/brand/index.ts';
 import { getSecret } from '../utils/secrets';
 import { logger } from '../logger';
 import { requestOrigin, type AuthRequestOrigin } from './origin';
@@ -123,10 +124,12 @@ export function reportAuthError(
 	ctx: { waitUntil(p: Promise<unknown>): void } | undefined,
 	error: unknown,
 	details: ErrorDetails = {},
-	fetchImpl: typeof fetch = fetch
+	fetchImpl: typeof fetch = fetch,
+	brand: Brand = BRAND
 ): string {
 	try {
 		const event = buildErrorEvent(error, details, env);
+		if (!brand.services.errorsIngest) return event.ref;
 		const url = env?.ERRORS_INGEST_URL;
 		if (!url) {
 			if (env?.ENVIRONMENT && env.ENVIRONMENT !== 'development') warnDisabled('ERRORS_INGEST_URL is not set', env);
@@ -158,7 +161,8 @@ export function reportAuthError(
  * Posts events to the ingest now; returns its HTTP status, or a reason it could not
  * (used by the QA/stage probe route to prove reports arrive). Warns once when off.
  */
-export async function sendEvents(env: ErrorReportEnv, events: ReturnType<typeof buildErrorEvent>[], fetchImpl: typeof fetch = fetch): Promise<number | 'no-url' | 'no-key'> {
+export async function sendEvents(env: ErrorReportEnv, events: ReturnType<typeof buildErrorEvent>[], fetchImpl: typeof fetch = fetch, brand: Brand = BRAND): Promise<number | 'no-url' | 'no-key'> {
+	if (!brand.services.errorsIngest) return 'no-url';
 	const url = env?.ERRORS_INGEST_URL;
 	if (!url) {
 		warnDisabled('ERRORS_INGEST_URL is not set', env ?? {});
@@ -239,10 +243,12 @@ export function reportNeedsAction(
 	env: ErrorReportEnv,
 	ctx: { waitUntil(p: Promise<unknown>): void } | undefined,
 	details: NeedsActionDetails,
-	fetchImpl: typeof fetch = fetch
+	fetchImpl: typeof fetch = fetch,
+	brand: Brand = BRAND
 ): string {
 	try {
 		const event = buildNeedsActionEvent(details, env);
+		if (!brand.services.errorsIngest) return event.ref;
 		if (!env?.ERRORS_INGEST_URL) {
 			if (env?.ENVIRONMENT && env.ENVIRONMENT !== 'development') warnDisabled('ERRORS_INGEST_URL is not set', env);
 			return event.ref;
