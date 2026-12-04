@@ -1,8 +1,8 @@
 /**
  * WebAuthn relying party for this environment (AUTH-PASSKEYS).
  *
- * RP id = the issuer host without `auth.` (alummahnow.net, stage.alummahnow.net,
- * qa.alummahnow.net, localhost), so QA and stage passkeys never show up on
+ * RP id = the issuer host without `auth.` (<zone>, stage.<zone>, qa.<zone>,
+ * localhost), so QA and stage passkeys never show up on
  * production. Ceremonies run only on the issuer's own pages (the sign-in page,
  * the after-sign-in card and /passkeys/setup); the account hub links there.
  */
@@ -42,5 +42,5 @@ export function rpName(env: RpEnv): string {
 
 /** The account hub's passkeys section. */
 export function hubUrl(env: RpEnv): string {
-	return `${(env.PROFILE_APP_URL || 'https://profile.auth.alummahnow.net/').replace(/\/$/, '')}/#passkeys`;
+	return `${(env.PROFILE_APP_URL || BRAND.hosts.auth.profile.production).replace(/\/$/, '')}/#passkeys`;
 }

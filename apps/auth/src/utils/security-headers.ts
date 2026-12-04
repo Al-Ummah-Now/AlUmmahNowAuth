@@ -1,6 +1,7 @@
 /**
  * @fileoverview Security headers utility for HTTP responses
  */
+import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
 
 /**
  * Add security headers to response
@@ -47,7 +48,7 @@ export function addSecurityHeaders(
 	// - frame-src: Allow Turnstile challenge frames
 	// - style-src: Allow inline styles, Tailwind preflight, and Google Fonts CSS for OpenAuth UI
 	// - img-src 'self' data: https: Allow images from same origin, data URIs, and HTTPS
-	// - font-src: Allow fonts from the same origin, Google Fonts, and the Al Ummah Now CDN
+	// - font-src: Allow fonts from the same origin, Google Fonts, and the brand's font CDN (when it has one)
 	// - connect-src: Allow same-origin requests and Cloudflare Web Analytics reporting
 	// - frame-ancestors 'none': Prevent embedding (same as X-Frame-Options: DENY)
 	headers.set(
@@ -57,7 +58,7 @@ export function addSecurityHeaders(
 			"frame-src https://challenges.cloudflare.com; " +
 			"style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com; " +
 			"img-src 'self' data: https:; " +
-			"font-src 'self' https://fonts.gstatic.com https://cdn.alummahnow.net; " +
+			`font-src 'self' https://fonts.gstatic.com${BRAND.hosts.fontCdn ? ` ${BRAND.hosts.fontCdn}` : ''}; ` +
 			"connect-src 'self' https://cloudflareinsights.com; " +
 			"frame-ancestors 'none'"
 	);

@@ -19,8 +19,9 @@ import { CARD_LANGUAGE_PATH, renderAddPasskeyPage, type PageLocale } from './pag
 import { signCardLanguage } from './card-language';
 import { isStaff } from './policy';
 import { countForUser, promptDismissedAt, PROMPT_SNOOZE_MS } from './store';
+import { E2E_EMAIL_DOMAIN } from '../utils/e2e-sink';
 
-const TEST_DOMAINS = ['e2e.alummahnow.net', 'delivered.resend.dev'];
+const TEST_DOMAINS = [E2E_EMAIL_DOMAIN, 'delivered.resend.dev'];
 
 /** A passkey spec's account: always offered the card. */
 export function optsIntoCard(email: string): boolean {

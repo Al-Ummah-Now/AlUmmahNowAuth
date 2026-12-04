@@ -11,6 +11,29 @@ export const ALUMMAHNOW_BRAND: Brand = {
 		// The owner's logo as is (AlUmmahNowUI public/brand/alummah-now-logo.png), served from www
 		emailLogoUrl: 'https://www.alummahnow.net/brand/alummah-now-logo.png',
 	},
+	hosts: {
+		zone: 'alummahnow.net',
+		auth: {
+			issuer: { production: 'https://auth.alummahnow.net', stage: 'https://auth.stage.alummahnow.net', qa: 'https://auth.qa.alummahnow.net' },
+			profile: { production: 'https://profile.auth.alummahnow.net', stage: 'https://profile.auth.stage.alummahnow.net', qa: 'https://profile.auth.qa.alummahnow.net' },
+			admin: { production: 'https://admin.auth.alummahnow.net', stage: 'https://admin.auth.stage.alummahnow.net', qa: 'https://admin.auth.qa.alummahnow.net' },
+		},
+		platformDomains: ['alummahnow.net', 'alummahnow.com', 'alummahnow.app'],
+		shortLinkDomains: ['alummahnow.link'],
+		// Domain plan: scholar sites and the SaaS zone live on .org
+		siteZoneDomains: ['alummahnow.org'],
+		e2eEmailDomain: 'e2e.alummahnow.net',
+		docs: 'https://alummahnow.dev/en/auth/',
+		fontCdn: 'https://cdn.alummahnow.net',
+		apps: {
+			www: { production: 'https://www.alummahnow.net', stage: 'https://www.stage.alummahnow.net', qa: 'https://www.qa.alummahnow.net' },
+			videos: { production: 'https://videos.alummahnow.net', qa: 'https://videos.qa.alummahnow.net' },
+			cms: { production: 'https://cms.alummahnow.net', stage: 'https://cms.stage.alummahnow.net', qa: 'https://cms.qa.alummahnow.net' },
+			contentAdmin: { production: 'https://admin.alummahnow.net', qa: 'https://admin.qa.alummahnow.net' },
+		},
+		videosApi: { production: 'https://videos.api.alummahnow.net', stage: 'https://videos.api.stage.alummahnow.net', qa: 'https://videos.api.qa.alummahnow.net' },
+		agentMcp: { production: 'https://mcp.alummahnow.net/mcp', stage: 'https://mcp.stage.alummahnow.net/mcp', qa: 'https://mcp.qa.alummahnow.net/mcp' },
+	},
 	fileSlug: 'alummahnow',
 	theme: {
 		defaultThemeId: 'fawanees',

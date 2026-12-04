@@ -2,14 +2,18 @@
  * App catalog for the profile app's app switcher ("launcher") and the
  * "Your apps" section on the profile home.
  *
- * Adding an app is one entry in APP_CATALOG. Each entry carries its own
- * per-environment URLs; the environment is chosen by the APP_ENV var in
- * wrangler.json / wrangler.qa.json (never inferred from a hard-coded prod URL).
+ * Adding an app is one entry in APP_CATALOG. Its per-environment URLs are brand
+ * data (BRAND.hosts: Auth's own apps, and the brand's other apps); the
+ * environment is chosen by the APP_ENV var in wrangler.json / wrangler.qa.json
+ * (never inferred from a hard-coded prod URL). An app the brand does not have
+ * is left out of the catalog.
  *
  * Possible future source: the auth server already stores OAuth client metadata
  * (name, redirect_uris, metadata JSON). Launcher fields could live there and be
  * served to this app, but this catalog is deliberately self-contained for now.
  */
+
+import { BRAND, type PerEnv } from "../../../packages/ui/src/brand/index.ts";
 
 export type AppEnv = "production" | "qa" | "stage" | "local";
 
@@ -33,8 +37,21 @@ export interface AppEntry {
   requiredRoles: readonly string[];
 }
 
-/** Names and order are the shared "Al Ummah Now apps" list (AlUmmahNow docs/design/NAV.md). */
-export const APP_CATALOG: readonly AppEntry[] = [
+/**
+ * An app's URLs: the brand's per-environment URLs (an environment it lacks is null, so the app is
+ * hidden there) and the local dev URL. Undefined when the brand does not have the app at all.
+ */
+export function envUrls(brandUrls: PerEnv | undefined, local: string): AppEntry["urls"] | undefined {
+  if (!brandUrls) return undefined;
+  return { production: brandUrls.production, qa: brandUrls.qa ?? null, stage: brandUrls.stage ?? null, local };
+}
+
+type CatalogEntry = Omit<AppEntry, "urls"> & { urls: AppEntry["urls"] | undefined };
+
+const hasUrls = (app: CatalogEntry): app is AppEntry => app.urls !== undefined;
+
+/** Names and order are the shared "<brand> apps" list (AlUmmahNow docs/design/NAV.md). */
+const CATALOG: readonly CatalogEntry[] = [
   {
     id: "www",
     category: "app",
@@ -43,12 +60,7 @@ export const APP_CATALOG: readonly AppEntry[] = [
       en: "Articles, pages and what we do",
       ar: "المقالات والصفحات وما نقوم به",
     },
-    urls: {
-      production: "https://www.alummahnow.net",
-      qa: "https://www.qa.alummahnow.net",
-      stage: "https://www.stage.alummahnow.net",
-      local: "http://localhost:4321",
-    },
+    urls: envUrls(BRAND.hosts.apps.www, "http://localhost:4321"),
     requiredRoles: [],
   },
   {
@@ -59,12 +71,7 @@ export const APP_CATALOG: readonly AppEntry[] = [
       en: "Watch and share videos",
       ar: "شاهد المرئيات وشاركها",
     },
-    urls: {
-      production: "https://videos.alummahnow.net",
-      qa: "https://videos.qa.alummahnow.net",
-      stage: null,
-      local: "http://localhost:3001",
-    },
+    urls: envUrls(BRAND.hosts.apps.videos, "http://localhost:3001"),
     requiredRoles: [],
   },
   {
@@ -75,12 +82,7 @@ export const APP_CATALOG: readonly AppEntry[] = [
       en: "Your account and sessions",
       ar: "حسابك وجلساتك",
     },
-    urls: {
-      production: "https://profile.auth.alummahnow.net",
-      qa: "https://profile.auth.qa.alummahnow.net",
-      stage: "https://profile.auth.stage.alummahnow.net",
-      local: "http://localhost:3302",
-    },
+    urls: envUrls(BRAND.hosts.auth.profile, "http://localhost:3302"),
     requiredRoles: [],
   },
   {
@@ -91,12 +93,7 @@ export const APP_CATALOG: readonly AppEntry[] = [
       en: "Edit the website: pages, articles and featured videos",
       ar: "تحرير الموقع: الصفحات والمقالات والمرئيات المختارة",
     },
-    urls: {
-      production: "https://cms.alummahnow.net",
-      qa: "https://cms.qa.alummahnow.net",
-      stage: "https://cms.stage.alummahnow.net",
-      local: "http://localhost:8585",
-    },
+    urls: envUrls(BRAND.hosts.apps.cms, "http://localhost:8585"),
     // AlUmmahNowCMS docs/SPEC.md §3 (allowed roles; Scholar = CMS "writer", own articles only)
     // Keep Moderator access during the Content Editor rollout (AlUmmahNowAuth #212).
     requiredRoles: ["super_admin", "admin", "moderator", "scholar", "content_editor"],
@@ -109,12 +106,7 @@ export const APP_CATALOG: readonly AppEntry[] = [
       en: "Moderate videos, channels and reports",
       ar: "الإشراف على المرئيات والقنوات والبلاغات",
     },
-    urls: {
-      production: "https://admin.alummahnow.net",
-      qa: "https://admin.qa.alummahnow.net",
-      stage: null,
-      local: "http://localhost:3091",
-    },
+    urls: envUrls(BRAND.hosts.apps.contentAdmin, "http://localhost:3091"),
     // AlUmmahNow apps/admin-web/src/lib/roles.ts ADMIN_ROLES; reviewers see only the review queue there
     requiredRoles: ["super_admin", "admin", "moderator", "content_reviewer", "senior_reviewer"],
   },
@@ -126,16 +118,14 @@ export const APP_CATALOG: readonly AppEntry[] = [
       en: "Users, roles and sign-in clients",
       ar: "المستخدمون والأدوار وتطبيقات الدخول",
     },
-    urls: {
-      production: "https://admin.auth.alummahnow.net",
-      qa: "https://admin.auth.qa.alummahnow.net",
-      stage: "https://admin.auth.stage.alummahnow.net",
-      local: "http://localhost:3303",
-    },
+    urls: envUrls(BRAND.hosts.auth.admin, "http://localhost:3303"),
     // apps/admin/app/lib/auth.server.ts hasAdminRole
     requiredRoles: ["super_admin", "admin"],
   },
 ];
+
+/** The catalog without the apps this brand does not have. */
+export const APP_CATALOG: readonly AppEntry[] = CATALOG.filter(hasUrls);
 
 /** The app this worker serves; marked as current in the launcher. */
 export const CURRENT_APP_ID: AppId = "profile";

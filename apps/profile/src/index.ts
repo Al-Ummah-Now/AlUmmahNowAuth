@@ -56,6 +56,7 @@ import { NAV_ICONS } from '../../../packages/ui/src/nav/aun-nav-icons.generated.
 import { applyLogLevel } from '../../../packages/ui/src/log-level.ts';
 import { readOAuthCallback } from '../../../packages/ui/src/oauth-callback.ts';
 import { protectDocument } from '../../../packages/ui/src/document-security.ts';
+import { BRAND } from '../../../packages/ui/src/brand/index.ts';
 import { logText, redactLogValue } from '../../../packages/ui/src/log-redaction.ts';
 import { noIndexWorker } from '../../../packages/ui/src/crawlers.ts';
 import { releaseCheckedWorker } from '../../../packages/ui/src/release-check.ts';
@@ -205,7 +206,7 @@ function getAuthServerUrl(request: Request, env: Env): string {
 
   // Fallback: not recommended for production
   console.warn('AUTH_SERVER_URL not configured, using fallback');
-  return 'https://auth.alummahnow.net';
+  return BRAND.hosts.auth.issuer.production;
 }
 
 /**

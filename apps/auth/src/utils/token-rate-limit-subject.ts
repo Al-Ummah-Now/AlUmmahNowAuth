@@ -16,9 +16,10 @@
  *   keying on it would let a caller rotate subjects to dodge the limit, or name
  *   a victim's subject to use up the victim's refreshes.
  */
+import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
 
 /** Zones whose Workers are first-party clients (CF-Worker carries the zone name). */
-export const FIRST_PARTY_WORKER_ZONES: readonly string[] = ['alummahnow.net'];
+export const FIRST_PARTY_WORKER_ZONES: readonly string[] = [BRAND.hosts.zone];
 
 /**
  * Cloudflare's IPv6 range that Workers subrequests egress from (2a06:98c0::/29).

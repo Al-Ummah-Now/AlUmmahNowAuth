@@ -11,11 +11,12 @@
  *   3. the E2E_CODE_SINK_SECRET binding resolves (never bound in prod; CI config check)
  *   4. the issuer is not the production issuer
  */
+import { BRAND, urlHostname } from '../../../../packages/ui/src/brand/index.ts';
 
-export const E2E_EMAIL_DOMAIN = 'e2e.alummahnow.net';
+export const E2E_EMAIL_DOMAIN = BRAND.hosts.e2eEmailDomain;
 export const E2E_SECRET_HEADER = 'X-E2E-Secret';
 export const SINK_TTL_SECONDS = 600;
-const PRODUCTION_ISSUER_HOST = 'auth.alummahnow.net';
+const PRODUCTION_ISSUER_HOST = urlHostname(BRAND.hosts.auth.issuer.production);
 const SINK_ENVIRONMENTS = new Set(['development', 'qa', 'stage']);
 
 export interface E2ESinkEnv {
@@ -43,7 +44,8 @@ async function resolveSecret(binding: unknown): Promise<string> {
 function isNonProductionEnv(env: Pick<E2ESinkEnv, 'ENVIRONMENT' | 'OPENAUTH_ISSUER'>): boolean {
 	if (!env.ENVIRONMENT || !SINK_ENVIRONMENTS.has(env.ENVIRONMENT)) return false;
 	try {
-		return new URL(env.OPENAUTH_ISSUER ?? '').hostname !== PRODUCTION_ISSUER_HOST;
+		// No production host to compare with: fail closed
+		return !!PRODUCTION_ISSUER_HOST && new URL(env.OPENAUTH_ISSUER ?? '').hostname !== PRODUCTION_ISSUER_HOST;
 	} catch {
 		return false;
 	}
@@ -97,10 +99,11 @@ export async function isAuthorizedTestRequest(env: E2ESinkEnv, request: Request)
 
 /**
  * Accounts an E2E CI run registers for itself and deletes when it ends:
- * e2e+<run id>-<attempt>-<name>@e2e.alummahnow.net (AlUmmahNow apps/web/e2e,
+ * e2e+<run id>-<attempt>-<name>@<E2E_EMAIL_DOMAIN> (AlUmmahNow apps/web/e2e,
  * apps/admin-web/e2e, the release suite). routes/test-run-users.ts deletes them.
  */
-export const RUN_USER_EMAIL = /^e2e\+\d{1,20}-\d{1,3}-[a-z0-9][a-z0-9-]{0,62}@e2e\.alummahnow\.net$/;
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export const RUN_USER_EMAIL = new RegExp(`^e2e\\+\\d{1,20}-\\d{1,3}-[a-z0-9][a-z0-9-]{0,62}@${escapeRegExp(E2E_EMAIL_DOMAIN)}$`);
 
 export function isRunUserEmail(email: string): boolean {
 	return RUN_USER_EMAIL.test(email);

@@ -152,7 +152,7 @@ async function renderFamilyPage(o: RenderOptions): Promise<Response> {
 	const copy = t.kinds[o.kind];
 	const status = STATUS[o.kind];
 	const lost = o.kind === 'notFound';
-	const url = new URL(o.request?.url ?? 'https://auth.alummahnow.net/');
+	const url = new URL(o.request?.url ?? `${BRAND.hosts.auth.issuer.production}/`);
 	const header = signInHeaderFor(url, locale, o.env ?? {});
 	const compiled = compileBuiltin(BUILTIN_DEFAULT_THEME, url.origin)!;
 	// 500/503: Home page + Try again (the page that failed, else this page); 404: Go back + Home page
@@ -215,11 +215,11 @@ async function renderFamilyPage(o: RenderOptions): Promise<Response> {
 }
 
 /**
- * The videos site's Contact us on this environment (auth.<env>.alummahnow.net → videos.<env>…), with the
- * reference; elsewhere (local runs) the support address.
+ * The videos site's Contact us on this environment (auth.<env>.<zone> → videos.<env>…), with the
+ * reference; elsewhere (local runs, or a brand without a videos site) the support address.
  */
 export function contactHref(url: URL, locale: ErrorLocale, reference?: string): string {
-	if (!url.hostname.startsWith('auth.')) {
+	if (!url.hostname.startsWith('auth.') || !BRAND.hosts.apps.videos) {
 		return `mailto:${BRAND.email.support}${reference ? `?subject=${encodeURIComponent(reference)}` : ''}`;
 	}
 	const base = `${url.protocol}//videos.${url.hostname.slice('auth.'.length)}/${locale}/contact`;

@@ -67,6 +67,7 @@ import { noIndexWorker } from '../../../packages/ui/src/crawlers.ts';
 import { releaseCheckedWorker } from '../../../packages/ui/src/release-check.ts';
 import { resolveUserDisplayName } from "../../../packages/ui/src/display-name.ts";
 import { tenantCustomDomains } from "./utils/tenant-domains";
+import { BRAND } from "../../../packages/ui/src/brand/index.ts";
 import { guardIssuerStorage, handleTokenRevoke, parseAccessTtl, parseRefreshTtl } from "./revocation/token-gate";
 import { handleDeferredRevocationMessages, handleTokenRevokeDefer, readBoundedBodyText, readDeferTokenFields } from "./revocation/deferred-queue";
 import { enqueueDeferredRevocation } from "./revocation/deferred-messages";
@@ -647,7 +648,7 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
       // get a clear error page (enforce) or are only logged (report)
       clientRegistry: clientRegistryMode(env),
       // service_documentation in both discovery documents: how to use the sign-in (AUTH-R4)
-      documentation: "https://alummahnow.dev/en/auth/",
+      documentation: BRAND.hosts.docs,
       // age_band on first-party access tokens, and in claims_supported, while the birth_date setting is on (wiki E20 §5.1)
       accessTokenClaims: (token) => ageBandClaims(env as never, token),
       extraClaimsSupported: () => ageBandClaimsSupported(env as never),

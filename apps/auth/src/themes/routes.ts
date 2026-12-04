@@ -10,6 +10,7 @@ import { Hono, type Context } from 'hono';
 import { BUILTIN_IDS, builtinPackage } from '../../../../packages/ui/src/auth-theme/builtin.ts';
 import type { AuthThemeJson, StoredPackage } from '../../../../packages/ui/src/auth-theme/types.ts';
 import { formatIssues, validateTheme } from '../../../../packages/ui/src/auth-theme/validate.ts';
+import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
 import { requireAdmin } from '../middleware/admin-auth';
 import { getClientIP } from '../rate-limit';
 import { PREVIEW_PAGES, renderPreview, type PreviewPage } from './preview';
@@ -109,7 +110,7 @@ adminThemeRoutes.post(
 		} else throw new ThemeError(400, 'invalid_request', 'theme or themeId is required');
 		const compiled = await compileStored(store, pkg, assetBase);
 		const html = await renderPreview(compiled, {
-			page, lang, scheme, issuer: assetBase, profileUrl: (env.PROFILE_APP_URL || 'https://profile.auth.alummahnow.net').replace(/\/$/, ''),
+			page, lang, scheme, issuer: assetBase, profileUrl: (env.PROFILE_APP_URL || BRAND.hosts.auth.profile.production).replace(/\/$/, ''),
 		});
 		return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
 	})

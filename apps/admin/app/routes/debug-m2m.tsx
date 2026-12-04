@@ -10,6 +10,7 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { listRoles } from "../lib/admin-api.server";
 import { getCloudflare } from "../lib/cloudflare-context";
+import { BRAND } from "../../../../packages/ui/src/brand/index.ts";
 
 /** Hosts where this unauthenticated probe may answer. Production is never listed. */
 export function isDebugHost(appUrl: string | undefined, requestUrl: string): boolean {
@@ -19,7 +20,8 @@ export function isDebugHost(appUrl: string | undefined, requestUrl: string): boo
   } catch {
     return false;
   }
-  return host === "localhost" || host === "127.0.0.1" || /\.(qa|stage)\.alummahnow\.net$/.test(host);
+  const zone = BRAND.hosts.zone;
+  return host === "localhost" || host === "127.0.0.1" || host.endsWith(`.qa.${zone}`) || host.endsWith(`.stage.${zone}`);
 }
 
 interface DebugResponse {

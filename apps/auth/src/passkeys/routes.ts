@@ -28,6 +28,7 @@
 import { frontChannelLogoutUrls } from '../handlers/logout-handler';
 import { CARD_LANGUAGE_PATH, handleCardLanguage } from './card-language';
 import { toAsciiDigits } from '../../../../packages/ui/src/format.ts';
+import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
 import { registrationOptions, verifyRegistration } from '@al-ummah-now/openauth/passkey';
 import type { Theme } from '@al-ummah-now/openauth/ui/theme';
 import { getAuditEmitter } from '../audit-emitter';
@@ -248,7 +249,7 @@ async function handleSetupPage(rctx: PasskeyRouteContext): Promise<Response> {
 	const account = await signedInAccount(request, env);
 	const g = await gate(env, account, ticket);
 	// Signing in again goes through the account hub, which comes back here
-	const profile = (env.PROFILE_APP_URL || 'https://profile.auth.alummahnow.net/').replace(/\/$/, '');
+	const profile = (env.PROFILE_APP_URL || BRAND.hosts.auth.profile.production).replace(/\/$/, '');
 	const back = new URL('/passkeys/add', profile);
 	if (ticket) back.searchParams.set('ticket', ticket);
 	back.searchParams.set('return_to', returnTo);

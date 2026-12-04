@@ -1,9 +1,11 @@
 /**
- * Agent access (wiki AUN-AGENTS): AI assistants and the `aun` CLI sign in to Al Ummah Now with
+ * Agent access (wiki AUN-AGENTS): AI assistants and the `aun` CLI sign in with
  * OAuth 2.1 and get tokens for one resource (RFC 8707):
  *
- *   - the MCP gateway  https://mcp[.qa|.stage].alummahnow.net/mcp
- *   - the videos API   https://videos.api[.qa|.stage].alummahnow.net
+ *   - the MCP gateway  BRAND.hosts.agentMcp, e.g. https://mcp[.qa|.stage].<zone>/mcp
+ *   - the videos API   BRAND.hosts.videosApi, e.g. https://videos.api[.qa|.stage].<zone>
+ *
+ * A brand without either service has no agent resources: agent access stays off in effect.
  *
  * Off unless AGENT_ACCESS = "on". Off, the issuer is exactly as before: no resource indicators,
  * no URL (CIMD) client ids, no consent screen, no token exchange. It is turned on per environment
@@ -11,6 +13,7 @@
  * (AlUmmahNow token-audience.ts `isUrlAudience`).
  */
 import { AGENT_SCOPES, AGENT_DEFAULT_SCOPES } from '../../../../packages/auth-contract/client-scopes';
+import { BRAND, issuerEnvironment, type Brand } from '../../../../packages/ui/src/brand/index.ts';
 
 export interface AgentEnv {
 	AGENT_ACCESS?: string;
@@ -33,10 +36,10 @@ export function agentAccessOn(env: AgentEnv): boolean {
 }
 
 /**
- * The two resources of this environment, from the issuer host (auth[.env].alummahnow.net), or
+ * The two resources of this environment, from the issuer host (one of the brand's issuers), or
  * AGENT_RESOURCES ("<mcp> <videos api>") for a local stack. Undefined when neither applies.
  */
-export function agentResources(env: AgentEnv): AgentResources | undefined {
+export function agentResources(env: AgentEnv, brand: Brand = BRAND): AgentResources | undefined {
 	const listed = (env.AGENT_RESOURCES ?? '').split(/\s+/).filter(Boolean);
 	if (listed.length === 2 && listed.every(isCanonicalResource)) return { mcp: listed[0]!, videosApi: listed[1]! };
 	let host: string;
@@ -45,13 +48,10 @@ export function agentResources(env: AgentEnv): AgentResources | undefined {
 	} catch {
 		return undefined;
 	}
-	const match = /^auth\.((?:qa\.|stage\.)?)alummahnow\.net$/.exec(host);
-	if (!match) return undefined;
-	const envLabel = match[1] ?? '';
-	return {
-		mcp: `https://mcp.${envLabel}alummahnow.net/mcp`,
-		videosApi: `https://videos.api.${envLabel}alummahnow.net`,
-	};
+	const environment = issuerEnvironment(host, brand);
+	const mcp = environment && brand.hosts.agentMcp?.[environment];
+	const videosApi = environment && brand.hosts.videosApi?.[environment];
+	return mcp && videosApi ? { mcp, videosApi } : undefined;
 }
 
 /** An absolute URL without query or fragment (RFC 8707 §2). */

@@ -1,4 +1,5 @@
 // Configuration for the admin app
+import { BRAND } from "../../../../packages/ui/src/brand/index.ts";
 
 // Default client ID (can be overridden via OAUTH_CLIENT_ID env var)
 const DEFAULT_CLIENT_ID = "1448ed27-39a6-417d-b4c8-07f881e81269";
@@ -19,7 +20,8 @@ export function getOAuthClientId(env?: { ADMIN_CLIENT_ID?: string; OAUTH_CLIENT_
 
 /** The local Auth server `pnpm dev` runs (apps/auth); wrangler.dev.json sets the same value. */
 export const LOCAL_AUTH_SERVER_URL = "http://localhost:3301";
-const DEFAULT_AUTH_SERVER_URL = "https://auth.alummahnow.net";
+/** The brand's production issuer. */
+const DEFAULT_AUTH_SERVER_URL = BRAND.hosts.auth.issuer.production;
 
 const isLocalHost = (hostname: string) => hostname === "localhost" || hostname === "127.0.0.1";
 
