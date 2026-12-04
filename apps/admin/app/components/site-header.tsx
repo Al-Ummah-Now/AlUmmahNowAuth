@@ -4,6 +4,7 @@
  * AlUmmahNow file, kept equal by `pnpm nav:check`). site-header.test.tsx renders each piece and
  * compares it with the builder's output, so this header can't drift from the other apps'.
  */
+import { BRAND } from "../../../../packages/ui/src/brand/index.ts";
 import { HEADER_LABELS, MENU_ICON_BODY } from "../../../../packages/ui/src/nav/header.js";
 import { LOGO_SRC } from "../../../../packages/ui/src/nav/page-header.ts";
 import type { AdminLang } from "../lib/deletion-copy";
@@ -16,7 +17,7 @@ export function Brand({ lang, href, app }: { lang: AdminLang; href: string; app:
     <a className="aun-brand" href={href}>
       <img className="aun-brand-mark" src={LOGO_SRC} alt="" width="36" height="36" />
       <span className="aun-brand-text">
-        <span className="aun-brand-name">{labels(lang).siteName}</span>
+        <span className="aun-brand-name">{BRAND.name[lang === "ar" ? "ar" : "en"]}</span>
         <span className="aun-brand-app">{app}</span>
       </span>
     </a>

@@ -8,6 +8,7 @@
  * (or Sign in). No links to other sites (owner, 2026-11-15): the logo leads to the app's home, the
  * other apps are in the account menu's "Al Ummah Now apps".
  */
+import { BRAND } from '../brand/index.ts';
 import { brandHtml, envBadgeHtml, langButtonHtml, modeButtonHtml, signInHtml } from './header.js';
 import { MODE_TOGGLE_LABELS, modeIconSvg } from './mode-toggle.js';
 
@@ -80,7 +81,7 @@ export interface PageHeaderOptions {
 export function pageHeaderHtml(o: PageHeaderOptions): string {
 	const account = o.account ?? (o.signInHref ? signInHtml({ lang: o.lang, href: o.signInHref }) : '');
 	const row =
-		brandHtml({ lang: o.lang, href: o.brandHref, app: o.app, logoSrc: LOGO_SRC }) +
+		brandHtml({ lang: o.lang, href: o.brandHref, app: o.app, name: BRAND.name[o.lang === 'ar' ? 'ar' : 'en'], logoSrc: LOGO_SRC }) +
 		envBadgeHtml(o.environment, o.lang) +
 		`<div class="aun-header-tools">` +
 		langButtonHtml({ lang: o.lang, href: o.langHref }) +
