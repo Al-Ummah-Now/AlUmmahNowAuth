@@ -19,6 +19,7 @@
  * send: gone, private or hidden videos are not sent). Email cannot play video, so it is a picture card
  * linking to the watch page in the email's language.
  */
+import { BRAND, sentenceStart } from '../../../../packages/ui/src/brand/index.ts';
 import { formatList } from '../../../../packages/ui/src/format.ts';
 import { formatEmailDate, renderEmail, type EmailDoc, type RenderedEmailParts } from '../email/layout';
 import type { InviteLocale } from './service';
@@ -100,12 +101,12 @@ export type InviteCopy = Record<InviteCopyField, string>;
 /** Emergency default only (see the header). How/expires follow the link-signs-you-in flow (#434); the admin template should say the same. */
 export const BUILT_IN_COPY: Record<InviteLocale, InviteCopy> = {
 	en: {
-		subject: "You're invited to Al Ummah Now",
+		subject: `You're invited to ${BRAND.name.en}`,
 		preheader: 'Your creator account is ready. Accept the invite to sign in.',
 		preheaderChannels: 'Your creator account and {channels} are ready. Accept the invite to sign in.',
 		greeting: 'Assalamu alaikum {name},',
 		greetingNoName: 'Assalamu alaikum,',
-		account: 'An Al Ummah Now admin has set up a creator account for you.',
+		account: `${sentenceStart(BRAND.nameWithArticle.en)} admin has set up a creator account for you.`,
 		createdOne: 'It comes with the channel {channels}, ready for you to manage.',
 		createdMany: 'It comes with the channels {channels}, ready for you to manage.',
 		transferredOne: 'The channel {channels} has been moved to your account.',
@@ -113,18 +114,18 @@ export const BUILT_IN_COPY: Record<InviteLocale, InviteCopy> = {
 		how: "Accept the invite to sign in as {email}. You don't need a password: the button signs you in, and you can add a passkey (Face ID or fingerprint) right after.",
 		button: 'Accept the invite',
 		videoIntro: 'They also shared this video with you:',
-		videoAlt: 'Play "{title}" on Al Ummah Now',
+		videoAlt: `Play "{title}" on ${BRAND.name.en}`,
 		noteLabel: 'Note from the admin',
 		expires: 'This link works once, until {expires}. If it has expired or was already used, open it anyway and ask for a new one.',
-		reason: "You got this email because an Al Ummah Now admin invited this address to a creator account. If you weren't expecting it, you can ignore it.",
+		reason: `You got this email because ${BRAND.nameWithArticle.en} admin invited this address to a creator account. If you weren't expecting it, you can ignore it.`,
 	},
 	ar: {
-		subject: 'دعوة للانضمام إلى الأمة الآن',
+		subject: `دعوة للانضمام إلى ${BRAND.name.ar}`,
 		preheader: 'حساب صانع المحتوى الخاص بك جاهز. اقبل الدعوة لتسجيل الدخول.',
 		preheaderChannels: 'حساب صانع المحتوى الخاص بك جاهز مع {channels}. اقبل الدعوة لتسجيل الدخول.',
 		greeting: 'السلام عليكم {name}،',
 		greetingNoName: 'السلام عليكم،',
-		account: 'أنشأ لك أحد مشرفي الأمة الآن حساب صانع محتوى.',
+		account: `أنشأ لك أحد مشرفي ${BRAND.name.ar} حساب صانع محتوى.`,
 		createdOne: 'ويضم القناة {channels} جاهزةً لتديرها.',
 		createdMany: 'ويضم القنوات {channels} جاهزةً لتديرها.',
 		transferredOne: 'ونُقلت إليه القناة {channels}.',
@@ -132,10 +133,10 @@ export const BUILT_IN_COPY: Record<InviteLocale, InviteCopy> = {
 		how: 'اقبل الدعوة لتسجيل الدخول باسم {email}. لا تحتاج إلى كلمة مرور: يسجّل الزر دخولك، ويمكنك بعدها مباشرة إضافة مفتاح مرور (بصمة الوجه أو الإصبع).',
 		button: 'قبول الدعوة',
 		videoIntro: 'وشارك معك هذا المرئي:',
-		videoAlt: 'شغّل «{title}» على الأمة الآن',
+		videoAlt: `شغّل «{title}» على ${BRAND.name.ar}`,
 		noteLabel: 'ملاحظة من المشرف',
 		expires: 'يعمل هذا الرابط مرة واحدة حتى {expires}. إن انتهت صلاحيته أو استُخدم من قبل، فافتحه واطلب رابطًا جديدًا.',
-		reason: 'وصلتك هذه الرسالة لأن أحد مشرفي الأمة الآن دعا هذا العنوان إلى حساب صانع محتوى. إن لم تكن تتوقعها، فيمكنك تجاهلها.',
+		reason: `وصلتك هذه الرسالة لأن أحد مشرفي ${BRAND.name.ar} دعا هذا العنوان إلى حساب صانع محتوى. إن لم تكن تتوقعها، فيمكنك تجاهلها.`,
 	},
 };
 
@@ -223,22 +224,22 @@ export const inviteEmailText = (data: InviteEmailData): string => renderInviteEm
  */
 export const SIGN_IN_LINK_COPY: Record<InviteLocale, { subject: string; preheader: string; greeting: string; text: string; button: string; expires: string; reason: string }> = {
 	en: {
-		subject: 'Your sign-in link for Al Ummah Now',
+		subject: `Your sign-in link for ${BRAND.name.en}`,
 		preheader: 'Open it to sign in. It works once.',
 		greeting: 'Assalamu alaikum,',
-		text: 'You asked to sign in to Al Ummah Now as {email}. Your account has no password or passkey yet, so this link signs you in.',
+		text: `You asked to sign in to ${BRAND.name.en} as {email}. Your account has no password or passkey yet, so this link signs you in.`,
 		button: 'Sign in',
 		expires: 'This link works once, until {expires}. After you sign in, you can add a passkey or a password.',
-		reason: "You got this email because someone asked for a sign-in link for this address on the Al Ummah Now sign-in page. If it wasn't you, you can ignore it: nothing changes without the link.",
+		reason: `You got this email because someone asked for a sign-in link for this address on the ${BRAND.name.en} sign-in page. If it wasn't you, you can ignore it: nothing changes without the link.`,
 	},
 	ar: {
-		subject: 'رابط تسجيل الدخول إلى الأمة الآن',
+		subject: `رابط تسجيل الدخول إلى ${BRAND.name.ar}`,
 		preheader: 'افتحه لتسجيل الدخول. يعمل مرة واحدة.',
 		greeting: 'السلام عليكم،',
-		text: 'طلبت تسجيل الدخول إلى الأمة الآن باسم {email}. ليس لحسابك كلمة مرور ولا مفتاح مرور بعد، لذا يسجّل هذا الرابط دخولك.',
+		text: `طلبت تسجيل الدخول إلى ${BRAND.name.ar} باسم {email}. ليس لحسابك كلمة مرور ولا مفتاح مرور بعد، لذا يسجّل هذا الرابط دخولك.`,
 		button: 'تسجيل الدخول',
 		expires: 'يعمل هذا الرابط مرة واحدة حتى {expires}. بعد تسجيل الدخول يمكنك إضافة مفتاح مرور أو كلمة مرور.',
-		reason: 'وصلتك هذه الرسالة لأن أحدهم طلب رابط تسجيل دخول لهذا العنوان من صفحة تسجيل الدخول في الأمة الآن. إن لم تكن أنت، فيمكنك تجاهلها: لا يتغيّر شيء دون الرابط.',
+		reason: `وصلتك هذه الرسالة لأن أحدهم طلب رابط تسجيل دخول لهذا العنوان من صفحة تسجيل الدخول في ${BRAND.name.ar}. إن لم تكن أنت، فيمكنك تجاهلها: لا يتغيّر شيء دون الرابط.`,
 	},
 };
 

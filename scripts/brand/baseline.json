@@ -43,7 +43,7 @@
 	"apps/auth/src/errors/report.ts": 5,
 	"apps/auth/src/handlers/refresh-check.ts": 1,
 	"apps/auth/src/index.ts": 4,
-	"apps/auth/src/invites/email.ts": 15,
+	"apps/auth/src/invites/email.ts": 1,
 	"apps/auth/src/invites/routes.ts": 1,
 	"apps/auth/src/passkeys/native.ts": 1,
 	"apps/auth/src/passkeys/pages.ts": 2,

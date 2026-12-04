@@ -112,6 +112,19 @@ export interface BrandRoles {
 	descriptionsAr: Record<string, string>;
 }
 
+export interface BrandServices {
+	/** External error-reporting ingest (ERRORS_INGEST_URL): false disables reporting without warning. */
+	errorsIngest: boolean;
+	/** Dynamic scholar-site redirect registry (SITES_CLIENT_ID / SITES_REGISTRY_URL): false fails closed. */
+	sitesRegistry: boolean;
+	/** Videos content erasure before Auth account deletion: false deletes Auth account directly without a Videos API. */
+	videosErase: boolean;
+	/** Front-channel single sign-out hop chain (FRONTCHANNEL_LOGOUT_URLS): false skips walking hops. */
+	frontChannelLogout: boolean;
+	/** Pre-provisioned creator/user invite routes (/provisioning/invites/* and /invite/*): false turns them off (404). */
+	invites: boolean;
+}
+
 export interface Brand {
 	/** Stable id, lowercase (e.g. "alummahnow"). */
 	id: string;
@@ -129,6 +142,8 @@ export interface Brand {
 	clients: BrandClients;
 	/** Staff role policy and localized role labels/descriptions. */
 	roles: BrandRoles;
+	/** Optional companion services (errors ingest, sites registry, videos erase, front-channel logout, invites). */
+	services: BrandServices;
 	/** Used in file names people download (e.g. "<slug>-account.json"). */
 	fileSlug: string;
 	/** The brand's look. The theme belongs to the brand: pages, profile, admin and email. */

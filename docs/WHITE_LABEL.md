@@ -58,6 +58,7 @@ The baseline only shrinks. Each brand PR moves one area into the brand and lower
    fixed client-id lists (profile, admin, confidential, PKCE, admin-native, native passkey, age band),
    staff roles, localized role labels/descriptions, and clean brand D1 bootstrap from the DDL snapshot
    without Al Ummah Now seed data.
-6. Links to Al Ummah Now services (errors ingest, sites registry, videos erase, front-channel logout,
-   invites) become optional brand settings.
+6. Links to Al Ummah Now services (done, `BRAND.services`): errors ingest, sites registry,
+   videos erase (profile deletes Auth directly when off), front-channel logout, and invites
+   are boolean flags on the brand; invite emails read `BRAND.name`.
 7. Brand swap at build time: a deployment points `BRAND` at its own brand module.

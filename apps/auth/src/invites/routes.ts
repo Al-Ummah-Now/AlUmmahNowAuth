@@ -43,7 +43,7 @@ import { sessionSecretUsable } from '../utils/session-secret';
 import { createLoginSuccessEvent } from '../audit-events';
 import { getAuditEmitter } from '../audit-emitter';
 import type { Theme } from '@al-ummah-now/openauth/ui/theme';
-import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
+import { BRAND, type Brand } from '../../../../packages/ui/src/brand/index.ts';
 
 const INVITE_FROM = BRAND.email.from;
 const JSON_HEADERS = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };
@@ -171,7 +171,8 @@ function fail(error: unknown): Response {
 }
 
 /** Returns a response for /provisioning/invites[/...] or null for other paths. */
-export async function routeInviteProvisioning(request: Request, env: Env, ctx: ExecutionContext, requestId: string): Promise<Response | null> {
+export async function routeInviteProvisioning(request: Request, env: Env, ctx: ExecutionContext, requestId: string, brand: Brand = BRAND): Promise<Response | null> {
+	if (!brand.services.invites) return null;
 	const url = new URL(request.url);
 	const match = /^\/provisioning\/invites(?:\/([^/]+)(?:\/(resend|link|revoke|restore|purge))?)?\/?$/.exec(url.pathname);
 	if (!match) return null;
@@ -441,7 +442,8 @@ export function plausibleEmail(value: string): boolean {
  * GET/POST /invite/:token — the link in the invite email — and
  * POST /invite/:token/send — "Email me a new link" on a used or expired link.
  */
-export async function routeInvitePage(request: Request, env: Env, ctx: ExecutionContext, requestId: string, theme?: Theme): Promise<Response | null> {
+export async function routeInvitePage(request: Request, env: Env, ctx: ExecutionContext, requestId: string, theme?: Theme, brand: Brand = BRAND): Promise<Response | null> {
+	if (!brand.services.invites) return null;
 	const url = new URL(request.url);
 	const match = /^\/invite\/([^/]+)(?:\/(send|request))?\/?$/.exec(url.pathname);
 	if (!match) return null;
