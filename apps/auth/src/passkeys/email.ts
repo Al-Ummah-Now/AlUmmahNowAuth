@@ -10,7 +10,7 @@ import { formatEmailDate, renderEmail, type EmailDoc, type EmailLocale } from '.
 import { logger } from '../logger';
 import { requireSecret } from '../utils/secrets';
 import { shouldSinkCode, storeSinkCode, type E2ESinkEnv } from '../utils/e2e-sink';
-import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
+import { BRAND, sentenceStart } from '../../../../packages/ui/src/brand/index.ts';
 
 const FROM = BRAND.email.from;
 
@@ -20,51 +20,51 @@ const CODE_MINUTES = CODE_TTL_SECONDS / 60;
 const COPY = {
 	en: {
 		codeSubject: 'Your code to add a passkey',
-		codePre: 'Enter this code to add a passkey to your Al Ummah Now account.',
-		codeIntro: 'Your role on Al Ummah Now needs a passkey. Enter this code on the page to confirm it is you, then add your passkey.',
+		codePre: `Enter this code to add a passkey to your ${BRAND.name.en} account.`,
+		codeIntro: `Your role on ${BRAND.name.en} needs a passkey. Enter this code on the page to confirm it is you, then add your passkey.`,
 		codeLabel: 'Your code',
 		codeHint: `It works for ${formatNumber(CODE_MINUTES, 'en')} minutes.`,
 		codeReason: 'You got this email because someone asked to add a passkey to this account. If it was not you, change your password.',
 		addedSubject: 'A passkey was added to your account',
 		addedPre: 'A new passkey can now sign in to your account.',
-		added: (name: string) => `The passkey "${name}" was added to your Al Ummah Now account and can now sign in to it.`,
+		added: (name: string) => `The passkey "${name}" was added to your ${BRAND.name.en} account and can now sign in to it.`,
 		removedSubject: 'A passkey was removed from your account',
 		removedPre: 'A passkey can no longer sign in to your account.',
 		removed: (name: string, byAdmin: boolean) =>
-			byAdmin ? `An Al Ummah Now admin removed the passkey "${name}" from your account.` : `The passkey "${name}" was removed from your Al Ummah Now account.`,
+			byAdmin ? `${sentenceStart(BRAND.nameWithArticle.en)} admin removed the passkey "${name}" from your account.` : `The passkey "${name}" was removed from your ${BRAND.name.en} account.`,
 		notMe: 'If this was not you, review your passkeys and change your password now.',
 		review: 'Review your passkeys',
 		noticeReason: 'You got this email because the passkeys of your account changed.',
-		linkSubject: 'Set up a passkey for your Al Ummah Now account',
+		linkSubject: `Set up a passkey for your ${BRAND.name.en} account`,
 		linkPre: 'An admin sent you a link to set up a passkey.',
-		link: 'An Al Ummah Now admin sent you this link so you can add a passkey to your account. Sign in, then add your passkey.',
+		link: `${sentenceStart(BRAND.nameWithArticle.en)} admin sent you this link so you can add a passkey to your account. Sign in, then add your passkey.`,
 		linkButton: 'Set up a passkey',
 		linkExpires: (d: string) => `This link works once, until ${d}.`,
-		linkReason: 'You got this email because an Al Ummah Now admin sent you a passkey setup link. If you were not expecting it, ignore it and tell us.',
+		linkReason: `You got this email because ${BRAND.nameWithArticle.en} admin sent you a passkey setup link. If you were not expecting it, ignore it and tell us.`,
 	},
 	ar: {
 		codeSubject: 'رمز إضافة مفتاح مرور',
-		codePre: 'أدخل هذا الرمز لإضافة مفتاح مرور إلى حسابك في الأمة الآن.',
-		codeIntro: 'يحتاج دورك في الأمة الآن إلى مفتاح مرور. أدخل هذا الرمز في الصفحة لتأكيد هويتك، ثم أضف مفتاح المرور.',
+		codePre: `أدخل هذا الرمز لإضافة مفتاح مرور إلى حسابك في ${BRAND.name.ar}.`,
+		codeIntro: `يحتاج دورك في ${BRAND.name.ar} إلى مفتاح مرور. أدخل هذا الرمز في الصفحة لتأكيد هويتك، ثم أضف مفتاح المرور.`,
 		codeLabel: 'رمزك',
 		codeHint: `يعمل لمدة ${formatNumber(CODE_MINUTES, 'ar')} دقيقة.`,
 		codeReason: 'وصلتك هذه الرسالة لأن أحدًا طلب إضافة مفتاح مرور إلى هذا الحساب. إن لم تكن أنت، فغيّر كلمة المرور.',
 		addedSubject: 'أُضيف مفتاح مرور إلى حسابك',
 		addedPre: 'يمكن لمفتاح مرور جديد الآن تسجيل الدخول إلى حسابك.',
-		added: (name: string) => `أُضيف مفتاح المرور «${name}» إلى حسابك في الأمة الآن، ويمكنه الآن تسجيل الدخول إليه.`,
+		added: (name: string) => `أُضيف مفتاح المرور «${name}» إلى حسابك في ${BRAND.name.ar}، ويمكنه الآن تسجيل الدخول إليه.`,
 		removedSubject: 'أُزيل مفتاح مرور من حسابك',
 		removedPre: 'لم يعد بإمكان مفتاح مرور تسجيل الدخول إلى حسابك.',
 		removed: (name: string, byAdmin: boolean) =>
-			byAdmin ? `أزال أحد مشرفي الأمة الآن مفتاح المرور «${name}» من حسابك.` : `أُزيل مفتاح المرور «${name}» من حسابك في الأمة الآن.`,
+			byAdmin ? `أزال أحد مشرفي ${BRAND.name.ar} مفتاح المرور «${name}» من حسابك.` : `أُزيل مفتاح المرور «${name}» من حسابك في ${BRAND.name.ar}.`,
 		notMe: 'إن لم تكن أنت، فراجع مفاتيح المرور وغيّر كلمة المرور الآن.',
 		review: 'مراجعة مفاتيح المرور',
 		noticeReason: 'وصلتك هذه الرسالة لأن مفاتيح المرور في حسابك تغيّرت.',
-		linkSubject: 'إعداد مفتاح مرور لحسابك في الأمة الآن',
+		linkSubject: `إعداد مفتاح مرور لحسابك في ${BRAND.name.ar}`,
 		linkPre: 'أرسل إليك أحد المشرفين رابطًا لإعداد مفتاح مرور.',
-		link: 'أرسل إليك أحد مشرفي الأمة الآن هذا الرابط لتضيف مفتاح مرور إلى حسابك. سجّل الدخول، ثم أضف مفتاح المرور.',
+		link: `أرسل إليك أحد مشرفي ${BRAND.name.ar} هذا الرابط لتضيف مفتاح مرور إلى حسابك. سجّل الدخول، ثم أضف مفتاح المرور.`,
 		linkButton: 'إعداد مفتاح مرور',
 		linkExpires: (d: string) => `يعمل هذا الرابط مرة واحدة حتى ${d}.`,
-		linkReason: 'وصلتك هذه الرسالة لأن أحد مشرفي الأمة الآن أرسل إليك رابط إعداد مفتاح مرور. إن لم تكن تتوقعه، فتجاهله وأخبرنا.',
+		linkReason: `وصلتك هذه الرسالة لأن أحد مشرفي ${BRAND.name.ar} أرسل إليك رابط إعداد مفتاح مرور. إن لم تكن تتوقعه، فتجاهله وأخبرنا.`,
 	},
 } as const;
 

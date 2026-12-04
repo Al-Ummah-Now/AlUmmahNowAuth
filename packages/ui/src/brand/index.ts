@@ -8,3 +8,6 @@ import type { Brand } from './types.ts';
 export type { Brand, LocalizedText } from './types.ts';
 
 export const BRAND: Brand = ALUMMAHNOW_BRAND;
+
+/** "an Al Ummah Now admin" at the start of a sentence: "An Al Ummah Now admin". */
+export const sentenceStart = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
