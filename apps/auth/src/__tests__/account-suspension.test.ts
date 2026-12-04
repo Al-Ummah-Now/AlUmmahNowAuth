@@ -147,7 +147,9 @@ describe('suspended accounts get no tokens (#662)', () => {
 		const html = await res.text();
 		expect(html).toContain('This account is suspended');
 		expect(html).toMatch(/<html[^>]* lang="en"[^>]* dir="ltr"/);
-		expect(html).not.toMatch(/server_error|stack|Error:/);
+		// Check only the body so CSS comments inside <head><style> (e.g. "sans stack") do not trip the stack-trace guard
+		const body = html.slice(html.indexOf('<body'));
+		expect(body).not.toMatch(/server_error|stack|Error:/);
 		// The themed sign-in Layout (same frame as the sign-in pages), not escaped markup
 		expect(html).toContain('data-page="account-suspended"');
 		expect(html).toContain('data-component="button"');
