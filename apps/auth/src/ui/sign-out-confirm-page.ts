@@ -10,19 +10,20 @@
  */
 import { html } from 'hono/html';
 import { Layout } from '@al-ummah-now/openauth/ui/base';
+import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
 
 type Locale = 'en' | 'ar';
 
 const COPY: Record<Locale, { title: string; message: string; signOut: string; stay: string }> = {
 	en: {
-		title: 'Sign out of Al Ummah Now?',
-		message: 'You will be signed out of every Al Ummah Now app on this browser.',
+		title: `Sign out of ${BRAND.name.en}?`,
+		message: `You will be signed out of every ${BRAND.name.en} app on this browser.`,
 		signOut: 'Sign out',
 		stay: 'Stay signed in',
 	},
 	ar: {
-		title: 'تسجيل الخروج من الأمة الآن؟',
-		message: 'سيتم تسجيل خروجك من كل تطبيقات الأمة الآن على هذا المتصفح.',
+		title: `تسجيل الخروج من ${BRAND.name.ar}؟`,
+		message: `سيتم تسجيل خروجك من كل تطبيقات ${BRAND.name.ar} على هذا المتصفح.`,
 		signOut: 'تسجيل الخروج',
 		stay: 'البقاء مسجلاً',
 	},

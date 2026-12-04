@@ -45,6 +45,8 @@ export interface Brand {
 	name: LocalizedText;
 	/** The name after an English indefinite article, for "… admin" ("an Al Ummah Now", "a Hamza Labs"). */
 	nameWithArticle: { en: string };
+	/** The Arabic name after the preposition لـ ("صيانة لأمة الآن"). */
+	nameWithLam: { ar: string };
 	/** Public site: the email footer link and logo. */
 	site: { url: string; emailLogoUrl: string };
 	/** Used in file names people download (e.g. "<slug>-account.json"). */
