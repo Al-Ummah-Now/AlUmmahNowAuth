@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { env, createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import worker from '../index';
+import { ALUMMAHNOW_BRAND } from '../../../../packages/ui/src/brand/default/brand.ts';
 import { deepHealth } from '../health';
 
 const baseEnv = () => env as unknown as Env & Record<string, unknown>;
@@ -54,6 +55,13 @@ describe('deepHealth', () => {
       expect(report.status).toBe('degraded');
       expect(report.checks.errorReporting).toBe(false);
     }
+  });
+
+  it('skips errorReporting when the brand disables errorsIngest', async () => {
+    const whiteLabel = { ...ALUMMAHNOW_BRAND, services: { ...ALUMMAHNOW_BRAND.services, errorsIngest: false } };
+    const report = await deepHealth(deployedEnv({ ERRORS_INGEST_URL: undefined, INTERNAL_API_KEY: undefined }), whiteLabel);
+    expect(report.status).toBe('ok');
+    expect(report.checks.errorReporting).toBe(true);
   });
 
   it('is degraded when a password rate-limit binding is missing (AU-2)', async () => {

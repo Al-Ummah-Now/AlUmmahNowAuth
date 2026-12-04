@@ -53,6 +53,7 @@ import { fetchAuthTheme } from './theme';
 import { APP_ICONS as PROFILE_ICONS } from '../../../packages/ui/src/app-icons/profile.generated.ts';
 import { iconServer } from '../../../packages/ui/src/app-icons/serve.ts';
 import { NAV_ICONS } from '../../../packages/ui/src/nav/aun-nav-icons.generated.ts';
+import { brandIconOverrides } from '../../../packages/ui/src/nav/brand-logo.ts';
 import { applyLogLevel } from '../../../packages/ui/src/log-level.ts';
 import { readOAuthCallback } from '../../../packages/ui/src/oauth-callback.ts';
 import { protectDocument } from '../../../packages/ui/src/document-security.ts';
@@ -64,7 +65,7 @@ import { streetResponse } from '../../../packages/ui/src/fanous-street/index.ts'
 
 /** Account's tab and app icons (the owner's account lantern, cropped and downscaled by AlUmmahNow packages/app-icons). */
 // and the account menu's app icons (every app's favicon, /aun-nav/icons/<id>.webp; never inlined in the CSS)
-const serveIcon = iconServer({ ...PROFILE_ICONS, ...NAV_ICONS });
+const serveIcon = iconServer({ ...PROFILE_ICONS, ...NAV_ICONS, ...brandIconOverrides() });
 
 const PROFILE_CLIENT_ID = BRAND.clients.profile;
 

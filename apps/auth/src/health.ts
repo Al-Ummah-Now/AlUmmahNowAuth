@@ -6,6 +6,7 @@
  * when a user tried it. Reports pass/fail booleans plus the environment name and
  * issuer (already public via /.well-known metadata); never secret values or errors.
  */
+import { BRAND, type Brand } from '../../../packages/ui/src/brand/index.ts';
 import { isProfileKey } from './birth-date/key';
 import { logger } from './logger';
 
@@ -64,7 +65,7 @@ export interface DeepHealth {
 	checks: Record<string, boolean>;
 }
 
-export async function deepHealth(env: Env): Promise<DeepHealth> {
+export async function deepHealth(env: Env, brand: Brand = BRAND): Promise<DeepHealth> {
 	const raw = env as unknown as Record<string, unknown>;
 	const issuer = typeof env.OPENAUTH_ISSUER === 'string' ? env.OPENAUTH_ISSUER : null;
 	const environment = typeof env.ENVIRONMENT === 'string' ? env.ENVIRONMENT : null;
@@ -102,7 +103,7 @@ export async function deepHealth(env: Env): Promise<DeepHealth> {
 		[
 			'errorReporting',
 			probe('errorReporting', async () => {
-				if (environment === 'development') return true;
+				if (environment === 'development' || !brand.services.errorsIngest) return true;
 				return typeof raw.ERRORS_INGEST_URL === 'string' && raw.ERRORS_INGEST_URL.startsWith('https://') && (await secretResolves(raw.INTERNAL_API_KEY));
 			}),
 		],
