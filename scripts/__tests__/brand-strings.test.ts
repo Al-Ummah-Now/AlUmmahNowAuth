@@ -31,6 +31,8 @@ describe('brand strings', () => {
 		expect(BRAND.email.support).toBe('support@alummahnow.net');
 		expect(BRAND.fileSlug).toBe('alummahnow');
 		expect(BRAND.name).toEqual({ en: 'Al Ummah Now', ar: 'الأمة الآن' });
+		expect(BRAND.nameWithArticle.en).toBe('an Al Ummah Now');
+		expect(BRAND.site).toEqual({ url: 'https://www.alummahnow.net', emailLogoUrl: 'https://www.alummahnow.net/brand/alummah-now-logo.png' });
 	});
 
 	it('the pattern catches every spelling', () => {

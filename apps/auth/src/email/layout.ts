@@ -1,4 +1,5 @@
 import { formatDate } from '../../../../packages/ui/src/format.ts';
+import { BRAND as PRODUCT } from '../../../../packages/ui/src/brand/index.ts';
 /**
  * The Al Ummah Now email design: one layout for every email the platform sends.
  *
@@ -78,13 +79,9 @@ export interface EmailThemeOverrides {
 	buttonRadius?: string;
 }
 
-/**
- * The owner's logo as is (AlUmmahNowUI public/brand/alummah-now-logo.png), served
- * from www and shown at 64 px. A 128 px copy (alummah-now-logo-email.png) ships
- * with the next www release; switch to it then (it is ~25 KB instead of ~1 MB).
- */
-export const EMAIL_LOGO_URL = 'https://www.alummahnow.net/brand/alummah-now-logo.png';
-export const SITE_URL = 'https://www.alummahnow.net';
+/** The brand's logo, shown at 64 px, and its public site (packages/ui/src/brand). */
+export const EMAIL_LOGO_URL = PRODUCT.site.emailLogoUrl;
+export const SITE_URL = PRODUCT.site.url;
 
 /** www's tokens (AlUmmahNowUI src/styles/global.css), as email-safe hex. */
 export const EMAIL_COLORS = {
@@ -130,10 +127,10 @@ const FONT = {
 	ar: "'Noto Naskh Arabic','Geeza Pro','Segoe UI',Tahoma,Arial,sans-serif",
 } as const;
 
-const BRAND = { en: 'Al Ummah Now', ar: 'الأمة الآن' } as const;
+const BRAND = PRODUCT.name;
 const FOOTER = {
-	en: { visit: 'Visit Al Ummah Now', auto: 'This is an automated message.' },
-	ar: { visit: 'زيارة الأمة الآن', auto: 'هذه رسالة آلية.' },
+	en: { visit: `Visit ${PRODUCT.name.en}`, auto: 'This is an automated message.' },
+	ar: { visit: `زيارة ${PRODUCT.name.ar}`, auto: 'هذه رسالة آلية.' },
 } as const;
 
 export function escapeHtml(value: string): string {
