@@ -43,8 +43,9 @@ import { sessionSecretUsable } from '../utils/session-secret';
 import { createLoginSuccessEvent } from '../audit-events';
 import { getAuditEmitter } from '../audit-emitter';
 import type { Theme } from '@al-ummah-now/openauth/ui/theme';
+import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
 
-const INVITE_FROM = 'Al Ummah Now <login@alummahnow.net>';
+const INVITE_FROM = BRAND.email.from;
 const JSON_HEADERS = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };
 
 function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {

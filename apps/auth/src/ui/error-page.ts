@@ -16,6 +16,7 @@ import { formatNumber } from '../../../../packages/ui/src/format.ts';
 import { signInFavicon } from '../themes/favicon.ts';
 import { ERROR_PAGE_CSS } from './error-page-css.vendored.ts';
 import { finishThemedResponse, signInHeaderFor } from '../themes/pages.ts';
+import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
 
 type ErrorLocale = 'en' | 'ar';
 export type AuthErrorKind = 'notFound' | 'server' | 'unavailable';
@@ -219,7 +220,7 @@ async function renderFamilyPage(o: RenderOptions): Promise<Response> {
  */
 export function contactHref(url: URL, locale: ErrorLocale, reference?: string): string {
 	if (!url.hostname.startsWith('auth.')) {
-		return `mailto:support@alummahnow.net${reference ? `?subject=${encodeURIComponent(reference)}` : ''}`;
+		return `mailto:${BRAND.email.support}${reference ? `?subject=${encodeURIComponent(reference)}` : ''}`;
 	}
 	const base = `${url.protocol}//videos.${url.hostname.slice('auth.'.length)}/${locale}/contact`;
 	return reference ? `${base}?ref=${encodeURIComponent(reference)}` : base;

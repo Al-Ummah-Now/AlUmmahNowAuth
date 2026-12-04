@@ -29,6 +29,7 @@ import { logger } from '../logger';
 import { revokeUser } from '../revocation/revocation-list';
 import { parseAccessTtl } from '../revocation/token-gate';
 import { deleteBirthDate, readBirthDate, type BirthDateEnv, type StoredBirthDate } from '../birth-date/store';
+import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
 
 export const REAUTH_MAX_AGE_SECONDS = 600;
 const AUDIT_EXPORT_LIMIT = 1000;
@@ -346,7 +347,7 @@ export async function handleAccountExport(request: Request, env: Env): Promise<R
 		passkeys: passkeys.results,
 		birthDate: birthDate?.birthDate ?? null,
 	};
-	return json(body, 200, { 'Content-Disposition': 'attachment; filename="alummahnow-account.json"' });
+	return json(body, 200, { 'Content-Disposition': `attachment; filename="${BRAND.fileSlug}-account.json"` });
 }
 
 /** The name fields a user may set on their own Auth record (the platform's name rule reads them). */
