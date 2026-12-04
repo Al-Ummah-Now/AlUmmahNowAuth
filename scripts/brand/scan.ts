@@ -17,8 +17,8 @@ import { fileURLToPath } from 'node:url';
 export const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 export const BASELINE_FILE = join(ROOT, 'scripts/brand/baseline.json');
 
-/** The default brand's own folder: the one place these strings belong. */
-const BRAND_HOME = 'packages/ui/src/brand/default/';
+/** The brand folder: the default brand and the docs of the Brand type are where these strings belong. */
+const BRAND_HOME = 'packages/ui/src/brand/';
 /** Product source: what a deployment ships. Tests, docs, migrations and scripts are checked separately later. */
 const SOURCE = /^(apps\/[^/]+\/(src|app)\/|packages\/[^/]+\/src\/)/;
 const SKIP = /(\.test\.[cm]?[jt]sx?$|\/__tests__\/|\.md$|\.(png|ico|webp|jpe?g|woff2?|ttf)$)/;
