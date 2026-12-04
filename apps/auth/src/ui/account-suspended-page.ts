@@ -16,13 +16,13 @@ const COPY: Record<Locale, { title: string; message: string; support: string; ba
 		title: 'This account is suspended',
 		message: "You can't sign in to this account right now.",
 		support: 'If you think this is a mistake, contact us at',
-		back: 'Back to Al Ummah Now',
+		back: `Back to ${BRAND.name.en}`,
 	},
 	ar: {
 		title: 'هذا الحساب موقوف',
 		message: 'لا يمكنك تسجيل الدخول إلى هذا الحساب حاليًا.',
 		support: 'إذا كنت تعتقد أن هذا خطأ، تواصل معنا على',
-		back: 'العودة إلى الأمة الآن',
+		back: `العودة إلى ${BRAND.name.ar}`,
 	},
 };
 

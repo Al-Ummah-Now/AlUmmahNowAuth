@@ -22,8 +22,8 @@ const BRAND_HOME = 'packages/ui/src/brand/';
 /** Product source: what a deployment ships. Tests, docs, migrations and scripts are checked separately later. */
 const SOURCE = /^(apps\/[^/]+\/(src|app)\/|packages\/[^/]+\/src\/)/;
 const SKIP = /(\.test\.[cm]?[jt]sx?$|\/__tests__\/|\.md$|\.(png|ico|webp|jpe?g|woff2?|ttf)$)/;
-/** "Al Ummah Now", "AlUmmahNow", "alummahnow.net", "al-ummah-now", and the Arabic name. The @al-ummah-now package scope is a code name, not brand. */
-export const BRAND_PATTERN = /(?<!@)al[\s_-]?ummah[\s_-]?now|الأمة الآن/gi;
+/** "Al Ummah Now", "AlUmmahNow", "alummahnow.net", "al-ummah-now", and the Arabic name (with or without its article). The @al-ummah-now package scope is a code name, not brand. */
+export const BRAND_PATTERN = /(?<!@)al[\s_-]?ummah[\s_-]?now|أمة الآن/gi;
 
 export function sourceFiles(): string[] {
 	const out = execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });

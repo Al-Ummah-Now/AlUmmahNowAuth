@@ -32,6 +32,7 @@ describe('brand strings', () => {
 		expect(BRAND.fileSlug).toBe('alummahnow');
 		expect(BRAND.name).toEqual({ en: 'Al Ummah Now', ar: 'الأمة الآن' });
 		expect(BRAND.nameWithArticle.en).toBe('an Al Ummah Now');
+		expect(BRAND.nameWithLam.ar).toBe('لأمة الآن');
 		expect(BRAND.theme.defaultThemeId).toBe('fawanees');
 		expect(BRAND.theme.email.header).toBe('#0b3443');
 		expect(BRAND.theme.email.lantern).toBe('#f5a443');
@@ -39,7 +40,7 @@ describe('brand strings', () => {
 	});
 
 	it('the pattern catches every spelling', () => {
-		for (const s of ['Al Ummah Now', 'AlUmmahNow', 'alummahnow.net', 'al-ummah-now', 'الأمة الآن']) {
+		for (const s of ['Al Ummah Now', 'AlUmmahNow', 'alummahnow.net', 'al-ummah-now', 'الأمة الآن', 'لأمة الآن']) {
 			expect(s.match(BRAND_PATTERN)?.length, s).toBe(1);
 		}
 		expect('@al-ummah-now/openauth'.match(BRAND_PATTERN)).toBeNull();

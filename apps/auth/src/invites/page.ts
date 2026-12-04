@@ -20,13 +20,14 @@
 import { html, raw } from 'hono/html';
 import { Layout } from '@al-ummah-now/openauth/ui/base';
 import type { Theme } from '@al-ummah-now/openauth/ui/theme';
+import { BRAND, sentenceStart } from '../../../../packages/ui/src/brand/index.ts';
 
 export type Locale = 'en' | 'ar';
 
 const COPY = {
 	en: {
 		readyTitle: 'Your account is ready',
-		ready: (email: string) => `An Al Ummah Now admin set up an account for ${email}, with everything ready for you.`,
+		ready: (email: string) => `${sentenceStart(BRAND.nameWithArticle.en)} admin set up an account for ${email}, with everything ready for you.`,
 		readyHow: 'Continue to sign in. You don’t need a password: this link from your inbox is enough.',
 		continue: 'Continue',
 		signedInTitle: 'You’re signed in',
@@ -50,13 +51,13 @@ const COPY = {
 		active: (email: string) => `This link has already been used. Your account ${email} is ready: sign in to continue.`,
 		signIn: 'Sign in',
 		withdrawnTitle: 'This invite was withdrawn',
-		withdrawn: 'The invite this link belongs to is no longer available. If you think this is a mistake, contact the person who invited you or the Al Ummah Now team.',
+		withdrawn: `The invite this link belongs to is no longer available. If you think this is a mistake, contact the person who invited you or the ${BRAND.name.en} team.`,
 		unknownTitle: 'We can’t use this link',
 		unknown: 'This link may have been used already, or the invite may have been withdrawn. If your account is set up, sign in. If it isn’t, enter the email address the invite was sent to and we’ll email you a new link.',
 		emailLabel: 'Email address',
 		invalidEmail: 'Enter a valid email address.',
-		requested: 'If an invite is waiting for that address, we’ve emailed it a new link. It works once. If nothing arrives in a few minutes, contact the person who invited you or the Al Ummah Now team.',
-		home: 'Go to Al Ummah Now',
+		requested: `If an invite is waiting for that address, we’ve emailed it a new link. It works once. If nothing arrives in a few minutes, contact the person who invited you or the ${BRAND.name.en} team.`,
+		home: `Go to ${BRAND.name.en}`,
 		busyTitle: 'Too many tries',
 		busy: 'Wait a minute, then open the link again.',
 		passkeyTitle: 'Sign in faster next time',
@@ -65,7 +66,7 @@ const COPY = {
 	},
 	ar: {
 		readyTitle: 'حسابك جاهز',
-		ready: (email: string) => `أعدّ أحد مشرفي الأمة الآن حسابًا للبريد ${email}، وكل شيء جاهز لك.`,
+		ready: (email: string) => `أعدّ أحد مشرفي ${BRAND.name.ar} حسابًا للبريد ${email}، وكل شيء جاهز لك.`,
 		readyHow: 'تابع لتسجيل الدخول. لا تحتاج إلى كلمة مرور: يكفي هذا الرابط الذي وصلك في بريدك.',
 		continue: 'متابعة',
 		signedInTitle: 'أنت مسجّل الدخول',
@@ -89,13 +90,13 @@ const COPY = {
 		active: (email: string) => `استُخدم هذا الرابط من قبل. حسابك ${email} جاهز: سجّل الدخول للمتابعة.`,
 		signIn: 'تسجيل الدخول',
 		withdrawnTitle: 'سُحبت هذه الدعوة',
-		withdrawn: 'لم تعد الدعوة التي يتبع لها هذا الرابط متاحة. إن كنت ترى أن هذا خطأ، فتواصل مع من دعاك أو مع فريق الأمة الآن.',
+		withdrawn: `لم تعد الدعوة التي يتبع لها هذا الرابط متاحة. إن كنت ترى أن هذا خطأ، فتواصل مع من دعاك أو مع فريق ${BRAND.name.ar}.`,
 		unknownTitle: 'لا يمكننا استخدام هذا الرابط',
 		unknown: 'ربما استُخدم هذا الرابط من قبل، أو سُحبت الدعوة. إن كان حسابك مُعدًّا فسجّل الدخول، وإلا فأدخل البريد الذي أُرسلت إليه الدعوة وسنرسل إليك رابطًا جديدًا.',
 		emailLabel: 'البريد الإلكتروني',
 		invalidEmail: 'أدخل بريدًا إلكترونيًا صحيحًا.',
-		requested: 'إن كانت هناك دعوة بانتظار هذا البريد، فقد أرسلنا إليه رابطًا جديدًا. يعمل مرة واحدة. إن لم يصلك شيء خلال دقائق، فتواصل مع من دعاك أو مع فريق الأمة الآن.',
-		home: 'الانتقال إلى الأمة الآن',
+		requested: `إن كانت هناك دعوة بانتظار هذا البريد، فقد أرسلنا إليه رابطًا جديدًا. يعمل مرة واحدة. إن لم يصلك شيء خلال دقائق، فتواصل مع من دعاك أو مع فريق ${BRAND.name.ar}.`,
+		home: `الانتقال إلى ${BRAND.name.ar}`,
 		busyTitle: 'محاولات كثيرة',
 		busy: 'انتظر دقيقة ثم افتح الرابط مرة أخرى.',
 		passkeyTitle: 'سجّل الدخول أسرع في المرة القادمة',

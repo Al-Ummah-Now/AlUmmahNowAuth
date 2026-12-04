@@ -5,6 +5,7 @@ export const ALUMMAHNOW_BRAND: Brand = {
 	id: 'alummahnow',
 	name: { en: 'Al Ummah Now', ar: 'الأمة الآن' },
 	nameWithArticle: { en: 'an Al Ummah Now' },
+	nameWithLam: { ar: 'لأمة الآن' },
 	site: {
 		url: 'https://www.alummahnow.net',
 		// The owner's logo as is (AlUmmahNowUI public/brand/alummah-now-logo.png), served from www
