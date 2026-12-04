@@ -54,7 +54,10 @@ The baseline only shrinks. Each brand PR moves one area into the brand and lower
 4. Hosts (done, `BRAND.hosts`): host checks, tenant host map, platform/site host lists, discovery docs
    link, CSP font CDN, E2E domain, app launcher URLs, videos API and agent resources. Native app ids are
    client ids, so they move with step 5.
-5. Clients and roles: fixed client-id lists and seed data become brand data.
+5. Clients and roles (done, `BRAND.clients`, `BRAND.roles`, `scripts/brand/d1-bootstrap.ts`):
+   fixed client-id lists (profile, admin, confidential, PKCE, admin-native, native passkey, age band),
+   staff roles, localized role labels/descriptions, and clean brand D1 bootstrap from the DDL snapshot
+   without Al Ummah Now seed data.
 6. Links to Al Ummah Now services (errors ingest, sites registry, videos erase, front-channel logout,
    invites) become optional brand settings.
 7. Brand swap at build time: a deployment points `BRAND` at its own brand module.

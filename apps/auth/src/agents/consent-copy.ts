@@ -2,6 +2,7 @@
  * Consent screen copy (wiki AUN-AGENTS §7.2, en + ar). Arabic uses «مرئي / مرئيات»; numbers go
  * through packages/ui/src/format.ts (`fill`), never typed into the copy.
  */
+import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
 import { fill } from '../../../../packages/ui/src/format.ts';
 
 export type Lang = 'en' | 'ar';
@@ -9,12 +10,12 @@ export type Lang = 'en' | 'ar';
 export const CONSENT_COPY = {
 	en: {
 		title: 'Allow {clientName} to use your account?',
-		intro: '{clientName} is asking to act for you on Al Ummah Now.',
+		intro: `{clientName} is asking to act for you on ${BRAND.name.en}.`,
 		domainLabel: 'App domain',
 		redirectLabel: 'Sends you back to',
 		signedInAs: 'Signed in as',
 		wants: 'It will be able to:',
-		unknownWarning: '"{clientName}" is not an Al Ummah Now app. Verify its domain ({domain}) before granting access.',
+		unknownWarning: `"{clientName}" is not ${BRAND.nameWithArticle.en} app. Verify its domain ({domain}) before granting access.`,
 		loopbackWarning: 'This app redirects to your local computer ({host}). Approve only if you started this sign-in.',
 		reviewNote: 'Uploads still go through the same review as uploads in Studio. You can disconnect this app at any time in your account settings.',
 		allow: 'Allow',
@@ -23,12 +24,12 @@ export const CONSENT_COPY = {
 	},
 	ar: {
 		title: 'هل تسمح لـ«{clientName}» باستخدام حسابك؟',
-		intro: 'يطلب «{clientName}» التصرف نيابةً عنك على الأمة الآن.',
+		intro: `يطلب «{clientName}» التصرف نيابةً عنك على ${BRAND.name.ar}.`,
 		domainLabel: 'نطاق التطبيق',
 		redirectLabel: 'يعيدك إلى',
 		signedInAs: 'مسجّل الدخول باسم',
 		wants: 'سيتمكن من:',
-		unknownWarning: '«{clientName}» ليس تطبيقًا من الأمة الآن. تحقّق من نطاقه ({domain}) قبل منح الصلاحية.',
+		unknownWarning: `«{clientName}» ليس تطبيقًا من ${BRAND.name.ar}. تحقّق من نطاقه ({domain}) قبل منح الصلاحية.`,
 		loopbackWarning: 'يعيد هذا التطبيق التوجيه إلى جهازك المحلي ({host}). لا توافق إلا إذا بدأت تسجيل الدخول بنفسك.',
 		reviewNote: 'تخضع عمليات الرفع للمراجعة نفسها المطبّقة على الرفع من الاستوديو. يمكنك فصل هذا التطبيق في أي وقت من إعدادات حسابك.',
 		allow: 'السماح',

@@ -1,8 +1,8 @@
 // Configuration for the admin app
 import { BRAND } from "../../../../packages/ui/src/brand/index.ts";
 
-// Default client ID (can be overridden via OAUTH_CLIENT_ID env var)
-const DEFAULT_CLIENT_ID = "1448ed27-39a6-417d-b4c8-07f881e81269";
+// Default client ID (can be overridden via ADMIN_CLIENT_ID / OAUTH_CLIENT_ID env var)
+const DEFAULT_CLIENT_ID = BRAND.clients.admin;
 
 export const config = {
   // OAuth client configuration

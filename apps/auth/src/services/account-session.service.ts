@@ -10,6 +10,7 @@
  * Timestamps are stored as INTEGER (Unix epoch milliseconds).
  */
 
+import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
 import type { AccountSession } from '../types/sessions';
 import { parseUserAgent } from '../utils/user-agent';
 
@@ -121,7 +122,7 @@ export class AccountSessionService {
 				now,
 				expiresAt,
 				params.refreshToken || '',
-				params.clientId || '109a1087-6626-40f7-8a7f-7f42f83f4f30',
+				params.clientId || BRAND.clients.profile,
 				params.subjectType || 'user',
 				params.subjectProperties ? JSON.stringify(params.subjectProperties) : '{}'
 			)

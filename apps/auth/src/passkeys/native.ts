@@ -15,6 +15,7 @@
 import { registrationOptions, verifyRegistration, type RegisteredPasskey } from '@al-ummah-now/openauth/passkey';
 import type { NativePasskeyOptions } from '@al-ummah-now/openauth/native-passkey';
 import { Storage, type StorageAdapter } from '@al-ummah-now/openauth/storage/storage';
+import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
 import { getAuditEmitter } from '../audit-emitter';
 import { AuditEventSeverity, AuditEventType, createAuditEvent } from '../audit-events';
 import { reportAuthError } from '../errors/report';
@@ -43,27 +44,11 @@ import {
 export const NATIVE_CHALLENGE_TTL_S = 120;
 
 /**
- * The public native clients that may use native passkeys: Studio and Admin on
- * every platform, QA and prod/stage ids (migrations 0013, 0036, 0039, 0040).
+ * The public native clients that may use native passkeys (BRAND.clients.nativePasskey).
  * Viewer and TV clients are not accepted. The row must also be enabled, have
  * no secret and `metadata.type = "native"`.
  */
-export const NATIVE_PASSKEY_CLIENT_IDS: ReadonlySet<string> = new Set([
-	// prod + stage
-	'6f8073c6-754b-4d63-bf80-0546214e0d62', // Studio (iOS / Android)
-	'950e2b3b-6353-4472-affe-7c1f57f4e6a4', // Studio (desktop)
-	'95adb86e-fdfb-4955-984b-347aa16a5023', // Admin (iOS)
-	'6a65d365-1352-4ffa-922f-4053d461ac3a', // Admin (macOS)
-	'288b80b9-ecc6-4927-8b5a-bded5aa00e55', // Admin (Windows)
-	'6634c4c9-a80d-4961-9427-d997349f8ea2', // Admin (Android)
-	// QA
-	'45364a42-21f4-4359-a76c-0a1e6615fd7b', // Studio (iOS / Android)
-	'29b4792a-caad-4814-a83f-4337bc6a1aeb', // Studio (desktop)
-	'77330b47-5747-4058-ba00-921e159f1ced', // Admin (iOS)
-	'1c230211-7b90-4d0a-be9d-3068ebd79d5b', // Admin (macOS)
-	'306b6f10-d9f0-4609-84a1-23c92da978e9', // Admin (Windows)
-	'5b44a4f7-d369-4d12-bc69-028d0276604a', // Admin (Android)
-]);
+export const NATIVE_PASSKEY_CLIENT_IDS: ReadonlySet<string> = new Set(BRAND.clients.nativePasskey);
 
 export interface NativeEnv extends RpEnv {
 	AUTH_DB: D1Database;
@@ -76,7 +61,7 @@ export interface NativeEnv extends RpEnv {
 
 /**
  * The client's native redirect: its first registered private-use-scheme
- * redirect (`alummahnow-studio://auth/callback`), the one the app sends at /token.
+ * redirect (`<app-scheme>://auth/callback`), the one the app sends at /token.
  */
 export function nativeRedirect(redirectUris: unknown): string | undefined {
 	if (!Array.isArray(redirectUris)) return undefined;

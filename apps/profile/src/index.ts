@@ -66,7 +66,7 @@ import { streetResponse } from '../../../packages/ui/src/fanous-street/index.ts'
 // and the account menu's app icons (every app's favicon, /aun-nav/icons/<id>.webp; never inlined in the CSS)
 const serveIcon = iconServer({ ...PROFILE_ICONS, ...NAV_ICONS });
 
-const PROFILE_CLIENT_ID = "109a1087-6626-40f7-8a7f-7f42f83f4f30";
+const PROFILE_CLIENT_ID = BRAND.clients.profile;
 
 // Define subjects matching the auth server
 const subjects = createSubjects({
