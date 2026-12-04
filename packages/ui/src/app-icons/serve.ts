@@ -36,7 +36,7 @@ export function faviconSvgPath(environment: string | undefined): string | null {
 	}
 }
 
-/** Environment from a host name (*.qa.alummahnow.net, *.stage.alummahnow.net), for apps without an env var. */
+/** Environment from a host name (*.qa.<zone>, *.stage.<zone>), for apps without an env var. */
 export function environmentOfHost(host: string): string {
 	if (/(^|\.)qa\./.test(host)) return 'qa';
 	if (/(^|\.)stage\./.test(host)) return 'stage';

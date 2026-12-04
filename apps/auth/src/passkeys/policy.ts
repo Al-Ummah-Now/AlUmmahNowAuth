@@ -13,6 +13,7 @@
  * accounts to keep using their password-based fixtures.
  */
 import { isRunUserEmail, RUN_USER_MARKER, runUsersEnabled, type RunUsersEnv } from '../utils/e2e-sink';
+import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
 import { getSetting, putSetting } from './store';
 
 export const STAFF_PASSKEYS_SETTING = 'staff_passkeys';
@@ -104,7 +105,8 @@ type PasskeyPolicyEnv = Omit<RunUsersEnv, 'AUTH_STORAGE'>;
 async function isProvisionedRunUser(db: D1Database, userId: string, env: PasskeyPolicyEnv): Promise<boolean> {
 	const deployment = env.ENVIRONMENT;
 	if (deployment !== 'qa' && deployment !== 'stage') return false;
-	if (env.OPENAUTH_ISSUER !== `https://auth.${deployment}.alummahnow.net`) return false;
+	const issuer = BRAND.hosts.auth.issuer[deployment];
+	if (!issuer || env.OPENAUTH_ISSUER !== issuer) return false;
 	if (!(await runUsersEnabled(env))) return false;
 
 	const marker = `$.${RUN_USER_MARKER}`;

@@ -1,3 +1,5 @@
+import { BRAND } from './brand/index.ts';
+
 /** Security headers shared by the account HTML pages, including error documents. */
 export function protectDocument(response: Response, connectTo?: URL): Response {
   if (!/^text\/html\b/i.test(response.headers.get('Content-Type') ?? '')) return response;
@@ -15,7 +17,7 @@ export function protectDocument(response: Response, connectTo?: URL): Response {
     "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com",
     "img-src 'self' data: https:",
-    "font-src 'self' https://fonts.gstatic.com https://cdn.alummahnow.net",
+    `font-src 'self' https://fonts.gstatic.com${BRAND.hosts.fontCdn ? ` ${BRAND.hosts.fontCdn}` : ''}`,
     `connect-src 'self' https://cloudflareinsights.com${connectSource}`,
   ].join('; '));
   headers.set('X-Content-Type-Options', 'nosniff');

@@ -12,6 +12,7 @@
  *   4. After `complete: true`, record it and call Auth `DELETE /account`. Auth's own row settles a lost answer.
  */
 import { redactLogValue } from '../../../packages/ui/src/log-redaction.ts';
+import { BRAND } from '../../../packages/ui/src/brand/index.ts';
 import type { AppEnv } from "./apps";
 import type { DeleteProgress, Leftover, StoredProgress } from "./delete-progress";
 
@@ -28,10 +29,11 @@ export const CONTINUATION_REAUTH_MAX_AGE_SECONDS = 570;
 export const DEFAULT_RETRY_AFTER_SECONDS = 300;
 const MAX_RETRY_AFTER_SECONDS = 3600;
 
+/** The brand's videos API per environment (BRAND.hosts.videosApi); null where it has none. */
 export const VIDEOS_API_URLS: Record<AppEnv, string | null> = {
-  production: "https://videos.api.alummahnow.net",
-  qa: "https://videos.api.qa.alummahnow.net",
-  stage: "https://videos.api.stage.alummahnow.net",
+  production: BRAND.hosts.videosApi?.production ?? null,
+  qa: BRAND.hosts.videosApi?.qa ?? null,
+  stage: BRAND.hosts.videosApi?.stage ?? null,
   local: "http://localhost:3086",
 };
 

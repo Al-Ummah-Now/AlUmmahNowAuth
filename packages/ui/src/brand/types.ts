@@ -38,6 +38,52 @@ export interface EmailPalette {
 	lantern: string;
 }
 
+/** The environments a brand deploys. Production always; stage and QA when the brand runs them. */
+export type BrandEnv = 'production' | 'stage' | 'qa';
+
+/** One URL per environment. An environment the brand does not run (or the service does not have) is left out. */
+export type PerEnv = { production: string } & Partial<Record<Exclude<BrandEnv, 'production'>, string>>;
+
+/** Apps of the brand that are not Auth's own: the account menu's launcher links to them. */
+export interface BrandApps {
+	/** The public website. */
+	www?: PerEnv;
+	/** The videos site (also where the error pages' "Contact us" goes). */
+	videos?: PerEnv;
+	/** The content management app. */
+	cms?: PerEnv;
+	/** The videos admin. */
+	contentAdmin?: PerEnv;
+}
+
+export interface BrandHosts {
+	/**
+	 * The zone every environment's hosts live in: `<app>.<zone>` in production, `<app>.<env>.<zone>`
+	 * on stage and QA (e.g. "alummahnow.net"). Known Host suffix, first-party Worker zone, debug hosts.
+	 */
+	zone: string;
+	/** Auth's own hosts: the issuer, the account hub (profile) and the accounts admin. */
+	auth: { issuer: PerEnv; profile: PerEnv; admin: PerEnv };
+	/** Domains the brand's own apps run on (apex, no dot): never a scholar site, and a referrer from them is "platform". */
+	platformDomains: string[];
+	/** Short-link domains: never a scholar site, and a referrer from them is "short_link". */
+	shortLinkDomains: string[];
+	/** The scholar-site zone: sites may live under it, and a referrer from it is "platform". */
+	siteZoneDomains: string[];
+	/** The email domain E2E test accounts use (no MX: codes go to the QA/stage sink). */
+	e2eEmailDomain: string;
+	/** Developer docs for the sign-in: `service_documentation` in discovery. Absent: not advertised. */
+	docs?: string;
+	/** The brand's font CDN origin, allowed in font-src. Absent: fonts come from the page and Google Fonts only. */
+	fontCdn?: string;
+	/** The brand's other apps, for the launcher. A brand without them leaves this empty. */
+	apps: BrandApps;
+	/** The videos API (account deletion erases there first; an agent resource). Absent: no such service. */
+	videosApi?: PerEnv;
+	/** The MCP gateway agents get tokens for (wiki AUN-AGENTS). Absent: no agent resources. */
+	agentMcp?: PerEnv;
+}
+
 export interface Brand {
 	/** Stable id, lowercase (e.g. "alummahnow"). */
 	id: string;
@@ -49,6 +95,8 @@ export interface Brand {
 	nameWithLam: { ar: string };
 	/** Public site: the email footer link and logo. */
 	site: { url: string; emailLogoUrl: string };
+	/** Hosts and host patterns: issuer, account hub, admin, owned domains and the brand's other services. */
+	hosts: BrandHosts;
 	/** Used in file names people download (e.g. "<slug>-account.json"). */
 	fileSlug: string;
 	/** The brand's look. The theme belongs to the brand: pages, profile, admin and email. */

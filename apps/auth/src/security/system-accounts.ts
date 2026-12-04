@@ -22,6 +22,7 @@ import {
 	isSystemUser,
 	isSystemUserId,
 } from '@al-ummah-now/openauth/user/system';
+import { BRAND, hostUnder } from '../../../../packages/ui/src/brand/index.ts';
 import { getAuditEmitter } from '../audit-emitter';
 import { AuditEventSeverity, AuditEventType } from '../audit-events';
 import { reportNeedsAction, type ErrorReportEnv } from '../errors/report';
@@ -66,11 +67,11 @@ export interface SystemAccountAttemptInput {
 
 export type SystemAccountEnv = ErrorReportEnv & { OPENAUTH_ISSUER?: string };
 
-/** The Auth admin's System accounts view, for the Errors page item (https on alummahnow.net only). */
+/** The Auth admin's System accounts view, for the Errors page item (https in the brand's zone only). */
 export function systemAccountsAdminUrl(issuer: string | undefined): string | undefined {
 	try {
 		const host = new URL(issuer ?? '').hostname;
-		if (host !== 'alummahnow.net' && !host.endsWith('.alummahnow.net')) return undefined;
+		if (!hostUnder(host, [BRAND.hosts.zone])) return undefined;
 		return `https://admin.${host}/users?view=system`;
 	} catch {
 		return undefined;

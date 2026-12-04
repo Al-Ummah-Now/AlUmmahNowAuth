@@ -3,6 +3,8 @@
  * shared-types request-origin.ts is the model; ingest validates this with scrubOrigin).
  * Classified from the request only: no IP, no User-Agent text, no URL, no cookie is kept.
  */
+import { BRAND, hostUnder } from '../../../../packages/ui/src/brand/index.ts';
+
 export interface AuthRequestOrigin {
 	surface: string;
 	app?: string;
@@ -62,8 +64,8 @@ export function requestOrigin(request: Request): AuthRequestOrigin | undefined {
 		} catch {
 			referrerHost = undefined;
 		}
-		const ours = referrerHost && /(^|\.)alummahnow\.(net|org|app|com)$/.test(referrerHost);
-		const source = !referrerHost ? 'direct' : /(^|\.)alummahnow\.link$/.test(referrerHost) ? 'short_link' : ours ? 'platform' : 'site';
+		const ours = referrerHost && hostUnder(referrerHost, [...BRAND.hosts.platformDomains, ...BRAND.hosts.siteZoneDomains]);
+		const source = !referrerHost ? 'direct' : hostUnder(referrerHost, BRAND.hosts.shortLinkDomains) ? 'short_link' : ours ? 'platform' : 'site';
 		const cf = (request as { cf?: { country?: unknown } }).cf;
 		const country = typeof cf?.country === 'string' && /^[A-Z]{2}$/.test(cf.country) && cf.country !== 'XX' ? cf.country : undefined;
 		return {

@@ -28,6 +28,7 @@ import { DeletionStore } from '../deletions/store';
 import { logger } from '../logger';
 import { e2eAccountKind } from '../utils/e2e-accounts';
 import { RUN_USER_MARKER } from '../utils/e2e-sink';
+import { BRAND, urlHostname } from '../../../../packages/ui/src/brand/index.ts';
 
 export const SCAN_PAGE = 200;
 export const DELETE_PER_CALL = 10;
@@ -35,7 +36,8 @@ export const DELETE_PER_CALL = 10;
 export const MAX_PARALLEL = 5;
 export const QA_DATABASE = 'al-ummah-now-d1-qa';
 export const DISPOSABLE_FLAG = 'enabled';
-const QA_HOST = 'auth.qa.alummahnow.net';
+/** The brand's QA issuer host; a brand without QA has none, and nothing here runs. */
+const QA_HOST = urlHostname(BRAND.hosts.auth.issuer.qa);
 const HOUR = 60 * 60 * 1000;
 
 export interface DisposableEnv {
@@ -47,7 +49,7 @@ export interface DisposableEnv {
 
 /** Every sign that this is QA, ending with the database's own name. */
 export async function isQaDatabase(env: DisposableEnv, host: string): Promise<boolean> {
-	if (env.ENVIRONMENT !== 'qa') return false;
+	if (env.ENVIRONMENT !== 'qa' || !QA_HOST) return false;
 	if (env.OPENAUTH_ISSUER !== `https://${QA_HOST}`) return false;
 	if (host !== QA_HOST) return false;
 	if (env.E2E_DISPOSABLE_DELETE !== DISPOSABLE_FLAG) return false;

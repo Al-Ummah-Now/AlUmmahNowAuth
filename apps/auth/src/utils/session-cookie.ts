@@ -25,7 +25,7 @@ interface SessionCookieOptions {
  * The Secure flag is always required when using SameSite=None.
  *
  * @param token - Browser session token
- * @param domain - Optional custom domain for the cookie (e.g., '.alummahnow.net' for sharing across subdomains)
+ * @param domain - Optional custom domain for the cookie (e.g., '.<brand zone>' for sharing across subdomains)
  * @returns Cookie header value
  *
  * @example

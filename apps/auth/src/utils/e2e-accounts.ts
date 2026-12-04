@@ -6,9 +6,9 @@
  * Anything not recognised is kept. The kept addresses were collected from the specs, seeds and
  * scripts of every repository on 2026-11-23.
  */
-import { isRunUserEmail } from './e2e-sink';
+import { E2E_EMAIL_DOMAIN, isRunUserEmail } from './e2e-sink';
 
-export const E2E_DOMAIN = '@e2e.alummahnow.net';
+export const E2E_DOMAIN = `@${E2E_EMAIL_DOMAIN}`;
 
 /** Seeded or shared accounts, by the part before the @. */
 const KEPT_NAMES: ReadonlySet<string> = new Set([

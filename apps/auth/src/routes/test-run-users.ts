@@ -8,7 +8,7 @@
  *                                        time. Reads only, returns no address
  *   POST /test/run-users/disposable      QA's cleanup of old test accounts (test-disposable-users.ts)
  *
- * Every CI E2E run registers its own accounts, e2e+<run id>-<attempt>-<name>@e2e.alummahnow.net,
+ * Every CI E2E run registers its own accounts, e2e+<run id>-<attempt>-<name>@<E2E_EMAIL_DOMAIN>,
  * and deletes them when it ends. Registration of such an address on a deployment
  * with run-account support sets the provisioning marker (utils/e2e-sink.ts
  * markRunUser); only marked accounts are ever deleted here. A delete goes through
@@ -36,7 +36,8 @@ import { purgeItem } from '../deletions/purge';
 import { DeletionError, requestPurge, softDelete, type DeletionActor } from '../deletions/service';
 import { disposableUsers } from './test-disposable-users';
 import { e2eAccountKind, type E2EAccountKind } from '../utils/e2e-accounts';
-import { constantTimeEqual, isRunUserEmail, RUN_USER_MARKER, runUsersEnabled, type RunUsersEnv } from '../utils/e2e-sink';
+import { constantTimeEqual, E2E_EMAIL_DOMAIN, isRunUserEmail, RUN_USER_MARKER, runUsersEnabled, type RunUsersEnv } from '../utils/e2e-sink';
+import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
 
 export { isRunUserEmail };
 
@@ -53,7 +54,8 @@ export interface RunUserRoutesEnv extends RunUsersEnv {
 
 /** QA by all three names it goes by: the environment var, the issuer, and not production or stage. */
 export function isQa(env: Pick<RunUsersEnv, 'ENVIRONMENT' | 'OPENAUTH_ISSUER'>): boolean {
-	return env.ENVIRONMENT === 'qa' && env.OPENAUTH_ISSUER === 'https://auth.qa.alummahnow.net';
+	const qaIssuer = BRAND.hosts.auth.issuer.qa;
+	return env.ENVIRONMENT === 'qa' && !!qaIssuer && env.OPENAUTH_ISSUER === qaIssuer;
 }
 
 const json = (body: unknown, status: number, headers: Record<string, string> = {}) =>
@@ -151,7 +153,7 @@ async function remove(email: string, request: Request, ip: string, env: RunUserR
  * character). The LIKE it replaces read the whole users table, every hour, on QA.
  */
 export const STALE_SQL = `SELECT email FROM users WHERE lower(email) >= 'e2e+' AND lower(email) < 'e2e,'
-	AND lower(email) LIKE '%@e2e.alummahnow.net' AND ${MARKED} AND created_at < ? ORDER BY created_at LIMIT ?`;
+	AND lower(email) LIKE '%@${E2E_EMAIL_DOMAIN}' AND ${MARKED} AND created_at < ? ORDER BY created_at LIMIT ?`;
 
 async function stale(url: URL, env: RunUserRoutesEnv): Promise<Response> {
 	const hours = Number(url.searchParams.get('hours') ?? '24');

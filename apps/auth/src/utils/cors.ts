@@ -48,8 +48,8 @@ export function configuredOrigins(env: { ALLOWED_ORIGINS?: string }): string[] {
 
 /**
  * Whether a request Origin may make credentialed CORS calls to the session
- * API (/session/*). Per env: prod `*.alummahnow.net`, stage
- * `*.stage.alummahnow.net`, QA `*.qa.alummahnow.net` (see wrangler configs).
+ * API (/session/*). Per env: prod `*.<zone>`, stage
+ * `*.stage.<zone>`, QA `*.qa.<zone>` (see wrangler configs; the zone is BRAND.hosts.zone).
  */
 export function isAllowedOrigin(origin: string | null | undefined, env: { ALLOWED_ORIGINS?: string }): origin is string {
 	return !!origin && matchOrigin(origin, configuredOrigins(env));

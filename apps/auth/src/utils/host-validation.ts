@@ -6,6 +6,7 @@
  * which only returns valid tenants.
  */
 
+import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
 import { logger } from '../logger';
 
 /**
@@ -13,8 +14,8 @@ import { logger } from '../logger';
  * These are the main domains that are expected for tenant resolution.
  */
 const KNOWN_DOMAIN_PATTERNS = [
-	// Production and QA domains
-	'.alummahnow.net',
+	// The brand's zone: production, stage and QA hosts
+	`.${BRAND.hosts.zone}`,
 	// Workers dev domains (for preview deployments)
 	'.workers.dev',
 	// Cloudflare Pages domains (for preview deployments)
@@ -54,8 +55,8 @@ export interface HostValidationResult {
  * @returns Validation result with normalized host
  *
  * @example
- * validateHost('auth.alummahnow.net', false);
- * // { isValid: true, normalizedHost: 'auth.alummahnow.net', isKnownPattern: true }
+ * validateHost('auth.example.net', false); // with the brand zone example.net
+ * // { isValid: true, normalizedHost: 'auth.example.net', isKnownPattern: true }
  *
  * validateHost('localhost:8787', true);
  * // { isValid: true, normalizedHost: 'localhost', isKnownPattern: true }
