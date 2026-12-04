@@ -163,9 +163,9 @@ export async function deadLetter(env: AccountEventsEnv, jti: string, opts: Deliv
 	if (row?.status === 'pending') await settle(env, row, 'failed', MAX_ATTEMPTS, 'could not be sent after every retry', opts.now ?? Date.now());
 }
 
-export const isAccountEventQueue = (queue: string) => /^account-events(?:-|$)/.test(queue);
+export const isAccountEventQueue = (queue: string) => /(?:^|-)account-events(?:-|$)/.test(queue);
 
-/** Queue handler for account-events[-env] and its DLQ (index.ts). */
+/** Queue handler for [brand-]account-events[-env] and its DLQ (index.ts). */
 export async function handleAccountEventBatch(batch: MessageBatch<unknown>, env: AccountEventsEnv, opts: DeliverOptions = {}): Promise<void> {
 	const dlq = batch.queue.endsWith('-dlq');
 	await Promise.all(
