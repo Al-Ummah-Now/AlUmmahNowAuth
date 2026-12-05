@@ -496,7 +496,7 @@ export default {
   "kv_namespaces": [
     {
       "binding": "AUTH_STORAGE",
-      "id": "c3f796d40db8420c920aef1ce10a7f13",
+      "id": "33e6bafbba774efc859906552b42c0b2",
       "preview_id": "c9f1b1f1492e4a61b5e20d1872aa14fb"
     }
   ],
@@ -504,7 +504,7 @@ export default {
     {
       "binding": "AUTH_DB",
       "database_name": "al-ummah-now-d1",
-      "database_id": "af76f007-e21e-43aa-88de-ebfefe46fb56",
+      "database_id": "f7da94a4-bf66-4ec4-9796-886b44ba9119",
       "migrations_dir": "migrations"
     }
   ],

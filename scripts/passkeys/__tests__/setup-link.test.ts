@@ -29,7 +29,7 @@ describe('setup-link (owner break-glass)', () => {
 	it('targets each environment’s AUTH_DB and auth host', () => {
 		expect(authTarget('production', repoRoot).host).toBe('auth.alummahnow.net');
 		expect(authTarget('stage', repoRoot).host).toBe('auth.stage.alummahnow.net');
-		expect(authTarget('qa', repoRoot)).toEqual({ db: '28590f3c-dd92-4c26-a803-d73a9bbe2b58', host: 'auth.qa.alummahnow.net' });
+		expect(authTarget('qa', repoRoot)).toEqual({ db: '1773bd02-84a8-4e07-9c6f-ebdf1f573afa', host: 'auth.qa.alummahnow.net' });
 	});
 
 	it('looks the user up by lower(email) and inserts one 24-hour ticket', async () => {

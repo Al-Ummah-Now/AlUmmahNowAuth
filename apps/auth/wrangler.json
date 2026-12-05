@@ -11,24 +11,24 @@
   "kv_namespaces": [
     {
       "binding": "AUTH_STORAGE",
-      "id": "c3f796d40db8420c920aef1ce10a7f13",
+      "id": "33e6bafbba774efc859906552b42c0b2",
       "preview_id": "c9f1b1f1492e4a61b5e20d1872aa14fb"
     },
     {
       "binding": "TOKEN_REVOCATIONS",
-      "id": "2afbb5f5d5414c9ea1a7d54013cfe724",
-      "preview_id": "e6e662fc9cd9420797ddfa8060eb6956"
+      "id": "5a4d659a51ea492e9a9b26d55aeeff80",
+      "preview_id": "d38fca051cbe4bbc9b0601dbade72ec0"
     },
     {
       "binding": "AUTH_THEMES",
-      "id": "1614e15f6cf74b49aac98419a672cb2e"
+      "id": "c784fe0039a241dba594325d5c0aa9ca"
     }
   ],
   "d1_databases": [
     {
       "binding": "AUTH_DB",
       "database_name": "al-ummah-now-d1",
-      "database_id": "af76f007-e21e-43aa-88de-ebfefe46fb56",
+      "database_id": "f7da94a4-bf66-4ec4-9796-886b44ba9119",
       "preview_database_id": "e19ee76a-db77-46e0-be59-24d58a4bd7df",
       "migrations_dir": "migrations"
     }
@@ -107,25 +107,25 @@
       ],
       "kv_namespaces": [
 
-        { "binding": "APP_CONFIG", "id": "47795bc1c41f4ab18807ed4630e10607" },
+        { "binding": "APP_CONFIG", "id": "b9e26416f1674359900df373afeda45a" },
         {
           "binding": "AUTH_STORAGE",
-          "id": "c3f796d40db8420c920aef1ce10a7f13"
+          "id": "33e6bafbba774efc859906552b42c0b2"
         },
         {
           "binding": "TOKEN_REVOCATIONS",
-          "id": "2afbb5f5d5414c9ea1a7d54013cfe724"
+          "id": "5a4d659a51ea492e9a9b26d55aeeff80"
         },
         {
           "binding": "AUTH_THEMES",
-          "id": "1614e15f6cf74b49aac98419a672cb2e"
+          "id": "c784fe0039a241dba594325d5c0aa9ca"
         }
       ],
       "d1_databases": [
         {
           "binding": "AUTH_DB",
           "database_name": "al-ummah-now-d1",
-          "database_id": "af76f007-e21e-43aa-88de-ebfefe46fb56",
+          "database_id": "f7da94a4-bf66-4ec4-9796-886b44ba9119",
           "migrations_dir": "migrations"
         }
       ],
@@ -164,7 +164,7 @@
         "PASSKEY_PROMPT": "on",
         "ANDROID_APP_CERTS": "{}",
         "TURNSTILE_MODE": "monitor",
-        "TURNSTILE_SITE_KEY": "0x4AAAAAAF_3KPNkPlEGf_dP",
+        "TURNSTILE_SITE_KEY": "0x4AAAAAAGYo3M-KEXkp9iCk",
         "AUDIT_SAMPLE": "",
         "LOG_LEVEL": "debug",
         "PROFILE_APP_URL": "https://profile.auth.alummahnow.net/",
@@ -199,30 +199,30 @@
       ],
       "tail_consumers": [],
       "secrets_store_secrets": [
-        { "binding": "TURNSTILE_SECRET", "store_id": "f8eddc9944d041919ed8dc7d08d32308", "secret_name": "turnstile-secret" },
+        { "binding": "TURNSTILE_SECRET", "store_id": "985716794e4f441c9fea0474e9601aa1", "secret_name": "turnstile-secret" },
         {
           "binding": "INTERNAL_API_KEY",
-          "store_id": "f8eddc9944d041919ed8dc7d08d32308",
+          "store_id": "985716794e4f441c9fea0474e9601aa1",
           "secret_name": "internal-api-key"
         },
         {
           "binding": "CLIENT_SECRET_SALT",
-          "store_id": "f8eddc9944d041919ed8dc7d08d32308",
+          "store_id": "985716794e4f441c9fea0474e9601aa1",
           "secret_name": "CLIENT_SECRET_SALT"
         },
         {
           "binding": "KEY_ENCRYPTION_MASTER_KEY",
-          "store_id": "f8eddc9944d041919ed8dc7d08d32308",
+          "store_id": "985716794e4f441c9fea0474e9601aa1",
           "secret_name": "KEY_ENCRYPTION_MASTER_KEY"
         },
         {
           "binding": "PROFILE_DATA_KEY",
-          "store_id": "f8eddc9944d041919ed8dc7d08d32308",
+          "store_id": "985716794e4f441c9fea0474e9601aa1",
           "secret_name": "PROFILE_DATA_KEY"
         },
         {
           "binding": "RESEND_API_KEY",
-          "store_id": "f8eddc9944d041919ed8dc7d08d32308",
+          "store_id": "985716794e4f441c9fea0474e9601aa1",
           "secret_name": "RESEND_API_KEY"
         }
       ],
@@ -243,25 +243,25 @@
       ],
       "kv_namespaces": [
 
-        { "binding": "APP_CONFIG", "id": "d8ffc8e11e3f418c8745a899745a8245" },
+        { "binding": "APP_CONFIG", "id": "20ccb829d4b940b5a71f10cc1e16f30d" },
         {
           "binding": "AUTH_STORAGE",
-          "id": "72435739e09d455db7f80820b0eab79c"
+          "id": "00dbf771306848e7896f2844896fbf7d"
         },
         {
           "binding": "TOKEN_REVOCATIONS",
-          "id": "0831520b71144a6e848ed62918602c13"
+          "id": "b1fe8c07bb6b422babfeb1b822523621"
         },
         {
           "binding": "AUTH_THEMES",
-          "id": "de629f7fc51e44f5b8368fd0b8fb964b"
+          "id": "3d062b6776c947b5bc30bcdd0ff4760d"
         }
       ],
       "d1_databases": [
         {
           "binding": "AUTH_DB",
           "database_name": "al-ummah-now-d1-stage",
-          "database_id": "c7886ef6-c70b-4b7f-a65b-3df9f9aba9e2",
+          "database_id": "7652453b-c44d-4e6a-876f-7d772b02f3db",
           "migrations_dir": "migrations"
         }
       ],
@@ -336,36 +336,36 @@
       ],
       "tail_consumers": [],
       "secrets_store_secrets": [
-        { "binding": "BOT_BYPASS_SECRET", "store_id": "f8eddc9944d041919ed8dc7d08d32308", "secret_name": "bot-bypass-secret-nonprod" },
-        { "binding": "TURNSTILE_SECRET", "store_id": "f8eddc9944d041919ed8dc7d08d32308", "secret_name": "turnstile-secret-test" },
+        { "binding": "BOT_BYPASS_SECRET", "store_id": "985716794e4f441c9fea0474e9601aa1", "secret_name": "bot-bypass-secret-nonprod" },
+        { "binding": "TURNSTILE_SECRET", "store_id": "985716794e4f441c9fea0474e9601aa1", "secret_name": "turnstile-secret-test" },
         {
           "binding": "INTERNAL_API_KEY",
-          "store_id": "f8eddc9944d041919ed8dc7d08d32308",
+          "store_id": "985716794e4f441c9fea0474e9601aa1",
           "secret_name": "internal-api-key-stage"
         },
         {
           "binding": "CLIENT_SECRET_SALT",
-          "store_id": "f8eddc9944d041919ed8dc7d08d32308",
+          "store_id": "985716794e4f441c9fea0474e9601aa1",
           "secret_name": "CLIENT_SECRET_SALT_STAGE"
         },
         {
           "binding": "KEY_ENCRYPTION_MASTER_KEY",
-          "store_id": "f8eddc9944d041919ed8dc7d08d32308",
+          "store_id": "985716794e4f441c9fea0474e9601aa1",
           "secret_name": "KEY_ENCRYPTION_MASTER_KEY_STAGE"
         },
         {
           "binding": "PROFILE_DATA_KEY",
-          "store_id": "f8eddc9944d041919ed8dc7d08d32308",
+          "store_id": "985716794e4f441c9fea0474e9601aa1",
           "secret_name": "PROFILE_DATA_KEY_STAGE"
         },
         {
           "binding": "RESEND_API_KEY",
-          "store_id": "f8eddc9944d041919ed8dc7d08d32308",
+          "store_id": "985716794e4f441c9fea0474e9601aa1",
           "secret_name": "RESEND_API_KEY"
         },
         {
           "binding": "E2E_CODE_SINK_SECRET",
-          "store_id": "f8eddc9944d041919ed8dc7d08d32308",
+          "store_id": "985716794e4f441c9fea0474e9601aa1",
           "secret_name": "E2E_CODE_SINK_SECRET_STAGE"
         }
       ],

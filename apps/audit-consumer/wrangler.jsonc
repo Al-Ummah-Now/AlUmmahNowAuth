@@ -9,7 +9,7 @@
     {
       "binding": "AUDIT_DB",
       "database_name": "al-ummah-now-d1",
-      "database_id": "af76f007-e21e-43aa-88de-ebfefe46fb56"
+      "database_id": "f7da94a4-bf66-4ec4-9796-886b44ba9119"
     }
   ],
 
@@ -56,7 +56,7 @@
         {
           "binding": "AUDIT_DB",
           "database_name": "al-ummah-now-d1-stage",
-          "database_id": "c7886ef6-c70b-4b7f-a65b-3df9f9aba9e2"
+          "database_id": "7652453b-c44d-4e6a-876f-7d772b02f3db"
         }
       ],
       "queues": {

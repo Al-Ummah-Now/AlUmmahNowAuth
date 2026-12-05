@@ -9,9 +9,9 @@ export type EnvName = 'production' | 'qa' | 'stage';
 
 /** Auth D1 (oauth_clients) for each env. */
 export const AUTH_DBS: Record<EnvName, string> = {
-	production: 'af76f007-e21e-43aa-88de-ebfefe46fb56', // al-ummah-now-d1
-	qa: '28590f3c-dd92-4c26-a803-d73a9bbe2b58', // al-ummah-now-d1-qa
-	stage: 'c7886ef6-c70b-4b7f-a65b-3df9f9aba9e2', // al-ummah-now-d1-stage
+	production: 'f7da94a4-bf66-4ec4-9796-886b44ba9119', // al-ummah-now-d1
+	qa: '1773bd02-84a8-4e07-9c6f-ebdf1f573afa', // al-ummah-now-d1-qa
+	stage: '7652453b-c44d-4e6a-876f-7d772b02f3db', // al-ummah-now-d1-stage
 };
 
 export interface RequiredSecret {
