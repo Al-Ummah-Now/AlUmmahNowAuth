@@ -36,7 +36,7 @@ native apps (okhttp, CFNetwork, Ktor) and crawlers are not affected.
 | --- | --- | --- | --- |
 | local / unit tests | `off` (tests set their own) | test `1x00000000000000000000AA` | test secret (plain var) |
 | QA, stage | `enforce` | test `1x00000000000000000000AA` | `turnstile-secret-test` (Cloudflare's public always-pass secret) |
-| production | `monitor` (since 2026-11-13; `enforce` once the Abuse panel shows only bots failing) | `0x4AAAAAAF_3KPNkPlEGf_dP` (widget "al-ummah-now-production", domains alummahnow.net/.org/.com/.app) | `turnstile-secret` |
+| production | `monitor` (since 2026-11-13; `enforce` once the Abuse panel shows only bots failing) | `0x4AAAAAAGYo3M-KEXkp9iCk` (widget "al-ummah-now-production", domains alummahnow.net/.org/.com/.app) | `turnstile-secret` |
 
 Test keys never reach Cloudflare: the server answers the test secrets itself and the
 page loads `/turnstile/stub.js` (served outside production only) instead of

@@ -8,8 +8,8 @@
 cd "$(dirname "$0")/.."
 
 # Environment configs
-# QA: D1=28590f3c-dd92-4c26-a803-d73a9bbe2b58, KV=14fd32ab385b496c88b5dba88c2492ea (wrangler.qa.json)
-# Preview/Prod: D1=af76f007-e21e-43aa-88de-ebfefe46fb56, KV=c3f796d40db8420c920aef1ce10a7f13 (wrangler.json)
+# QA: D1=1773bd02-84a8-4e07-9c6f-ebdf1f573afa, KV=c1bb737ca5cd4eaeab2e0fbb68291803 (wrangler.qa.json)
+# Preview/Prod: D1=f7da94a4-bf66-4ec4-9796-886b44ba9119, KV=33e6bafbba774efc859906552b42c0b2 (wrangler.json)
 
 show_usage() {
   echo "Usage: $0 [--qa|--preview|--prod]"
@@ -28,17 +28,17 @@ case "$1" in
   --qa)
     ENV_NAME="QA"
     WRANGLER_CONFIG="-c wrangler.qa.json"
-    KV_NAMESPACE="14fd32ab385b496c88b5dba88c2492ea"
+    KV_NAMESPACE="c1bb737ca5cd4eaeab2e0fbb68291803"
     ;;
   --preview)
     ENV_NAME="Remote Preview"
     WRANGLER_CONFIG=""
-    KV_NAMESPACE="c3f796d40db8420c920aef1ce10a7f13"
+    KV_NAMESPACE="33e6bafbba774efc859906552b42c0b2"
     ;;
   --prod)
     ENV_NAME="PRODUCTION"
     WRANGLER_CONFIG=""
-    KV_NAMESPACE="c3f796d40db8420c920aef1ce10a7f13"
+    KV_NAMESPACE="33e6bafbba774efc859906552b42c0b2"
     echo ""
     echo "⚠️  WARNING: You are about to clear PRODUCTION data!"
     echo ""

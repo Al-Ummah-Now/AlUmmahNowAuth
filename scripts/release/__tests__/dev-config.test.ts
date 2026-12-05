@@ -13,11 +13,11 @@ const rule = (app: string) => APPS.find((a) => a.app === app)!;
 const read = (path: string) => parseJsonc(readFileSync(join(ROOT, path), 'utf8')) as WranglerConfig;
 const allDeployed = () => APPS.flatMap((a) => deployedIds(a, read(a.configPath)));
 
-const PROD_KV = 'c3f796d40db8420c920aef1ce10a7f13';
-const PROD_D1 = 'af76f007-e21e-43aa-88de-ebfefe46fb56';
-const STAGE_D1 = 'c7886ef6-c70b-4b7f-a65b-3df9f9aba9e2';
-const QA_KV = '14fd32ab385b496c88b5dba88c2492ea';
-const QA_D1 = '28590f3c-dd92-4c26-a803-d73a9bbe2b58';
+const PROD_KV = '33e6bafbba774efc859906552b42c0b2';
+const PROD_D1 = 'f7da94a4-bf66-4ec4-9796-886b44ba9119';
+const STAGE_D1 = '7652453b-c44d-4e6a-876f-7d772b02f3db';
+const QA_KV = 'c1bb737ca5cd4eaeab2e0fbb68291803';
+const QA_D1 = '1773bd02-84a8-4e07-9c6f-ebdf1f573afa';
 
 describe('repository dev configs', () => {
 	it('pass the check as committed', () => {

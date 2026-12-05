@@ -9,7 +9,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-export const DEFAULT_ACCOUNT_ID = '0e4b6e7f9faf280c3c9bf95995edc64f';
+export const DEFAULT_ACCOUNT_ID = 'a07e4399d69a72b0953f1c71eee97359';
 
 function wranglerOAuthToken(): string | undefined {
 	const candidates = [
