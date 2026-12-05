@@ -21,14 +21,14 @@
   "kv_namespaces": [
     {
       "binding": "AUTH_STORAGE",
-      "id": "14fd32ab385b496c88b5dba88c2492ea"
+      "id": "c1bb737ca5cd4eaeab2e0fbb68291803"
     }
   ],
   "d1_databases": [
     {
       "binding": "AUTH_DB",
       "database_name": "al-ummah-now-d1-qa",
-      "database_id": "28590f3c-dd92-4c26-a803-d73a9bbe2b58"
+      "database_id": "1773bd02-84a8-4e07-9c6f-ebdf1f573afa"
     }
   ],
   "observability": {
