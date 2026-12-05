@@ -322,8 +322,21 @@ describe('delivery', () => {
 		expect(sent).toEqual([]);
 	});
 	it('knows its queues from the job queue', () => {
-		expect(['account-events', 'account-events-qa', 'account-events-stage-dlq'].map(isAccountEventQueue)).toEqual([true, true, true]);
-		expect(['moderation-actions', 'moderation-actions-dlq', 'account-eventsx'].map(isAccountEventQueue)).toEqual([false, false, false]);
+		expect([
+			'account-events',
+			'account-events-qa',
+			'account-events-stage-dlq',
+			'acme-account-events',
+			'acme-account-events-qa',
+			'acme-account-events-qa-dlq',
+		].map(isAccountEventQueue)).toEqual([true, true, true, true, true, true]);
+		expect([
+			'moderation-actions',
+			'moderation-actions-dlq',
+			'acme-moderation-actions-qa',
+			'account-eventsx',
+			'xaccount-events',
+		].map(isAccountEventQueue)).toEqual([false, false, false, false, false]);
 	});
 });
 
