@@ -28,6 +28,16 @@ export function parseNameStatus(output: string): Change[] {
 		});
 }
 
+/**
+ * Migrations that were edited after they failed everywhere they ran. Each one was
+ * checked against d1_migrations before it was added here. Only ever add a migration
+ * that failed and rolled back in every environment, so no database recorded it.
+ * - 0062: D1 rejected its 52-byte LIKE pattern on QA (run 47639416568); QA's
+ *   d1_migrations ends at 0061 (checked 2026-12-06). It is QA-only, so no other
+ *   database has it.
+ */
+export const NEVER_APPLIED = new Set<string>(['apps/auth/migrations-qa/0062_drop_theme_demo_redirect_uris.sql']);
+
 const dirOf = (p: string) => p.slice(0, p.lastIndexOf('/'));
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 
@@ -46,6 +56,7 @@ export function checkMigrations(changes: Change[], baseFiles: string[]): string[
 	for (const c of changes) {
 		const touched = [c.path, c.from].filter((p): p is string => !!p && MIGRATION_DIR.test(p));
 		if (touched.length === 0) continue;
+		if (c.status === 'M' && NEVER_APPLIED.has(c.path)) continue;
 		if (c.status === 'M') errors.push(`${c.path}: existing migration modified. Add a new migration instead.`);
 		else if (c.status === 'D') errors.push(`${c.path}: existing migration deleted.`);
 		else if (c.status === 'R') errors.push(`${c.from} → ${c.path}: existing migration renamed.`);

@@ -57,3 +57,14 @@ describe('schema snapshot', () => {
 		expect(() => buildSchema([{ label: 'm', dir, pattern: /\.sql$/ }])).toThrow('m/0001.sql failed to apply');
 	});
 });
+
+describe('migration guard: never-applied exemption', async () => {
+	const { checkMigrations } = await import('../migration-guard.ts');
+	const base = ['apps/auth/migrations-qa/0061_x.sql', 'apps/auth/migrations-qa/0062_drop_theme_demo_redirect_uris.sql'];
+	it('allows editing a migration listed as never applied', () => {
+		expect(checkMigrations([{ status: 'M', path: base[1] }], base)).toEqual([]);
+	});
+	it('still rejects editing any other migration', () => {
+		expect(checkMigrations([{ status: 'M', path: base[0] }], base)).toHaveLength(1);
+	});
+});
