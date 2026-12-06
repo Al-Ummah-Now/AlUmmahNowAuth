@@ -50,14 +50,17 @@ const STYLES = `
         * { margin: 0; padding: 0; box-sizing: border-box; }
 
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-family: var(--auth-profile-text-font, 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif);
             background: var(--auth-profile-page-background, linear-gradient(135deg, var(--fanous-color-background) 0%, var(--fanous-color-surface-raised) 100%));
             color: var(--fanous-color-text-primary);
             min-height: 100vh;
             display: flex;
             flex-direction: column;
         }
-        html[lang="ar"] body { font-family: 'Segoe UI', Tahoma, 'Noto Kufi Arabic', 'Noto Sans Arabic', Arial, sans-serif; }
+        html[lang="ar"] body { font-family: var(--auth-profile-text-font-ar, 'Segoe UI', Tahoma, 'Noto Kufi Arabic', 'Noto Sans Arabic', Arial, sans-serif); }
+        /* A theme's heading font (unset: the text font) */
+        .hero h1, .profile-card h2, .apps-section h2, .welcome-message h3 { font-family: var(--auth-profile-heading-font, inherit); }
+        html[lang="ar"] :is(.hero h1, .profile-card h2, .apps-section h2, .welcome-message h3) { font-family: var(--auth-profile-heading-font-ar, inherit); }
 
         :focus-visible { outline: 2px solid var(--fanous-color-primary); outline-offset: 2px; }
 
@@ -123,8 +126,9 @@ const STYLES = `
         .profile-card[hidden] { display: none; }
         /* A card's buttons sit in its footer, end-aligned */
         .card-actions { margin-top: 1.5rem; display: flex; justify-content: flex-end; gap: .5rem; flex-wrap: wrap; }
-        .btn-primary { background: var(--auth-profile-button-background, var(--fanous-color-primary)); color: var(--auth-profile-button-text, var(--fanous-color-on-primary)); }
-        .btn-primary:hover { background: var(--fanous-color-primary-hover); color: var(--fanous-color-on-primary-hover, var(--fanous-color-on-primary)); }
+        /* A theme's button border is an inset ring, so the button keeps its size */
+        .btn-primary { background: var(--auth-profile-button-background, var(--fanous-color-primary)); color: var(--auth-profile-button-text, var(--fanous-color-on-primary)); box-shadow: inset 0 0 0 1px var(--auth-profile-button-border, transparent); }
+        .btn-primary:hover { background: var(--auth-profile-button-hover, var(--fanous-color-primary-hover)); color: var(--auth-profile-button-hover-text, var(--fanous-color-on-primary-hover, var(--fanous-color-on-primary))); }
         /* Secondary: the theme's secondary button (a visible outline on the card in light and dark) */
         .btn-secondary {
             background: var(--fanous-c-button-secondary-bg, transparent); color: var(--fanous-c-button-secondary-text, var(--fanous-color-text-primary));
@@ -143,7 +147,7 @@ const STYLES = `
         .hero { text-align: center; margin-bottom: 3rem; }
         .hero h1 {
             font-size: 3rem; font-weight: 800; margin-bottom: 1rem;
-            background: linear-gradient(135deg, var(--fanous-color-primary) 0%, #06b6d4 100%);
+            background: var(--auth-profile-title-background, linear-gradient(135deg, var(--fanous-color-primary) 0%, #06b6d4 100%));
             -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
         }
         .hero p { font-size: 1.25rem; color: var(--fanous-color-text-secondary); max-width: 600px; margin: 0 auto; line-height: 1.6; }
@@ -165,16 +169,16 @@ const STYLES = `
         .badge-admin { background: #b91c1c; color: #fff; }
         .badge-user { background: #047857; color: #fff; }
         .welcome-message {
-            background: linear-gradient(135deg, rgba(5, 150, 105, 0.15) 0%, rgba(16, 185, 129, 0.08) 100%);
-            border: 1px solid #059669; padding: 1.5rem; border-radius: 12px; margin: 0 auto 2rem; text-align: center; max-width: 600px;
+            background: var(--auth-profile-welcome-background, linear-gradient(135deg, rgba(5, 150, 105, 0.15) 0%, rgba(16, 185, 129, 0.08) 100%));
+            border: 1px solid var(--auth-profile-welcome-border, #059669); padding: 1.5rem; border-radius: 12px; margin: 0 auto 2rem; text-align: center; max-width: 600px;
         }
-        .welcome-message h3 { color: var(--fanous-color-success-text, #0f5a2c); margin-bottom: 0.5rem; font-size: 1.5rem; }
+        .welcome-message h3 { color: var(--auth-profile-welcome-text, var(--fanous-color-success-text, #0f5a2c)); margin-bottom: 0.5rem; font-size: 1.5rem; }
         .error-message {
             background: rgba(220, 38, 38, 0.1); border: 1px solid #dc2626; padding: 1rem; border-radius: 8px; margin-bottom: 1rem; color: var(--fanous-color-error-text);
         }
         /* The lantern street shows behind the page: a flat page colour, and tinted notices get a solid surface under their tint */
         html.fanous-street body { background: var(--auth-profile-page-background, var(--fanous-color-background)); }
-        html.fanous-street .welcome-message { background: linear-gradient(135deg, rgba(5, 150, 105, 0.15) 0%, rgba(16, 185, 129, 0.08) 100%), var(--fanous-color-surface); }
+        html.fanous-street .welcome-message { background: var(--auth-profile-welcome-background, linear-gradient(135deg, rgba(5, 150, 105, 0.15) 0%, rgba(16, 185, 129, 0.08) 100%)), var(--fanous-color-surface); }
         html.fanous-street .error-message { background: linear-gradient(rgba(220, 38, 38, 0.1), rgba(220, 38, 38, 0.1)), var(--fanous-color-surface); }
         .footer {
             background: linear-gradient(135deg, var(--fanous-color-background) 0%, var(--fanous-color-surface-raised) 100%); padding: 2rem;
