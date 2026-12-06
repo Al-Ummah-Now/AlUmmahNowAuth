@@ -157,6 +157,10 @@ const server = createHttpServer(async (req, res) => {
         { userId: "u-12", email: "maryam.alhassan@mail.alummahnow.net", name: "Maryam Alhassan", isActive: false, lastUsed: ago(60 * 30) },
       ] });
     }
+    // Account Hub "Connected apps and agents" (agent access on): one app, so its dates go through the formatter too
+    if (url.pathname === "/api/connections") return json(res, { apps: [
+      { clientId: "https://claude.ai/oauth/mcp-client.json", name: "Claude", domain: "claude.ai", scopes: [{ scope: "videos:read", label: url.searchParams.get("lang") === "ar" ? "عرض مرئياتك ومقاطعك القصيرة وجداول النشر وحالة الرفع" : "See your videos, Shorts, schedules and upload status" }], grantedAt: NOW - 7 * DAY, lastUsedAt: NOW - DAY },
+    ] });
     if (url.pathname === "/api/me") return json(res, { id: "u-10", email: "yusuf.rahman@mail.alummahnow.net", roles: [] });
     const streetTile = /^\/fanous\/street\/(street-tile-(?:dark-)?[1-4]\.webp)$/.exec(url.pathname);
     if (streetTile) {
