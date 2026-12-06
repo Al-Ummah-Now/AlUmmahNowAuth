@@ -777,7 +777,7 @@ export function renderHomePage(o: HomePageOptions): string {
                 document.getElementById('connections').hidden = false;
                 cnSay(T.connectionError, 'error');
             };
-            cnApi('').then(function (j) { if (j.__status === 200) renderConnections(j); else failed(j.__status); }, function () { failed(0); });
+            cnApi('').then(function (j) { if (j.__status === 200 && j.off) failed(404); else if (j.__status === 200) renderConnections(j); else failed(j.__status); }, function () { failed(0); });
         }
         function revokeConnection(a) {
             cnApi('/' + encodeURIComponent(a.clientId), 'DELETE').then(function (j) {

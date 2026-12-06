@@ -389,4 +389,25 @@ describe("connected apps and agents in the hub (AUN-AGENTS §8.3)", () => {
       globalThis.fetch = realFetch;
     }
   });
+
+  it("answers the list with { off: true } while agent access is off, so the page logs no failed load", async () => {
+    const cookie = await seedSession(jwt(NOW_S + 900));
+    client.refresh.mockReset();
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async () => new Response(JSON.stringify({ error: "not_found" }), { status: 404 })) as typeof fetch;
+    try {
+      const list = await worker.fetch(new Request(`${APP}/api/connections`, { headers: { Cookie: cookie } }), env() as never, {} as ExecutionContext);
+      expect(list.status).toBe(200);
+      expect(await list.json()).toEqual({ off: true });
+      // Revoke keeps Auth's status: the page treats a 404 there as already revoked
+      const revoke = await worker.fetch(
+        new Request(`${APP}/api/connections/${encodeURIComponent(AGENT)}`, { method: "DELETE", headers: { Cookie: cookie, Origin: APP } }),
+        env() as never,
+        {} as ExecutionContext,
+      );
+      expect(revoke.status).toBe(404);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
 });

@@ -20,6 +20,9 @@ import { sessionCookieKey } from '../utils/session-secret';
 import { isAgentClient, isLoopbackHost, isMetadataClientId, type AgentEnv } from './config';
 import { consentText, scopeLabel, type Lang } from './consent-copy';
 
+/** The agent consents table (D1 schema name; the brand prefix predates white-labelling). */
+export const CONSENTS_TABLE = 'alummahnow_agent_consents';
+
 export const CONSENT_PATH = '/agents/consent';
 const TOKEN_TTL_MS = 10 * 60 * 1000;
 
@@ -79,7 +82,7 @@ const scopes = (scope: string | undefined) => [...new Set((scope ?? '').split(' 
 
 export async function storedConsentCovers(db: D1Database, userId: string, clientId: string, resource: string, scope: string | undefined): Promise<boolean> {
 	const row = await db
-		.prepare('SELECT scope FROM alummahnow_agent_consents WHERE user_id = ?1 AND client_id = ?2 AND resource = ?3')
+		.prepare(`SELECT scope FROM ${CONSENTS_TABLE} WHERE user_id = ?1 AND client_id = ?2 AND resource = ?3`)
 		.bind(userId, clientId, resource)
 		.first<{ scope: string }>();
 	if (!row) return false;
@@ -90,13 +93,13 @@ export async function storedConsentCovers(db: D1Database, userId: string, client
 /** Stores (widens) a consent. */
 export async function storeConsent(db: D1Database, input: { userId: string; clientId: string; clientName: string; resource: string; scope: string | undefined }, now = Date.now()) {
 	const existing = await db
-		.prepare('SELECT scope FROM alummahnow_agent_consents WHERE user_id = ?1 AND client_id = ?2 AND resource = ?3')
+		.prepare(`SELECT scope FROM ${CONSENTS_TABLE} WHERE user_id = ?1 AND client_id = ?2 AND resource = ?3`)
 		.bind(input.userId, input.clientId, input.resource)
 		.first<{ scope: string }>();
 	const merged = [...new Set([...scopes(existing?.scope), ...scopes(input.scope)])].join(' ');
 	await db
 		.prepare(
-			`INSERT INTO alummahnow_agent_consents (user_id, client_id, resource, scope, client_name, granted_at, updated_at)
+			`INSERT INTO ${CONSENTS_TABLE} (user_id, client_id, resource, scope, client_name, granted_at, updated_at)
 			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)
 			 ON CONFLICT(user_id, client_id, resource) DO UPDATE SET scope = excluded.scope, client_name = excluded.client_name, updated_at = excluded.updated_at`,
 		)
