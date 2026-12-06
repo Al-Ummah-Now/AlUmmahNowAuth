@@ -517,7 +517,18 @@
               "card.shadow",
               "heading.text",
               "button.background",
-              "button.text"
+              "button.text",
+              "button.border",
+              "button.hover",
+              "button.hoverText",
+              "text.font",
+              "text.fontAr",
+              "heading.font",
+              "heading.fontAr",
+              "title.background",
+              "welcome.background",
+              "welcome.border",
+              "welcome.text"
             ]
           },
           "additionalProperties": {

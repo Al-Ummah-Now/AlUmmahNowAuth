@@ -108,7 +108,8 @@ describe("renderHomePage", () => {
     const lantern = { id: "lantern", css: compileBuiltin("lantern", base.authServerUrl)!.tokensCss };
     expect(renderHomePage({ ...base, locale: "en", theme: lantern, street: true })).not.toContain(STREET_JS_PATH);
     // tinted notices sit on a solid surface when the street shows behind the page
-    expect(live).toContain("html.fanous-street .welcome-message { background: linear-gradient(");
+    expect(live).toContain("html.fanous-street .welcome-message { background: var(--auth-profile-welcome-background, linear-gradient(");
+    expect(live).toMatch(/html\.fanous-street \.welcome-message \{[^}]*\), var\(--fanous-color-surface\); \}/);
   });
 
   it("arrives with the street variant the server picked, pinned by the aun_street_variant cookie", () => {
