@@ -76,6 +76,9 @@ test("Profile in Arabic: passkey dates and account times in ٠–٩", async ({ p
   expect(await meta.innerText()).not.toMatch(ASCII_DIGIT);
   await expect(page.locator("footer")).toContainText("٢٠٢");
   expect(await page.locator("footer").innerText()).not.toMatch(ASCII_DIGIT);
+  const app = page.locator("#connectionList li").first();
+  await expect(app).toContainText("٢٠٢٦");
+  expect(await app.innerText()).not.toMatch(ASCII_DIGIT);
   expect(errors).toEqual([]);
 });
 
