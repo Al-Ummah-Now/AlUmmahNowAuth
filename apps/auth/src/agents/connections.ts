@@ -19,6 +19,7 @@ import { clientScopeKey, MaintenanceFreezeError, revokeScope } from '../revocati
 import { verifyUserAccessToken, type VerifiedUser } from '../routes/account-routes';
 import { agentAccessOn, isAgentClient, isMetadataClientId, type AgentEnv } from './config';
 import { scopeLabel, type Lang } from './consent-copy';
+import { CONSENTS_TABLE } from './consent';
 
 export const CONNECTIONS_PATH = '/account/connections';
 
@@ -71,7 +72,7 @@ function domainOf(clientId: string): string | null {
 /** The person's connected apps, one entry per app (its resources' scopes merged), newest use first. */
 export async function listConnections(db: D1Database, userId: string, lang: Lang): Promise<ConnectedApp[]> {
 	const { results } = await db
-		.prepare('SELECT client_id, resource, scope, client_name, granted_at, last_used_at FROM alummahnow_agent_consents WHERE user_id = ?1')
+		.prepare(`SELECT client_id, resource, scope, client_name, granted_at, last_used_at FROM ${CONSENTS_TABLE} WHERE user_id = ?1`)
 		.bind(userId)
 		.all<ConsentRow>();
 	const byClient = new Map<string, { row: ConsentRow; scopes: Set<string>; grantedAt: number; lastUsedAt: number | null }>();
@@ -96,7 +97,7 @@ export async function listConnections(db: D1Database, userId: string, lang: Lang
 
 /** Forgets every consent the person gave one app. Returns how many there were. */
 export async function forgetConsents(db: D1Database, userId: string, clientId: string): Promise<number> {
-	const done = await db.prepare('DELETE FROM alummahnow_agent_consents WHERE user_id = ?1 AND client_id = ?2').bind(userId, clientId).run();
+	const done = await db.prepare(`DELETE FROM ${CONSENTS_TABLE} WHERE user_id = ?1 AND client_id = ?2`).bind(userId, clientId).run();
 	return done.meta?.changes ?? 0;
 }
 
@@ -117,7 +118,7 @@ export async function markConnectionUsed(db: D1Database | undefined, userId: str
 	try {
 		await db
 			.prepare(
-				`UPDATE alummahnow_agent_consents SET last_used_at = ?3
+				`UPDATE ${CONSENTS_TABLE} SET last_used_at = ?3
 				 WHERE user_id = ?1 AND client_id = ?2 AND (last_used_at IS NULL OR last_used_at <= ?3 - ?4)`,
 			)
 			.bind(userId, clientId, now, LAST_USED_EVERY_MS)
@@ -185,7 +186,7 @@ export async function routeConnections(rctx: ConnectionsRouteContext): Promise<R
 	}
 	if (!clientId || clientId.length > 512) return notFound();
 	const exists = await env.AUTH_DB
-		.prepare('SELECT client_name FROM alummahnow_agent_consents WHERE user_id = ?1 AND client_id = ?2 LIMIT 1')
+		.prepare(`SELECT client_name FROM ${CONSENTS_TABLE} WHERE user_id = ?1 AND client_id = ?2 LIMIT 1`)
 		.bind(user.userId, clientId)
 		.first<{ client_name: string }>();
 	if (!exists) return notFound();

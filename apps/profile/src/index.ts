@@ -398,6 +398,8 @@ const profile = {
       if (url.searchParams.get('lang') === 'ar') upstream.searchParams.set('lang', 'ar');
       const res = await fetch(upstream.toString(), { method: request.method, headers: { Authorization: `Bearer ${session.tokens.access}` } });
       if (res.status === 204) return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
+      // Agent access off (Auth's quiet 404): the page hides the section. A 200 keeps a failed load out of the browser console.
+      if (!rest && res.status === 404) return json({ off: true });
       return new Response(res.body, { status: res.status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
     }
 

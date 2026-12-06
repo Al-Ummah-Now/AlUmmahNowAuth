@@ -34,7 +34,7 @@
 	"apps/auth/src/account-events/types.ts": 1,
 	"apps/auth/src/admin-enterprise-routes.ts": 2,
 	"apps/auth/src/agents/config.ts": 1,
-	"apps/auth/src/agents/consent.ts": 4,
+	"apps/auth/src/agents/consent.ts": 2,
 	"apps/auth/src/audit-emitter.ts": 1,
 	"apps/auth/src/deletions/audit-redaction.ts": 1,
 	"apps/auth/src/email/layout.ts": 3,
