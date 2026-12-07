@@ -1,5 +1,5 @@
 /**
- * The admin dashboard's figures: live users, users per role and admins (AlUmmahNowAuth#610).
+ * The admin dashboard's figures: live users, users per role and admins (issue #610).
  *
  * - Admins and a role's user list read only the admin roles' (or that role's) grants through
  *   idx_rbac_user_roles_role_tenant_assigned (migrations/0062): exact on every request.
