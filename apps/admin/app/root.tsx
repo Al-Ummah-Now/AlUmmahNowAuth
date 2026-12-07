@@ -47,7 +47,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
   const shell = await fetchShellTheme(getAuthServerUrl(request, env), getOAuthClientId(env), fetch, new URL(request.url).searchParams.get("theme"));
   return {
     shellCss: shell.css,
-    // <html data-theme>: the shared header's band, edge and control font for this theme (AlUmmahNow NAV.md "Theme")
+    // <html data-theme>: the shared header's band, edge and control font for this theme (the shared nav contract, NAV.md "Theme")
     themeId: shell.id,
     // QA and stage tabs get a corner dot (SVG) and the header a QA / STAGE badge; production the
     // ICO and exact-size PNGs. One build serves stage and production, so read the host
