@@ -68,6 +68,8 @@ Studio and Admin can also sign in with the platform's passkey sheet, with no bro
 
 Clear your own session, then send the browser to `GET /logout?return=<your page>`. The issuer ends the shared session, visits each of our apps' sign-out address, and comes back. A request that didn't come from one of our apps is asked to confirm first. To end one sign-in without a browser, `POST /token/revoke` its refresh token.
 
+**Native apps:** revoke the refresh token, then open `GET /logout?client_id=<your client>&post_logout_redirect_uri=<app URI>&state=<opaque>` in the same system browser you signed in with (`return=` works in place of `post_logout_redirect_uri`). The app URI must be one of your client's private-use-scheme URIs, matched exactly: a registered `redirect_uri`, its `…/logout` sibling (`alummahnow-studio://auth/callback` allows `alummahnow-studio://auth/logout`), or an entry of the client's `post_logout_redirect_uris`. Only public clients registered as native qualify, and never an `http(s)` URI. The browser session ends at once, every app is signed out, and the browser comes back to the app URI with `state`. Opened from a website instead, the same address shows the confirm page first, then returns to the app. Any other client or URI ends on the default page.
+
 ## Roles
 
 Site roles are in the token and re-read at each refresh. Channel roles are not: they live in the videos service. Staff actions on an account also need a recent sign-in; `DELETE /account` answers `401 insufficient_user_authentication` when `auth_time` is more than 10 minutes old, and the app signs in again with `prompt=login`.

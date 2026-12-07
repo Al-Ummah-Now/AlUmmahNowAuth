@@ -14,6 +14,7 @@ import { CloudflarePatchedStorage } from '../storage/cloudflare-patched';
 import { Storage } from '@al-ummah-now/openauth/storage/storage';
 import { ScryptHasher } from '@al-ummah-now/openauth/provider/password';
 import { frontChannelLogoutUrls, logoutReturnUrl } from '../handlers/logout-handler';
+import { isPrivateUseSchemeUri, nativeLogoutReturn, nativeLogoutReturnUris } from '../security/native-logout-return';
 
 const ISSUER = 'http://localhost:3301';
 const EMAIL = 'sso-test@example.com';
@@ -264,6 +265,241 @@ describe('single sign-on (worker)', () => {
 		const res = await new Browser().fetch(`/logout?step=99&return=${encodeURIComponent('https://evil.example/')}`);
 		expect(res.headers.get('location')).toBe(logoutReturnUrl(env as unknown as Env, null, ISSUER));
 		expect(res.headers.get('location')).not.toContain('evil');
+	});
+});
+
+/** A native public client (as migrations/0013_native_clients.sql registers Studio). */
+const STUDIO = { id: 'test-native-studio', redirect: 'alummahnow-studio://auth/callback', logout: 'alummahnow-studio://auth/logout' };
+/** Another native client: its app URIs are not Studio's. */
+const VIEWER = { id: 'test-native-viewer', logout: 'alummahnow://auth/logout' };
+
+async function registerNativeClient(id: string, redirects: string[], opts: { metadata?: object; secretHash?: string | null; enabled?: number } = {}) {
+	const now = Date.now();
+	await (env as unknown as Env).AUTH_DB.prepare(
+		`INSERT OR REPLACE INTO oauth_clients (id, tenant_id, name, client_secret_hash, grant_types, scopes, redirect_uris, metadata, enabled, created_at, updated_at)
+		 VALUES (?, 'default', ?, ?, '["authorization_code","refresh_token"]', '[]', ?, ?, ?, ?, ?)`
+	)
+		.bind(id, `Native ${id}`, opts.secretHash ?? null, JSON.stringify(redirects), JSON.stringify(opts.metadata ?? { type: 'native', pkce: 'required' }), opts.enabled ?? 1, now, now)
+		.run();
+}
+
+function nativeLogoutPath(params: Record<string, string>) {
+	return `/logout?${new URLSearchParams(params).toString()}`;
+}
+
+/** Follows the front-channel hops (each app's /logout sends the browser to its `next`) to the end of the chain. */
+async function walkLogoutChain(browser: Browser, first: Response) {
+	let location = first.headers.get('location')!;
+	const hops: string[] = [];
+	for (let i = 0; i < 10; i++) {
+		const app = new URL(location);
+		const next = app.searchParams.get('next');
+		if (app.origin === ISSUER || !next) break;
+		hops.push(next);
+		const res = await browser.fetch(next, { headers: { 'Sec-Fetch-Site': 'same-site', 'Sec-Fetch-Dest': 'document', 'Sec-Fetch-Mode': 'navigate' } });
+		expect(res.status).toBe(302);
+		location = res.headers.get('location')!;
+	}
+	return { location, hops };
+}
+
+describe('native app sign-out (#310)', () => {
+	const fallback = () => logoutReturnUrl(env as unknown as Env, null, ISSUER);
+
+	beforeAll(async () => {
+		await registerNativeClient(STUDIO.id, [STUDIO.redirect, 'https://videos.example/app/studio/auth/callback']);
+		await registerNativeClient(VIEWER.id, ['alummahnow://auth/callback']);
+		await registerNativeClient('test-native-disabled', [STUDIO.redirect], { enabled: 0 });
+		await registerNativeClient('test-native-secret', [STUDIO.redirect], { secretHash: 'some-hash' });
+		await registerNativeClient('test-not-native', [STUDIO.redirect], { metadata: { type: 'web' } });
+		await registerNativeClient('test-native-postlogout', [STUDIO.redirect], {
+			metadata: { type: 'native', post_logout_redirect_uris: ['alummahnow-studio://signed-out', 'https://evil.example/', 'javascript:alert(1)'] },
+		});
+	});
+
+	it('the app opening /logout in the system browser signs out at once, walks every app and returns to the app', async () => {
+		for (const headers of [
+			{} as Record<string, string>, // no Fetch Metadata
+			{ 'Sec-Fetch-Site': 'none', 'Sec-Fetch-Dest': 'document', 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-User': '?1' },
+		]) {
+			const browser = new Browser();
+			await browser.signIn(PROFILE);
+			const res = await browser.fetch(nativeLogoutPath({ client_id: STUDIO.id, post_logout_redirect_uri: STUDIO.logout, state: 's-123' }), { headers });
+			expect(res.status).toBe(302);
+			expect(browser.jar.has('__session')).toBe(false);
+			const { location, hops } = await walkLogoutChain(browser, res);
+			expect(hops).toHaveLength(frontChannelLogoutUrls(env as unknown as Env).length);
+			for (const hop of hops) {
+				const next = new URL(hop);
+				expect(next.searchParams.get('client_id')).toBe(STUDIO.id);
+				expect(next.searchParams.get('return')).toBe(STUDIO.logout);
+				expect(next.searchParams.get('state')).toBe('s-123');
+			}
+			expect(location).toBe(`${STUDIO.logout}?state=s-123`);
+			// The next sign-in asks for credentials again
+			expect(await browser.authorize(ADMIN)).toContain('/password/authorize');
+		}
+	});
+
+	it('accepts `return` like the web apps, and the registered callback itself', async () => {
+		const browser = new Browser();
+		await browser.signIn(PROFILE);
+		const res = await browser.fetch(nativeLogoutPath({ client_id: STUDIO.id, return: STUDIO.redirect }));
+		expect((await walkLogoutChain(browser, res)).location).toBe(STUDIO.redirect);
+	});
+
+	it('an Android Custom Tab (Referer android-app://) signs out at once even when marked cross-site', async () => {
+		const browser = new Browser();
+		await browser.signIn(PROFILE);
+		const res = await browser.fetch(nativeLogoutPath({ client_id: STUDIO.id, post_logout_redirect_uri: STUDIO.logout }), {
+			headers: { 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Dest': 'document', 'Sec-Fetch-Mode': 'navigate', Referer: 'android-app://net.alummahnow.studio/' },
+		});
+		expect(res.status).toBe(302);
+		expect(browser.jar.has('__session')).toBe(false);
+		expect((await walkLogoutChain(browser, res)).location).toBe(STUDIO.logout);
+	});
+
+	it('logout CSRF: a website sending the browser to the native sign-out still gets the "Sign out?" page, which returns to the app', async () => {
+		const browser = new Browser();
+		await browser.signIn(PROFILE);
+		const path = nativeLogoutPath({ client_id: STUDIO.id, post_logout_redirect_uri: STUDIO.logout, state: 'st' });
+		for (const headers of [
+			{ 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Dest': 'document', 'Sec-Fetch-Mode': 'navigate', Referer: 'https://evil.example/' },
+			{ 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Dest': 'document', 'Sec-Fetch-Mode': 'navigate' },
+			{ 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Dest': 'iframe', 'Sec-Fetch-Mode': 'navigate', Referer: 'android-app://net.alummahnow.studio/' },
+			{ 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Dest': 'image', 'Sec-Fetch-Mode': 'no-cors' },
+			{ 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Dest': 'document', 'Sec-Fetch-Mode': 'navigate', Referer: 'https://android-app.evil.example/' },
+		]) {
+			const res = await browser.fetch(path, { headers });
+			expect(res.status).toBe(200);
+			expect(res.headers.getSetCookie()).toEqual([]);
+			const page = await res.text();
+			expect(page).toContain('data-page="sign-out-confirm"');
+			expect(page).toContain(`name="client_id" value="${STUDIO.id}"`);
+			expect(page).toContain(`value="${STUDIO.logout}"`);
+			expect(browser.jar.has('__session')).toBe(true);
+		}
+		expect(await browser.authorize(ADMIN)).not.toContain('/password/authorize');
+
+		// A forged cross-origin POST is still refused
+		const forged = await browser.fetch('/logout', {
+			method: 'POST',
+			headers: { origin: 'https://evil.example', 'content-type': 'application/x-www-form-urlencoded' },
+			body: new URLSearchParams({ client_id: STUDIO.id, return: STUDIO.logout }).toString(),
+		});
+		expect(forged.status).toBe(403);
+		expect(browser.jar.has('__session')).toBe(true);
+
+		// The page's own form signs out and the chain ends in the app
+		const confirmed = await browser.fetch('/logout', {
+			method: 'POST',
+			headers: { origin: ISSUER, 'content-type': 'application/x-www-form-urlencoded', 'Sec-Fetch-Site': 'same-origin' },
+			body: new URLSearchParams({ return: STUDIO.logout, client_id: STUDIO.id, state: 'st' }).toString(),
+		});
+		expect(confirmed.status).toBe(302);
+		expect(browser.jar.has('__session')).toBe(false);
+		expect((await walkLogoutChain(browser, confirmed)).location).toBe(`${STUDIO.logout}?state=st`);
+	});
+
+	const refused: Array<[string, Record<string, string>]> = [
+		['unknown client', { client_id: 'no-such-client', post_logout_redirect_uri: STUDIO.logout }],
+		['no client_id', { post_logout_redirect_uri: STUDIO.logout }],
+		['web client (has a secret)', { client_id: PROFILE.id, post_logout_redirect_uri: STUDIO.logout }],
+		['confidential client', { client_id: ADMIN.id, post_logout_redirect_uri: STUDIO.logout }],
+		['native-typed client with a secret', { client_id: 'test-native-secret', post_logout_redirect_uri: STUDIO.logout }],
+		['disabled native client', { client_id: 'test-native-disabled', post_logout_redirect_uri: STUDIO.logout }],
+		['client not registered as native', { client_id: 'test-not-native', post_logout_redirect_uri: STUDIO.logout }],
+		["another app's scheme", { client_id: STUDIO.id, post_logout_redirect_uri: VIEWER.logout }],
+		['unregistered path on the scheme', { client_id: STUDIO.id, post_logout_redirect_uri: 'alummahnow-studio://auth/logout/x' }],
+		['registered https callback (not an app URI)', { client_id: STUDIO.id, post_logout_redirect_uri: 'https://videos.example/app/studio/auth/callback' }],
+		['foreign site', { client_id: STUDIO.id, post_logout_redirect_uri: 'https://evil.example/' }],
+		['javascript:', { client_id: STUDIO.id, post_logout_redirect_uri: 'javascript:alert(1)' }],
+		['https in post-logout metadata', { client_id: 'test-native-postlogout', post_logout_redirect_uri: 'https://evil.example/' }],
+		['repeated client_id', { client_id: STUDIO.id, post_logout_redirect_uri: STUDIO.logout }],
+	];
+
+	it.each(refused)('refuses an unregistered app return (%s): web fallback, and the "Sign out?" page for a website', async (name, params) => {
+		const qs = new URLSearchParams(params);
+		if (name === 'repeated client_id') qs.append('client_id', VIEWER.id);
+		const path = `/logout?${qs.toString()}`;
+		const asked = await new Browser().fetch(path, { headers: { 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Dest': 'document', 'Sec-Fetch-Mode': 'navigate', Referer: 'android-app://net.alummahnow.studio/' } });
+		expect(asked.status).toBe(200);
+		const page = await asked.text();
+		expect(page).toContain('data-page="sign-out-confirm"');
+		expect(page).not.toContain('name="client_id"');
+		expect(page).not.toContain('alummahnow-studio:');
+		expect(page).not.toContain('alummahnow://');
+		expect(page).not.toContain('evil.example');
+
+		const browser = new Browser();
+		const res = await browser.fetch(path);
+		const { location } = await walkLogoutChain(browser, res);
+		expect(location).toBe(fallback());
+	});
+
+	it('a registered metadata post_logout_redirect_uri is honoured', async () => {
+		const browser = new Browser();
+		const res = await browser.fetch(nativeLogoutPath({ client_id: 'test-native-postlogout', post_logout_redirect_uri: 'alummahnow-studio://signed-out' }));
+		expect((await walkLogoutChain(browser, res)).location).toBe('alummahnow-studio://signed-out');
+	});
+
+	it('a front-channel hop never ends on a tampered return: the app URI is validated again', async () => {
+		const last = frontChannelLogoutUrls(env as unknown as Env).length;
+		for (const params of [
+			{ step: '99', client_id: STUDIO.id, return: 'https://evil.example/' },
+			{ step: String(last), client_id: STUDIO.id, return: 'evil-app://steal' },
+			{ step: String(last), client_id: PROFILE.id, return: STUDIO.logout },
+			{ step: String(last), return: STUDIO.logout },
+			{ step: String(last), client_id: VIEWER.id, return: STUDIO.logout },
+			{ step: String(last), client_id: STUDIO.id, return: `${STUDIO.logout}?x=1` },
+		]) {
+			const res = await new Browser().fetch(nativeLogoutPath(params));
+			expect(res.headers.get('location')).toBe(fallback());
+		}
+		// The untampered last hop returns to the app
+		const ok = await new Browser().fetch(nativeLogoutPath({ step: String(last), client_id: STUDIO.id, return: STUDIO.logout, state: 'k' }));
+		expect(ok.headers.get('location')).toBe(`${STUDIO.logout}?state=k`);
+		// A tampered middle hop carries the fallback on, never the bad URI
+		if (last > 1) {
+			const mid = await new Browser().fetch(nativeLogoutPath({ step: '1', client_id: STUDIO.id, return: 'evil-app://steal' }));
+			const next = new URL(new URL(mid.headers.get('location')!).searchParams.get('next')!);
+			expect(next.searchParams.get('return')).toBe(fallback());
+			expect(next.searchParams.has('client_id')).toBe(false);
+		}
+	});
+
+	it('an over-long state is dropped, never echoed', async () => {
+		const last = frontChannelLogoutUrls(env as unknown as Env).length;
+		const res = await new Browser().fetch(nativeLogoutPath({ step: String(last), client_id: STUDIO.id, return: STUDIO.logout, state: 'x'.repeat(600) }));
+		expect(res.headers.get('location')).toBe(STUDIO.logout);
+	});
+});
+
+describe('native logout return helpers', () => {
+	it('only private-use schemes are app URIs', () => {
+		for (const ok of ['alummahnow-studio://auth/logout', 'alummahnow://auth/callback', 'net.alummahnow.studio:/logout']) expect(isPrivateUseSchemeUri(ok)).toBe(true);
+		for (const bad of [
+			'https://evil.example/', 'http://127.0.0.1/auth/callback', 'javascript:alert(1)', 'data:text/html,x', 'intent://x#Intent;end',
+			'android-app://net.evil/', 'file:///etc/passwd', 'alummahnow-studio://auth/logout#x', 'alummahnow-studio://u:p@auth/logout',
+			'alummahnow-studio://auth/lo gout', 'alummahnow-studio://auth\\logout', 'alummahnow-studio:', 'ALUMMAHNOW-STUDIO://auth/logout', '',
+		]) expect(isPrivateUseSchemeUri(bad)).toBe(false);
+	});
+
+	it('app URIs: private-use redirect_uris, their /logout sibling, and metadata post_logout_redirect_uris', () => {
+		const uris = nativeLogoutReturnUris(
+			JSON.stringify(['alummahnow-studio://auth/callback', 'https://videos.example/app/studio/auth/callback', 'http://127.0.0.1/auth/callback']),
+			{ post_logout_redirect_uris: ['alummahnow-studio://bye', 'https://evil.example/'] }
+		);
+		expect([...uris].sort()).toEqual(['alummahnow-studio://auth/callback', 'alummahnow-studio://auth/logout', 'alummahnow-studio://bye']);
+		expect([...nativeLogoutReturnUris('alummahnow://auth/callback, https://x.example/cb', {})]).toEqual(['alummahnow://auth/callback', 'alummahnow://auth/logout']);
+		expect(nativeLogoutReturnUris('not json [', {}).size).toBe(0);
+	});
+
+	it('without a database or parameters nothing is native', async () => {
+		expect(await nativeLogoutReturn(undefined, STUDIO.id, STUDIO.logout)).toBeNull();
+		expect(await nativeLogoutReturn((env as unknown as Env).AUTH_DB, null, STUDIO.logout)).toBeNull();
+		expect(await nativeLogoutReturn((env as unknown as Env).AUTH_DB, STUDIO.id, null)).toBeNull();
+		expect(await nativeLogoutReturn((env as unknown as Env).AUTH_DB, 'x'.repeat(300), STUDIO.logout)).toBeNull();
 	});
 });
 
