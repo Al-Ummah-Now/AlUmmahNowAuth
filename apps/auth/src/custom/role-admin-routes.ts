@@ -26,6 +26,15 @@ interface PermissionRow {
 	created_at: number;
 }
 
+/**
+ * A role's live users, newest grant first. idx_rbac_user_roles_role_tenant_assigned (0062) serves the
+ * filter and the order, so the read stops at the limit instead of reading every grant of the tenant.
+ */
+export const ROLE_USERS_SQL = `SELECT u.id, u.email, ur.assigned_at, ur.assigned_by
+	FROM rbac_user_roles ur JOIN users u ON u.id = ur.user_id
+	WHERE ur.role_id = ? AND ur.tenant_id = ? AND u.deleted_at IS NULL AND u.id NOT IN (${SYSTEM_USER_IDS_SQL})
+	ORDER BY ur.assigned_at DESC LIMIT ${ROLE_USERS_LIMIT}`;
+
 export function roleAdminRoutes(db: D1Database) {
 	const app = new Hono<{ Variables: { tenantId?: string } }>();
 
@@ -33,12 +42,7 @@ export function roleAdminRoutes(db: D1Database) {
 		const roleId = c.req.param('roleId');
 		const tenantId = c.get('tenantId') || 'default';
 		const rows = await db
-			.prepare(
-				`SELECT u.id, u.email, ur.assigned_at, ur.assigned_by
-				 FROM rbac_user_roles ur JOIN users u ON u.id = ur.user_id
-				 WHERE ur.role_id = ? AND ur.tenant_id = ? AND u.deleted_at IS NULL AND u.id NOT IN (${SYSTEM_USER_IDS_SQL})
-				 ORDER BY ur.assigned_at DESC LIMIT ${ROLE_USERS_LIMIT}`,
-			)
+			.prepare(ROLE_USERS_SQL)
 			.bind(roleId, tenantId)
 			.all<{ id: string; email: string; assigned_at: number; assigned_by: string | null }>();
 		return c.json(rows.results ?? []);

@@ -1,5 +1,6 @@
 // Test setup file - runs before all tests
 import { env } from "cloudflare:test";
+import { beforeEach } from "vitest";
 import passwordAttemptsSql from "../migrations/0020_password_attempts.sql?raw";
 import atomicMigration from "../migrations/0021_openauth_atomic.sql?raw";
 import themesMigration from "../migrations/0024_auth_themes.sql?raw";
@@ -18,6 +19,7 @@ import birthDatesSql from "../migrations/0049_user_birth_dates.sql?raw";
 import accountEventClientIndexSql from "../migrations/0050_account_event_client_index.sql?raw";
 import auditCountsSql from "../migrations/0052_audit_daily_counts_and_user_index.sql?raw";
 import tokenAuditIndexesSql from "../migrations/0053_token_audit_keyset_indexes.sql?raw";
+import adminRoleUserCountsSql from "../migrations/0062_admin_role_user_counts.sql?raw";
 
 /** Statements of a migration file (comments stripped; a CREATE TRIGGER ... END stays one statement). */
 export function sqlStatements(sql: string): string[] {
@@ -363,6 +365,8 @@ export async function setupDatabase() {
   for (const stmt of sqlStatements(birthDatesSql)) await env.AUTH_DB.prepare(stmt).run();
   for (const stmt of sqlStatements(accountEventClientIndexSql)) await env.AUTH_DB.prepare(stmt).run();
   for (const stmt of sqlStatements(auditCountsSql)) await env.AUTH_DB.prepare(stmt).run();
+  // Admin dashboard figures (0062): the role index and the shared snapshots
+  for (const stmt of sqlStatements(adminRoleUserCountsSql)) await env.AUTH_DB.prepare(stmt).run();
   await env.AUTH_DB.prepare(`DELETE FROM audit_daily_counts`).run();
   await env.AUTH_DB.prepare(`DELETE FROM audit_hourly_counts`).run();
   await env.AUTH_DB.prepare(`DELETE FROM admin_deletions`).run();
@@ -373,3 +377,9 @@ export async function setupDatabase() {
 // Run setup automatically when this module is imported
 // (setupDatabase is already exported via the function declaration)
 await setupDatabase();
+
+// The dashboard's shared count snapshots (services/admin-counts.ts) outlive a test file in the shared
+// D1; every test starts without them so counts reflect its own rows.
+beforeEach(async () => {
+  await env.AUTH_DB.prepare(`DELETE FROM admin_count_snapshots`).run();
+});

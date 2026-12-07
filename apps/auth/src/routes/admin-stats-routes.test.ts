@@ -11,8 +11,8 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { env } from 'cloudflare:test';
 import { Hono } from 'hono';
-import adminStatsRoutes, { adminStatsCache } from './admin-stats-routes';
-import { liveUserCount } from '../services/admin-count-cache';
+import '../test-setup';
+import adminStatsRoutes from './admin-stats-routes';
 
 // Mock the auth middleware to always allow admin
 vi.mock('../middleware/admin-auth', () => ({
@@ -35,8 +35,6 @@ describe('AdminStatsRoutes', () => {
 	const mockCtx = { waitUntil: vi.fn() } as unknown as ExecutionContext;
 
 	beforeEach(async () => {
-		adminStatsCache.clear();
-		liveUserCount.clear();
 		// Ensure tables exist (minimal schema)
 		await env.AUTH_DB.prepare(`
 			CREATE TABLE IF NOT EXISTS tenants (
@@ -98,37 +96,25 @@ describe('AdminStatsRoutes', () => {
 		await env.AUTH_DB.prepare('DELETE FROM users').run();
 	});
 
-	it('reuses counts within the TTL and isolates tenants', async () => {
-		const first = vi.fn().mockResolvedValue({ count: 1 });
-		const prepare = vi.fn(() => ({
-			bind: () => ({ first, all: async () => ({ results: [] }) }),
-		}));
-		const bindings = { AUTH_DB: { prepare } } as unknown as Env;
+	it('admins are exact on every request; totals are per tenant', async () => {
 		const app = new Hono<{ Bindings: Env; Variables: { tenantId: string } }>();
 		app.use('*', async (c, next) => {
 			c.set('tenantId', c.req.query('tenant') ?? 'default');
 			await next();
 		});
 		app.route('/', adminStatsRoutes);
-		const request = (tenant: string) => app.request(`/admin/stats?tenant=${tenant}`, {}, bindings, mockCtx);
-		const clock = vi.spyOn(Date, 'now').mockReturnValue(100_000);
-		try {
-			expect((await request('first')).status).toBe(200);
-			expect((await request('first')).status).toBe(200);
-			expect(prepare).toHaveBeenCalledTimes(5);
-			expect(first).toHaveBeenCalledTimes(4);
+		const stats = async (tenant: string) =>
+			(await (await app.request(`/admin/stats?tenant=${tenant}`, {}, env, mockCtx)).json()) as {
+				users: { total: number; admins: number };
+			};
+		const now = Date.now();
+		await env.AUTH_DB.prepare(`INSERT INTO users (id, email, tenant_id, created_at, updated_at) VALUES ('fresh-1', 'fresh1@test.com', 'default', ?, ?)`).bind(now, now).run();
+		await env.AUTH_DB.prepare(`INSERT INTO rbac_roles (id, name, tenant_id, is_system_role, created_at, updated_at) VALUES ('role_admin', 'Admin', 'default', 1, ?, ?)`).bind(now, now).run();
+		expect((await stats('default')).users).toMatchObject({ total: 1, admins: 0 });
 
-			await request('second');
-			expect(prepare).toHaveBeenCalledTimes(10);
-			expect(first).toHaveBeenCalledTimes(8);
-
-			clock.mockReturnValue(160_000);
-			await request('first');
-			expect(prepare).toHaveBeenCalledTimes(15);
-			expect(first).toHaveBeenCalledTimes(12);
-		} finally {
-			clock.mockRestore();
-		}
+		await env.AUTH_DB.prepare(`INSERT INTO rbac_user_roles (user_id, role_id, tenant_id, assigned_at, assigned_by) VALUES ('fresh-1', 'role_admin', 'default', ?, 'test')`).bind(now).run();
+		expect((await stats('default')).users).toMatchObject({ total: 1, admins: 1 });
+		expect((await stats('other')).users).toMatchObject({ total: 0, admins: 0 });
 	});
 
 	describe('GET /admin/stats', () => {

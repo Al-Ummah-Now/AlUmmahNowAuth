@@ -11,18 +11,16 @@
  */
 
 import { Hono } from 'hono';
-import { SYSTEM_USER_IDS_SQL } from '../security/system-accounts';
 import { requireAdmin, requirePermission } from '../middleware/admin-auth';
 import { rateLimit } from '../middleware/rate-limit';
 
-import { countLiveUsers, createAdminCountCache } from '../services/admin-count-cache';
+import { countLiveUsers, countRoles } from '../services/admin-counts';
 
 type DashboardStats = {
 	users: { total: number; admins: number; regular: number };
 	roles: { total: number; systemRoles: number; customRoles: number };
 	usersByRole: Array<{ roleId: string; roleName: string; userCount: number }>;
 };
-export const adminStatsCache = createAdminCountCache<DashboardStats>();
 
 // Define Hono app with admin variables
 type AdminVariables = {
@@ -81,99 +79,40 @@ adminStatsRoutes.get(
 		const tenantId = c.get('tenantId');
 
 		try {
-			const stats = await adminStatsCache.get(c.env.AUTH_DB, [tenantId], async () => {
-				// Run all stats queries in parallel for performance
-				const [
-					totalUsers,
-					adminCountResult,
-					totalRolesResult,
-					systemRolesResult,
-					usersByRoleResults,
-				] = await Promise.all([
-					countLiveUsers(c.env.AUTH_DB, tenantId),
+			const db = c.env.AUTH_DB;
+			// services/admin-counts.ts: admins exact; totals and users per role from a snapshot shared by every isolate
+			const [totalUsers, roleCounts, rolesResult] = await Promise.all([
+				countLiveUsers(db, tenantId),
+				countRoles(db, tenantId),
+				db.prepare(`SELECT id, name, is_system_role FROM rbac_roles WHERE tenant_id = ?`)
+					.bind(tenantId)
+					.all<{ id: string; name: string; is_system_role: number }>(),
+			]);
 
-					// Admin users count (users with admin or super_admin role)
-					// Using LOWER() for case-insensitive comparison (role names may be 'Admin', 'Super Admin')
-					c.env.AUTH_DB.prepare(`
-						SELECT COUNT(DISTINCT ur.user_id) as count
-						FROM rbac_user_roles ur
-						JOIN rbac_roles r ON ur.role_id = r.id
-						WHERE r.tenant_id = ?
-						AND LOWER(r.name) IN ('admin', 'super admin', 'super_admin')
-						AND (ur.expires_at IS NULL OR ur.expires_at > unixepoch() * 1000)
-						AND ur.user_id NOT IN (${SYSTEM_USER_IDS_SQL})
-					`)
-						.bind(tenantId)
-						.first<{ count: number }>(),
+			const roles = rolesResult.results ?? [];
+			const held = new Map(roleCounts.roles.map((r) => [r.id, r.user_count]));
+			const adminCount = roleCounts.admin_users;
+			const systemRoles = roles.filter((r) => r.is_system_role === 1).length;
 
-					// Total roles in tenant
-					c.env.AUTH_DB.prepare(`
-						SELECT COUNT(*) as count
-						FROM rbac_roles
-						WHERE tenant_id = ?
-					`)
-						.bind(tenantId)
-						.first<{ count: number }>(),
+			// Every role of the tenant, held or not, most-held first
+			const usersByRole = roles
+				.map((r) => ({ roleId: r.id, roleName: r.name, userCount: held.get(r.id) ?? 0 }))
+				.sort((x, y) => y.userCount - x.userCount || (x.roleName < y.roleName ? -1 : x.roleName > y.roleName ? 1 : 0));
 
-					// System roles count (roles with is_system_role = 1)
-					c.env.AUTH_DB.prepare(`
-						SELECT COUNT(*) as count
-						FROM rbac_roles
-						WHERE tenant_id = ?
-						AND is_system_role = 1
-					`)
-						.bind(tenantId)
-						.first<{ count: number }>(),
-
-					// Users by role with role names
-					c.env.AUTH_DB.prepare(`
-						SELECT
-							r.id as role_id,
-							r.name as role_name,
-							COUNT(DISTINCT ur.user_id) as user_count
-						FROM rbac_roles r
-						LEFT JOIN rbac_user_roles ur ON r.id = ur.role_id
-							AND (ur.expires_at IS NULL OR ur.expires_at > unixepoch() * 1000)
-							AND ur.user_id NOT IN (${SYSTEM_USER_IDS_SQL})
-						WHERE r.tenant_id = ?
-						GROUP BY r.id, r.name
-						ORDER BY user_count DESC, r.name ASC
-					`)
-						.bind(tenantId)
-						.all<{ role_id: string; role_name: string; user_count: number }>(),
-				]);
-
-				const adminCount = adminCountResult?.count || 0;
-				const totalRoles = totalRolesResult?.count || 0;
-				const systemRoles = systemRolesResult?.count || 0;
-
-				// Calculate regular users (non-admin users)
-				const regularUsers = Math.max(0, totalUsers - adminCount);
-
-				// Calculate custom roles (total - system)
-				const customRoles = totalRoles - systemRoles;
-
-				// Transform usersByRole results
-				const usersByRole = (usersByRoleResults.results || []).map((row) => ({
-					roleId: row.role_id,
-					roleName: row.role_name,
-					userCount: row.user_count,
-				}));
-
-				return {
-					users: {
-						total: totalUsers,
-						admins: adminCount,
-						regular: regularUsers,
-					},
-					roles: {
-						total: totalRoles,
-						systemRoles: systemRoles,
-						customRoles: customRoles,
-					},
-					usersByRole: usersByRole,
-				};
-			});
+			const stats: DashboardStats = {
+				users: {
+					total: totalUsers,
+					admins: adminCount,
+					// Regular users: everyone who is not an admin
+					regular: Math.max(0, totalUsers - adminCount),
+				},
+				roles: {
+					total: roles.length,
+					systemRoles,
+					customRoles: roles.length - systemRoles,
+				},
+				usersByRole,
+			};
 			return c.json(stats);
 		} catch (error) {
 			console.error('Error fetching admin stats:', error);
