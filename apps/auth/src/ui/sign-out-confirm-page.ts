@@ -29,7 +29,13 @@ const COPY: Record<Locale, { title: string; message: string; signOut: string; st
 	},
 };
 
-export async function renderSignOutConfirmPage(locale: string, returnTo: string): Promise<Response> {
+/** A native app's sign-out (#310): the POST validates the app URI against this client again. */
+export interface SignOutNativeReturn {
+	clientId: string | null;
+	state: string | null;
+}
+
+export async function renderSignOutConfirmPage(locale: string, returnTo: string, native?: SignOutNativeReturn): Promise<Response> {
 	const lang: Locale = locale === 'ar' ? 'ar' : 'en';
 	const t = COPY[lang];
 	// hono/html escapes every interpolated value (returnTo included)
@@ -37,6 +43,8 @@ export async function renderSignOutConfirmPage(locale: string, returnTo: string)
 		<h1 data-component="title">${t.title}</h1>
 		<p data-component="description">${t.message}</p>
 		<input type="hidden" name="return" value="${returnTo}" />
+		${native?.clientId ? html`<input type="hidden" name="client_id" value="${native.clientId}" />` : ''}
+		${native?.clientId && native.state ? html`<input type="hidden" name="state" value="${native.state}" />` : ''}
 		<button data-component="button" type="submit" data-action="sign-out">${t.signOut}</button>
 		<a data-component="link" href="${returnTo}" data-action="stay">${t.stay}</a>
 	</form>`;

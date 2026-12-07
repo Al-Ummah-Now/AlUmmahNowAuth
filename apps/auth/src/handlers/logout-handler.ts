@@ -18,6 +18,16 @@
  * site's link, image, script or frame: Sec-Fetch-Site cross-site, or a
  * Sec-Fetch-Dest other than document) gets the "Sign out?" page instead, and
  * only that page's same-origin POST signs out.
+ *
+ * Native apps (#310): `client_id` + `post_logout_redirect_uri` (or `return`)
+ * naming one of that native client's registered app URIs
+ * (security/native-logout-return.ts) ends the chain back in the app, with
+ * `state` echoed. client_id and state ride along every front-channel hop and the
+ * app URI is validated again on each one. A navigation the app itself opened in
+ * the system browser (Sec-Fetch-Site none or absent, or an Android Custom Tab's
+ * `Referer: android-app://...`, which no website can send) signs out at once; a
+ * cross-site navigation from a website still gets the "Sign out?" page, which
+ * then returns to the app.
  */
 
 import { BRAND, type Brand } from '../../../../packages/ui/src/brand/index.ts';
@@ -36,6 +46,7 @@ import { clearSessionCookieHeader } from '@al-ummah-now/openauth/session/middlew
 import { getLocaleFromRequest } from '@al-ummah-now/openauth/ui/i18n';
 import { renderSignOutConfirmPage } from '../ui/sign-out-confirm-page';
 import { isSiteReturnUrl, type SiteRedirectEnv } from '../utils/site-redirects';
+import { MAX_LOGOUT_STATE, nativeLogoutReturn, withLogoutState } from '../security/native-logout-return';
 
 const SESSION_COOKIE = '__session';
 const MAX_STEPS = 10;
@@ -108,6 +119,49 @@ export function needsSignOutConfirmation(request: Request): boolean {
 	return request.headers.get('Sec-Fetch-Site') === 'cross-site';
 }
 
+/**
+ * A top-level navigation an Android app opened in a Custom Tab: Chrome sends the app
+ * as `Referer: android-app://<package>/`. Pages cannot set Referer, so no website can
+ * send this. Only consulted for a validated native client's sign-out.
+ */
+export function isAndroidAppNavigation(request: Request): boolean {
+	const dest = request.headers.get('Sec-Fetch-Dest');
+	if (dest && dest !== 'document') return false;
+	const mode = request.headers.get('Sec-Fetch-Mode');
+	if (mode && mode !== 'navigate') return false;
+	return /^android-app:\/\/[a-z][a-z0-9_]*(\.[a-z0-9_]+)+\/?$/iu.test(request.headers.get('Referer') ?? '');
+}
+
+/** Where this sign-out ends: a validated native app URI, or the web rules. */
+interface LogoutTarget {
+	/** Where the chain ends, before `state` */
+	returnTo: string;
+	/** The native client the app URI was validated against (null on the web rules) */
+	clientId: string | null;
+	state: string | null;
+}
+
+/** One value of a parameter given at most once (a repeated one is ignored). */
+function single(params: { getAll(name: string): (string | File)[] }, name: string): string | null {
+	const all = params.getAll(name);
+	return all.length === 1 && typeof all[0] === 'string' ? all[0] : null;
+}
+
+async function logoutTarget(
+	env: LogoutEnv,
+	params: { getAll(name: string): (string | File)[] },
+	authOrigin: string,
+): Promise<LogoutTarget> {
+	const requested = single(params, 'post_logout_redirect_uri') ?? single(params, 'return');
+	const clientId = single(params, 'client_id');
+	const native = await nativeLogoutReturn(env.AUTH_DB, clientId, requested);
+	if (native) {
+		const state = single(params, 'state');
+		return { returnTo: native, clientId, state: state && state.length <= MAX_LOGOUT_STATE ? state : null };
+	}
+	return { returnTo: await logoutReturnUrlWithSites(env, requested, authOrigin), clientId: null, state: null };
+}
+
 /** The shared browser session (`__session`) this request carries, if any. */
 export async function browserSessionRef(
 	request: Request,
@@ -136,7 +190,7 @@ export async function handleLogout(
 ): Promise<Response> {
 	const url = new URL(request.url);
 	let step = Math.min(Math.max(parseInt(url.searchParams.get('step') ?? '0', 10) || 0, 0), MAX_STEPS);
-	let requestedReturn = url.searchParams.get('return');
+	let target: LogoutTarget;
 
 	if (request.method === 'POST') {
 		// Only the confirmation page's own form (same origin) may sign out with a POST
@@ -145,21 +199,28 @@ export async function handleLogout(
 			return addSecurityHeaders(new Response('Forbidden', { status: 403, headers: { 'Cache-Control': 'no-store' } }), isProduction);
 		}
 		const form = await request.formData().catch(() => null);
-		requestedReturn = form?.get('return')?.toString() ?? null;
+		target = await logoutTarget(env, form ?? new URLSearchParams(), url.origin);
 		step = 0;
 	} else if (request.method !== 'GET' && request.method !== 'HEAD') {
 		ctx.waitUntil(logger.finalizeRequest());
 		return addSecurityHeaders(new Response('Method Not Allowed', { status: 405, headers: { Allow: 'GET, POST' } }), isProduction);
-	} else if (needsSignOutConfirmation(request)) {
-		logger.info('Sign-out not started by our apps: asking on the page', {
-			site: request.headers.get('Sec-Fetch-Site'),
-			dest: request.headers.get('Sec-Fetch-Dest'),
-		});
-		ctx.waitUntil(logger.finalizeRequest());
-		const page = await renderSignOutConfirmPage(getLocaleFromRequest(request), await logoutReturnUrlWithSites(env, requestedReturn, url.origin));
-		return addSecurityHeaders(page, isProduction);
+	} else {
+		target = await logoutTarget(env, url.searchParams, url.origin);
+		if (needsSignOutConfirmation(request) && !(target.clientId && isAndroidAppNavigation(request))) {
+			logger.info('Sign-out not started by our apps: asking on the page', {
+				site: request.headers.get('Sec-Fetch-Site'),
+				dest: request.headers.get('Sec-Fetch-Dest'),
+				nativeClient: target.clientId !== null,
+			});
+			ctx.waitUntil(logger.finalizeRequest());
+			const page = await renderSignOutConfirmPage(getLocaleFromRequest(request), target.returnTo, {
+				clientId: target.clientId,
+				state: target.state,
+			});
+			return addSecurityHeaders(page, isProduction);
+		}
 	}
-	const returnTo = await logoutReturnUrlWithSites(env, requestedReturn, url.origin);
+	const { returnTo } = target;
 
 	const headers = new Headers();
 	if (step === 0) {
@@ -205,11 +266,14 @@ export async function handleLogout(
 
 	// Front-channel: let the next app clear its own session, then come back
 	const apps = frontChannelLogoutUrls(env);
-	let location = returnTo;
+	let location = withLogoutState(returnTo, target.state);
 	if (step < apps.length) {
 		const next = new URL('/logout', url.origin);
 		next.searchParams.set('step', String(step + 1));
 		next.searchParams.set('return', returnTo);
+		// The next hop validates the app URI against this client again
+		if (target.clientId) next.searchParams.set('client_id', target.clientId);
+		if (target.state) next.searchParams.set('state', target.state);
 		const app = new URL(apps[step]);
 		app.searchParams.set('next', next.toString());
 		location = app.toString();

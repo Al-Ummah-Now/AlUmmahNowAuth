@@ -61,7 +61,7 @@ The Al Ummah Now authentication system consists of three main applications:
 - `GET /` - Landing page (documentation only)
 - `GET /authorize` - OAuth authorization endpoint
 - `POST /token` - OAuth token endpoint
-- `GET /logout` - Clear session
+- `GET /logout` - Single sign-out (`return=`; native apps: `client_id` + `post_logout_redirect_uri`, see AUTHENTICATION_FLOWS.md)
 - `GET /logs` - View application logs
 - `GET /docs` - API documentation
 - ~~`GET /callback`~~ - **Removed** (caused 522 errors)
