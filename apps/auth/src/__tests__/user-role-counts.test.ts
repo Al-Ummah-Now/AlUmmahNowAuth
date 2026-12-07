@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { env } from 'cloudflare:test';
 import { Hono } from 'hono';
 import '../test-setup';
-import { clearUserTotals, userListRoutes, type RoleCounts } from '../custom/user-list-routes';
+import { userListRoutes, type RoleCounts } from '../custom/user-list-routes';
 
 const T = 'default';
 const now = Date.now();
@@ -48,7 +48,6 @@ describe('GET /admin/users/role-counts', () => {
 		for (const [id, name] of [['rc_admin', 'Admin'], ['rc_super', 'Super Admin'], ['rc_member', 'Member'], ['rc_editor', 'Editor']]) {
 			await env.AUTH_DB.prepare(`INSERT OR REPLACE INTO rbac_roles (id, name, tenant_id, is_system_role, created_at, updated_at) VALUES (?, ?, ?, 1, 0, 0)`).bind(id, name, T).run();
 		}
-		clearUserTotals();
 	});
 
 	it('counts every live user, beyond the list page of 100, and agrees with itself on admins', async () => {

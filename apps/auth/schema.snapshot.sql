@@ -51,11 +51,13 @@
 --   migrations/0059_mcp_gateway_client.sql
 --   migrations/0060_agent_consents_last_used.sql
 --   migrations/0061_mcp_gateway_connect_check.sql
+--   migrations/0062_admin_role_user_counts.sql
 
 CREATE TABLE _openauth_migrations (name TEXT PRIMARY KEY, applied_at INTEGER NOT NULL, checksum TEXT);
 CREATE TABLE account_event_deliveries (jti TEXT PRIMARY KEY, seq INTEGER NOT NULL, client_id TEXT NOT NULL, user_id TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'delivered', 'failed')), attempts INTEGER NOT NULL DEFAULT 0, error TEXT, next_at INTEGER NOT NULL, created_at INTEGER NOT NULL, settled_at INTEGER);
 CREATE TABLE account_events (seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, type TEXT NOT NULL, user_id TEXT NOT NULL DEFAULT '', reason TEXT, export_id TEXT, created_at INTEGER NOT NULL);
 CREATE TABLE account_sessions (id TEXT PRIMARY KEY, browser_session_id TEXT NOT NULL, user_id TEXT NOT NULL, is_active INTEGER NOT NULL DEFAULT 0, authenticated_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, subject_type TEXT NOT NULL, subject_properties TEXT, refresh_token TEXT NOT NULL, client_id TEXT NOT NULL, FOREIGN KEY (browser_session_id) REFERENCES browser_sessions(id) ON DELETE CASCADE);
+CREATE TABLE admin_count_snapshots (tenant_id TEXT NOT NULL, name TEXT NOT NULL, value TEXT NOT NULL, computed_at INTEGER NOT NULL, PRIMARY KEY (tenant_id, name));
 CREATE TABLE admin_deletions (kind TEXT NOT NULL, item_id TEXT NOT NULL, tenant_id TEXT NOT NULL DEFAULT 'default', label TEXT, deleted_at INTEGER NOT NULL, deleted_by TEXT NOT NULL, deleted_by_email TEXT, reason TEXT, purge_requested_at INTEGER, purge_requested_by TEXT, snapshot TEXT, attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT, PRIMARY KEY (kind, item_id));
 CREATE TABLE alummahnow_agent_consents (user_id TEXT NOT NULL, client_id TEXT NOT NULL, resource TEXT NOT NULL, scope TEXT NOT NULL, client_name TEXT NOT NULL, granted_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, last_used_at INTEGER, PRIMARY KEY (user_id, client_id, resource)) WITHOUT ROWID;
 CREATE TABLE app_sessions (id TEXT PRIMARY KEY, app TEXT NOT NULL, user_json TEXT NOT NULL, access_token TEXT NOT NULL, refresh_token TEXT, expires_at INTEGER NOT NULL, revoked_at INTEGER, refresh_lock TEXT, refresh_lock_until INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
@@ -158,6 +160,7 @@ CREATE INDEX idx_rbac_roles_system ON rbac_roles(is_system_role);
 CREATE INDEX idx_rbac_roles_tenant ON rbac_roles(tenant_id);
 CREATE INDEX idx_rbac_user_roles_expires ON rbac_user_roles(expires_at);
 CREATE INDEX idx_rbac_user_roles_role ON rbac_user_roles(role_id);
+CREATE INDEX idx_rbac_user_roles_role_tenant_assigned ON rbac_user_roles(role_id, tenant_id, assigned_at);
 CREATE INDEX idx_rbac_user_roles_tenant ON rbac_user_roles(tenant_id);
 CREATE INDEX idx_rbac_user_roles_user ON rbac_user_roles(user_id, tenant_id);
 CREATE INDEX idx_refresh_tokens_client_id ON refresh_tokens(client_id);

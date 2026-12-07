@@ -15,7 +15,7 @@
  *   exactly those accounts, with every role row and status ("can't sign in").
  */
 
-import { countLiveUsers, createAdminCountCache, liveUserCount } from '../services/admin-count-cache';
+import { countLiveUsers, countRoles, type RoleCounts } from '../services/admin-counts';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { SYSTEM_USER_IDS_SQL } from '../security/system-accounts';
@@ -111,39 +111,7 @@ interface RoleRow {
   role_name: string;
 }
 
-/** Forget the cached totals (tests). */
-export function clearUserTotals(): void {
-  liveUserCount.clear();
-  roleCountCache.clear();
-}
-
-/** How many live users hold each role, and how many hold admin or super_admin (the dashboard). */
-export interface RoleCounts {
-  roles: Array<{ id: string; name: string; user_count: number }>;
-  admin_users: number;
-}
-const roleCountCache = createAdminCountCache<RoleCounts>();
-
-// The live, unexpired grants of live people: deleted users and system accounts left out, like the list
-const LIVE_GRANTS_SQL = `
-  FROM rbac_user_roles ur
-  JOIN rbac_roles r ON r.id = ur.role_id
-  JOIN users u ON u.id = ur.user_id AND u.tenant_id = ur.tenant_id
-  WHERE ur.tenant_id = ? AND u.deleted_at IS NULL AND u.id NOT IN (${SYSTEM_USER_IDS_SQL})
-    AND (ur.expires_at IS NULL OR ur.expires_at > unixepoch() * 1000)`;
-// Role names normalised as isSuperAdmin does ("Super Admin", "super-admin", "super_admin")
-const ADMIN_ROLE_SQL = `lower(replace(replace(trim(r.name), ' ', '_'), '-', '_')) IN ('admin', 'super_admin')`;
-
-async function roleCounts(db: D1Database, tenantId: string): Promise<RoleCounts> {
-  return roleCountCache.get(db, [tenantId], async () => {
-    const [perRole, admins] = await Promise.all([
-      db.prepare(`SELECT r.id AS id, r.name AS name, COUNT(*) AS user_count ${LIVE_GRANTS_SQL} GROUP BY r.id, r.name ORDER BY user_count DESC, r.name`)
-        .bind(tenantId).all<{ id: string; name: string; user_count: number }>(),
-      db.prepare(`SELECT COUNT(DISTINCT ur.user_id) AS count ${LIVE_GRANTS_SQL} AND ${ADMIN_ROLE_SQL}`).bind(tenantId).first<{ count: number }>(),
-    ]);
-    return { roles: perRole.results ?? [], admin_users: admins?.count ?? 0 };
-  });
-}
+export type { RoleCounts };
 
 /**
  * Creates a Hono router with enhanced user listing that includes roles
@@ -153,11 +121,11 @@ export function userListRoutes(db: D1Database) {
 
   /**
    * GET /role-counts - users per role across every user (not a page of them), and the number of
-   * admins; the dashboard's figures, reused for a few minutes per isolate
+   * admins; the dashboard's figures (services/admin-counts.ts: admins exact, per-role counts from a shared snapshot)
    */
   app.get('/role-counts', async (c) => {
     try {
-      return c.json(await roleCounts(db, c.get('tenantId') || 'default'));
+      return c.json(await countRoles(db, c.get('tenantId') || 'default'));
     } catch (error) {
       console.error('Failed to count users by role:', error instanceof Error ? error.message : String(error));
       return c.json({ error: 'server_error', error_description: 'Failed to count users by role' }, 500);
@@ -245,10 +213,10 @@ export function userListRoutes(db: D1Database) {
 
       if (hasMore) userRows.pop();
 
-      // Get total count. COUNT(*) reads every live user of the tenant (48k rows on
-      // QA), so callers that don't show it pass count=none (pickers, the users page,
-      // users-by-role) and get total_count null; the unfiltered total is reused for
-      // one minute per isolate (the dashboard's "Total Users").
+      // Get total count. A filtered COUNT(*) reads every matching live user of the
+      // tenant, so callers that don't show it pass count=none (pickers, the users page,
+      // users-by-role) and get total_count null; the unfiltered total comes from a
+      // snapshot shared by every isolate (the dashboard's "Total Users", services/admin-counts.ts).
       const skipCount = url.searchParams.get('count') === 'none';
       const unfiltered = !status && !email && !search;
       const countQuery = `

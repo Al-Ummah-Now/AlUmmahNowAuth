@@ -1,5 +1,3 @@
-import { SYSTEM_USER_IDS_SQL } from '../security/system-accounts';
-
 const TTL_MS = 60_000;
 const MAX_ENTRIES = 128;
 
@@ -40,18 +38,4 @@ export function createAdminCountCache<T>() {
       databases = new WeakMap();
     },
   };
-}
-
-export const liveUserCount = createAdminCountCache<number>();
-
-export function countLiveUsers(db: D1Database, tenantId: string): Promise<number> {
-  return liveUserCount.get(db, [tenantId], async () => {
-    const result = await db.prepare(`
-      SELECT
-        (SELECT COUNT(*) FROM users WHERE tenant_id = ?1 AND deleted_at IS NULL)
-        - (SELECT COUNT(*) FROM users WHERE id IN (${SYSTEM_USER_IDS_SQL}) AND tenant_id = ?1 AND deleted_at IS NULL)
-        AS count
-    `).bind(tenantId).first<{ count: number }>();
-    return result?.count ?? 0;
-  });
 }

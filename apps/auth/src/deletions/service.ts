@@ -9,6 +9,7 @@ import { resolveUserDisplayName } from '../../../../packages/ui/src/display-name
 import { AuditEventSeverity, AuditEventType } from '../audit-events';
 import { emitAuditEvent } from '../audit-emitter';
 import { logger } from '../logger';
+import { markAdminCountsStale } from '../services/admin-counts';
 import { ThemeError } from '../themes/service';
 import { DeletionError, HANDLERS, type DeletionEnv } from './kinds';
 import { DeletionStore, RETENTION_DAYS, cleanReason, purgeDueAt, type DeletionKind, type DeletionRow } from './store';
@@ -122,6 +123,8 @@ export async function softDelete(
 		throw error;
 	}
 	await prepared.after?.();
+	// The dashboard's user and role figures (services/admin-counts.ts) recompute on their next read
+	await markAdminCountsStale(env.AUTH_DB);
 	logger.info('[deletions] Item deleted', { kind, itemId, by: actor.userId });
 	await auditDeletion(AuditEventType.ADMIN_ITEM_DELETED, actor, { kind, item_id: itemId, label: prepared.label, reason, retention_days: RETENTION_DAYS });
 	const row = await store.get(kind, itemId);
@@ -154,6 +157,7 @@ export async function restore(env: DeletionEnv, kind: DeletionKind, itemId: stri
 		throw error;
 	}
 	await plan.after?.();
+	await markAdminCountsStale(env.AUTH_DB);
 	logger.info('[deletions] Item restored', { kind, itemId, by: actor.userId });
 	await auditDeletion(AuditEventType.ADMIN_ITEM_RESTORED, actor, { kind, item_id: itemId, label: row.label });
 }

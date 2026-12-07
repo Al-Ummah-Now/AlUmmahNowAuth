@@ -22,6 +22,7 @@ import {
   getActorId,
 } from '../auth-middleware';
 import { logger } from '../logger';
+import { markAdminCountsStale } from '../services/admin-counts';
 import { emitAuditEvent } from '../audit-emitter';
 import {
   AuditEventType,
@@ -165,6 +166,8 @@ export function userRoleRoutes(db: D1Database, kv: KVNamespace, issuer?: string)
 
       // Invalidate permissions cache
       await kv.delete(`permissions:${userId}`);
+      // The dashboard's users-per-role snapshot (services/admin-counts.ts) recomputes on its next read
+      await markAdminCountsStale(db);
 
       // Emit audit event
       await emitAuditEvent(
@@ -250,6 +253,8 @@ export function userRoleRoutes(db: D1Database, kv: KVNamespace, issuer?: string)
 
       // Invalidate permissions cache
       await kv.delete(`permissions:${userId}`);
+      // The dashboard's users-per-role snapshot (services/admin-counts.ts) recomputes on its next read
+      await markAdminCountsStale(db);
 
       // Emit audit event
       await emitAuditEvent(
