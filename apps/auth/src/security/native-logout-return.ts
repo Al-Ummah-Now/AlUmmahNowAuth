@@ -1,5 +1,5 @@
 /**
- * Where /logout may send the browser back into a native app (AlUmmahNowAuth#310).
+ * Where /logout may send the browser back into a native app (#310).
  *
  * Native apps sign out by revoking their refresh token and then opening
  * `{issuer}/logout` in the system browser (Custom Tab, ASWebAuthenticationSession)
@@ -18,7 +18,7 @@
  *   scheme such as javascript:, data:, intent:); and
  * - it is EXACTLY one of that client's URIs: a registered private-use-scheme
  *   redirect_uri, its sibling `<scheme>://.../logout` for a `.../callback` one
- *   (alummahnow-studio://auth/callback -> alummahnow-studio://auth/logout), or an
+ *   (myapp-studio://auth/callback -> myapp-studio://auth/logout), or an
  *   entry of metadata.post_logout_redirect_uris (OIDC RP-Initiated Logout).
  *
  * Only the app that owns the scheme on the device receives such a URI, so it never
