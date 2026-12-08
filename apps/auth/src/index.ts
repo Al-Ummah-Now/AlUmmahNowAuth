@@ -91,7 +91,7 @@ import { openauthThemeFor } from '../../../packages/ui/src/auth-theme/compile.ts
 import { compileBuiltin } from '../../../packages/ui/src/auth-theme/builtin.ts';
 import { BUILTIN_DEFAULT_THEME } from '../../../packages/ui/src/auth-theme/resolve.ts';
 import { serveIcon, signInFavicon } from './themes/favicon';
-import { PASSWORD_COPY, sendCodeRateLimitMessage } from "./ui/copy";
+import { PASSWORD_COPY, SEND_CODE_UNAVAILABLE, sendCodeRateLimitMessage } from "./ui/copy";
 import { ThemeStore } from "./themes/store";
 import { assetBaseOf, resolveRequestTheme } from "./themes/runtime";
 import { finishThemedResponse, requestedTheme, signInHeaderFor, wantsPage } from "./themes/pages";
@@ -588,6 +588,9 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
           onRateLimit(retryAfterSeconds) {
             sendCodeRetryAfter = retryAfterSeconds;
             passwordCopy.error_code_send_failed = sendCodeRateLimitMessage(locale, retryAfterSeconds);
+          },
+          onServiceUnavailable() {
+            passwordCopy.error_code_send_failed = SEND_CODE_UNAVAILABLE[locale];
           },
         },
         storage,

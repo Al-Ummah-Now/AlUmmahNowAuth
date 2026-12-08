@@ -5,10 +5,14 @@
  * deployed a config without Secrets Store bindings, and registration only failed
  * when a user tried it. Reports pass/fail booleans plus the environment name and
  * issuer (already public via /.well-known metadata); never secret values or errors.
+ *
+ * `email:resend` asks Resend whether RESEND_API_KEY is accepted (email/resend-key.ts):
+ * a bound but revoked key once passed every release check (#226).
  */
 import { BRAND, type Brand } from '../../../packages/ui/src/brand/index.ts';
 import { isProfileKey } from './birth-date/key';
 import { logger } from './logger';
+import { verifyResendKey } from './email/resend-key';
 
 export const RATE_LIMIT_BINDINGS = [
 	'PASSWORD_IP_LIMITER',
@@ -65,7 +69,7 @@ export interface DeepHealth {
 	checks: Record<string, boolean>;
 }
 
-export async function deepHealth(env: Env, brand: Brand = BRAND): Promise<DeepHealth> {
+export async function deepHealth(env: Env, brand: Brand = BRAND, fetchImpl: typeof fetch = fetch): Promise<DeepHealth> {
 	const raw = env as unknown as Record<string, unknown>;
 	const issuer = typeof env.OPENAUTH_ISSUER === 'string' ? env.OPENAUTH_ISSUER : null;
 	const environment = typeof env.ENVIRONMENT === 'string' ? env.ENVIRONMENT : null;
@@ -109,6 +113,15 @@ export async function deepHealth(env: Env, brand: Brand = BRAND): Promise<DeepHe
 		],
 		// Encrypts dates of birth: exactly 32 bytes, or nothing is saved or read (birth-date/key.ts). Yes or no only.
 		['secret:PROFILE_DATA_KEY', probe('secret:PROFILE_DATA_KEY', async () => environment === 'development' || isProfileKey(await secretValue(raw.PROFILE_DATA_KEY)))],
+		// Resend accepts the key (full-access or send-only); a revoked key fails the release
+		// smoke before promotion. Local dev runs on placeholder keys and is not asked.
+		[
+			'email:resend',
+			probe(
+				'email:resend',
+				async () => environment === 'development' || (await verifyResendKey(await secretValue(raw.RESEND_API_KEY), fetchImpl)) === 'accepted'
+			),
+		],
 		...REQUIRED_SECRETS.map(
 			(name) => [`secret:${name}`, probe(`secret:${name}`, () => secretResolves(raw[name]))] as [string, Promise<boolean>]
 		),

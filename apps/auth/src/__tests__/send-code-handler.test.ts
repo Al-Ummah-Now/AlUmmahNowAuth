@@ -320,3 +320,99 @@ describe('send code retry copy', () => {
 		expect(sendCodeRateLimitMessage('ar', seconds)).toBe(`طُلبت رموز كثيرة جدًا. يُرجى الانتظار ${ar} ثم المحاولة مرة أخرى.`);
 	});
 });
+
+describe('createSendCodeHandler: failures on our side are not the address (#226)', () => {
+	const INGEST = 'https://ingest.test/internal/errors';
+	let ingested: { events: { kind: string; message: string; extra?: Record<string, unknown>; action?: { key: string; source: string; title: string } }[] }[];
+	let previousFetch: typeof fetch;
+
+	beforeEach(async () => {
+		const { resetErrorReporter } = await import('../errors/report');
+		resetErrorReporter();
+		sendEmailMock.mockReset();
+		ingested = [];
+		previousFetch = globalThis.fetch;
+		globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+			if (String(input) === INGEST) {
+				ingested.push(JSON.parse(String(init?.body)));
+				return new Response(null, { status: 202 });
+			}
+			return previousFetch(input as RequestInfo, init);
+		}) as typeof fetch;
+	});
+	afterEach(() => {
+		globalThis.fetch = previousFetch;
+	});
+
+	function handler(resendApiKey: string | undefined = 'test-resend-key') {
+		const url = new URL('https://auth.example.com/password/register');
+		const onServiceUnavailable = vi.fn();
+		const ctx = createExecutionContext();
+		const sendCode = createSendCodeHandler(makeUserService(), {
+			request: new Request(url, { method: 'POST', headers: { 'CF-Connecting-IP': `192.0.2.${++ipCounter % 250}` } }),
+			env: {
+				AUTH_STORAGE: env.AUTH_STORAGE,
+				AUTH_DB: env.AUTH_DB,
+				RESEND_API_KEY: resendApiKey,
+				ENVIRONMENT: 'production',
+				ERRORS_INGEST_URL: INGEST,
+				INTERNAL_API_KEY: 'internal-key',
+			},
+			ctx,
+			requestId: 'req-226',
+			url,
+			onServiceUnavailable,
+		});
+		return { sendCode, onServiceUnavailable, ctx };
+	}
+
+	const resendFailure = (statusCode: number | null, name: string, message: string) =>
+		new Error('Unable to send email after 1 attempt. Please try again later.', { cause: { statusCode, name, message } });
+
+	for (const [label, error] of [
+		['a revoked key (401)', resendFailure(401, 'validation_error', 'API key is invalid')],
+		['a Resend outage (503)', resendFailure(503, 'internal_server_error', 'Internal server error')],
+		['a network failure', new Error('Unable to send email', { cause: new TypeError('fetch failed') })],
+	] as const) {
+		it(`${label}: says the service is unavailable and raises an admin item without the address`, async () => {
+			sendEmailMock.mockRejectedValueOnce(error);
+			const { sendCode, onServiceUnavailable, ctx } = handler();
+			await expect(sendCode('someone-226@example.com', '123456')).resolves.toEqual({ type: 'code_send_failed' });
+			await waitOnExecutionContext(ctx);
+			expect(onServiceUnavailable).toHaveBeenCalledTimes(1);
+			expect(ingested).toHaveLength(1);
+			const [event] = ingested[0].events;
+			expect(event.kind).toBe('action');
+			expect(event.action).toMatchObject({ source: 'email', key: expect.stringMatching(/^auth-email-delivery:/) });
+			expect(JSON.stringify(ingested)).not.toMatch(/someone-226|123456|test-resend-key/);
+		});
+	}
+
+	it('a missing RESEND_API_KEY is ours too', async () => {
+		const { sendCode, onServiceUnavailable, ctx } = handler('');
+		await expect(sendCode('someone-226@example.com', '123456')).resolves.toEqual({ type: 'code_send_failed' });
+		await waitOnExecutionContext(ctx);
+		expect(onServiceUnavailable).toHaveBeenCalledTimes(1);
+		expect(ingested[0].events[0].action?.key).toBe('auth-email-delivery:missing-key');
+	});
+
+	it('repeated failures fold into one admin item with a count', async () => {
+		sendEmailMock.mockRejectedValue(resendFailure(401, 'validation_error', 'API key is invalid'));
+		for (let i = 0; i < 3; i++) {
+			const { sendCode, ctx } = handler();
+			await sendCode(`repeat-${i}@example.com`, '123456');
+			await waitOnExecutionContext(ctx);
+		}
+		expect(ingested).toHaveLength(1);
+		expect(ingested[0].events[0]).toMatchObject({ action: { key: 'auth-email-delivery:key-rejected' }, extra: { reason: 'key-rejected', status: 401 } });
+	});
+
+	it('an address Resend refuses (422) keeps "check the address" and raises nothing', async () => {
+		sendEmailMock.mockRejectedValueOnce(resendFailure(422, 'validation_error', 'Invalid `to` field.'));
+		const { sendCode, onServiceUnavailable, ctx } = handler();
+		await expect(sendCode('bad-226@example.com', '123456')).resolves.toEqual({ type: 'code_send_failed' });
+		await waitOnExecutionContext(ctx);
+		expect(onServiceUnavailable).not.toHaveBeenCalled();
+		expect(ingested).toHaveLength(0);
+	});
+});

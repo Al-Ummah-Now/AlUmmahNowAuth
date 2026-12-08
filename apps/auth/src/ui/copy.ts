@@ -26,6 +26,15 @@ export const PASSWORD_COPY = {
 	},
 } as const satisfies Record<'en' | 'ar', Record<string, string>>;
 
+/**
+ * The code was not sent for a reason on our side (revoked email key, provider outage; #226):
+ * the address is fine, so the page must not ask the user to check it.
+ */
+export const SEND_CODE_UNAVAILABLE = {
+	en: 'We couldn’t send the code right now. The problem is on our side, not with your address. Please try again in a few minutes.',
+	ar: 'تعذّر علينا إرسال الرمز الآن. المشكلة من جهتنا وليست في عنوان بريدك. يُرجى المحاولة مرة أخرى بعد بضع دقائق.',
+} as const;
+
 export function sendCodeRateLimitMessage(locale: keyof typeof PASSWORD_COPY, retryAfterSeconds: number): string {
 	const minutes = Math.max(1, Math.ceil(retryAfterSeconds / 60));
 	if (locale === 'en') {
