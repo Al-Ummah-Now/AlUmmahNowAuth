@@ -15,6 +15,7 @@ import worker from '../index';
 import { registerTestClients, PROFILE } from './helpers/clients';
 import { fakeLimiter } from './helpers/fake-limiter';
 import { mockResend } from './helpers/mock-resend';
+import { SEND_CODE_UNAVAILABLE } from '../ui/copy';
 import { sinkKey } from '../utils/e2e-sink';
 import { ScryptHasher } from '@al-ummah-now/openauth/provider/password';
 import { Storage } from '@al-ummah-now/openauth/storage/storage';
@@ -138,18 +139,18 @@ describe('sign-in pages are English unless the link asks for Arabic', () => {
 	});
 });
 
-describe('verification code errors', () => {
-	const messages = {
-		en: {
-			throttled: 'Too many codes requested. Try again in 1 minute.',
-			delivery: 'Check the address and try again.',
-		},
-		ar: {
-			throttled: 'طُلبت رموز كثيرة جدًا. يُرجى الانتظار دقيقة واحدة ثم المحاولة مرة أخرى.',
-			delivery: 'تعذّر إرسال الرمز إلى هذا البريد الإلكتروني. تحقق من العنوان وحاول مرة أخرى.',
-		},
-	};
+const messages = {
+	en: {
+		throttled: 'Too many codes requested. Try again in 1 minute.',
+		delivery: 'Check the address and try again.',
+	},
+	ar: {
+		throttled: 'طُلبت رموز كثيرة جدًا. يُرجى الانتظار دقيقة واحدة ثم المحاولة مرة أخرى.',
+		delivery: 'تعذّر إرسال الرمز إلى هذا البريد الإلكتروني. تحقق من العنوان وحاول مرة أخرى.',
+	},
+};
 
+describe('verification code errors', () => {
 	for (const lang of ['en', 'ar'] as const) {
 		for (const flow of ['register', 'change'] as const) {
 			it(`${flow}: shows a localized rate limit followed by a localized delivery failure (${lang})`, async () => {
@@ -160,7 +161,8 @@ describe('verification code errors', () => {
 					: { action: 'code', email };
 				const { jar, query } = await startFlow();
 				const path = `/password/${flow}${query}&lang=${lang}`;
-				const resend = mockResend(() => Response.json({ message: 'Delivery failed' }, { status: 422 }));
+				// Resend's body for an address it refuses (the SDK passes it on as the error)
+				const resend = mockResend(() => Response.json({ statusCode: 422, name: 'validation_error', message: 'Invalid `to` field.' }, { status: 422 }));
 				resend.install();
 				try {
 					const denied = await call(path, jar, form(fields), { ...E(), SEND_CODE_LIMITER: fakeLimiter(0) });
@@ -183,6 +185,37 @@ describe('verification code errors', () => {
 					resend.restore();
 				}
 			});
+		}
+	}
+});
+
+describe('a failure on our side does not blame the address (#226)', () => {
+	for (const lang of ['en', 'ar'] as const) {
+		for (const flow of ['register', 'change'] as const) {
+			it(`${flow}: a revoked key or a Resend outage says the service is unavailable (${lang})`, async () => {
+				for (const answer of [
+					() => Response.json({ statusCode: 401, name: 'validation_error', message: 'API key is invalid' }, { status: 401 }),
+					() => Response.json({ statusCode: 500, name: 'internal_server_error', message: 'Internal server error' }, { status: 500 }),
+				]) {
+					const email = `send-code-${crypto.randomUUID()}@example.com`;
+					if (flow === 'change') await createAccount(email, 'Original-pass-123');
+					const fields: Record<string, string> = flow === 'register'
+						? { action: 'register', email, password: 'New-pass-123', repeat: 'New-pass-123' }
+						: { action: 'code', email };
+					const { jar, query } = await startFlow();
+					const resend = mockResend(answer);
+					resend.install();
+					try {
+						const failed = await call(`/password/${flow}${query}&lang=${lang}`, jar, form(fields), { ...E(), SEND_CODE_LIMITER: fakeLimiter(1) });
+						const html = await failed.text();
+						expect(html).toContain(SEND_CODE_UNAVAILABLE[lang]);
+						expect(html).not.toContain(messages[lang].delivery);
+						expect(html).toContain(`value="${email}"`);
+					} finally {
+						resend.restore();
+					}
+				}
+			}, 30_000);
 		}
 	}
 });

@@ -28,6 +28,8 @@ import { passkeyDeadline } from '../passkeys/policy';
 import { afterSignInCard } from '../passkeys/card';
 import { flagSystemAccountAttempt, isSystemUser, type SystemAccountEnv } from '../security/system-accounts';
 import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
+import { deliveryFailureOf } from '../email/delivery-failure';
+import { reportNeedsAction, type ErrorReportEnv } from '../errors/report';
 
 /** Times `fn` as a stage of the request when there is a timer (#804). */
 function staged<T>(timer: RequestTimer | undefined, name: string, fn: () => Promise<T>): Promise<T> {
@@ -407,7 +409,7 @@ export function createOnSuccessHandler(
 /**
  * Environment for sendCode handler
  */
-export interface SendCodeEnv {
+export interface SendCodeEnv extends ErrorReportEnv {
 	AUTH_STORAGE: KVNamespace;
 	/** password_codes: attempt counter and expiry of each sent code (AU-2) */
 	AUTH_DB: D1Database;
@@ -436,6 +438,11 @@ export interface SendCodeContext {
 	/** The sign-in's theme `email` section (colours, header image) */
 	emailTheme?: import('../email-templates').EmailTheme;
 	onRateLimit?: (retryAfterSeconds: number) => void;
+	/**
+	 * The code was not sent for a reason on our side (revoked or missing RESEND_API_KEY,
+	 * Resend failing or unreachable): the page must not ask the user to check the address (#226)
+	 */
+	onServiceUnavailable?: () => void;
 	/** This request's timings (Server-Timing, auth.timing log) */
 	timer?: RequestTimer;
 }
@@ -457,7 +464,9 @@ export interface SendCodeContext {
  * Delivery problems (rate limit, missing RESEND_API_KEY, invalid address, Resend
  * rejecting or failing the send) return `{ type: "code_send_failed" }` instead of
  * throwing, so the user stays on the same form, sees a localized error and can
- * fix the address. The unknown-email no-op above happens before any of these, so
+ * fix the address. Only a rejected address keeps that message: a failure on our side
+ * (onServiceUnavailable) says so instead and raises a needs-action item on the admin
+ * Errors page (#226). The unknown-email no-op above happens before any of these, so
  * forgot-password still never reveals whether an account exists.
  *
  * @param userService - Service for looking up users
@@ -632,9 +641,28 @@ export function createSendCodeHandler(
 				});
 			}
 		} catch (error) {
+			// Reason, Resend's status and error name only: never the address or the key
+			const failure = deliveryFailureOf(error);
 			logger.error('Failed to send login code', {
+				...failure,
 				error: error instanceof Error ? error.message : String(error),
 			});
+			if (failure.reason !== 'address') {
+				handlerCtx.onServiceUnavailable?.();
+				// One admin item per reason; repeats within 10 s are counted into it (errors/report.ts)
+				reportNeedsAction(env, ctx, {
+					key: `auth-email-delivery:${failure.reason}`,
+					source: 'email',
+					title: failure.reason === 'key-rejected' || failure.reason === 'missing-key'
+						? 'Verification codes are not sent: RESEND_API_KEY is missing or rejected by Resend'
+						: 'Verification codes are not sent: Resend is failing',
+					message: `Failed to send login code (${failure.reason}${failure.status ? `, HTTP ${failure.status}` : ''}${failure.providerError ? `, ${failure.providerError}` : ''})`,
+					route: url.pathname,
+					method: request.method,
+					requestId,
+					extra: { reason: failure.reason, status: failure.status, providerError: failure.providerError },
+				});
+			}
 			return CODE_SEND_FAILED;
 		}
 	};
