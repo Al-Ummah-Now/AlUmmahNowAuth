@@ -8,7 +8,7 @@
  *     name one, so their tokens never carry their own client id as `aud`;
  *   - URL client ids (CIMD): the document is fetched and validated (cimd.ts) before the issuer
  *     reads the client, and the issuer sees it as a public PKCE client (client-db.ts);
- *   - the admin denylist (denylist.ts) at /authorize and /token, failing closed;
+ *   - the admin denylist (denylist.ts) at /authorize, /token and /device_authorization, failing closed;
  *   - the consent screen before a code goes to an agent (consent.ts);
  *   - token exchange (RFC 8693) for the MCP gateway's confidential client only: an MCP-audience
  *     token becomes a videos API token with `act` naming the gateway (AGT-D9).
@@ -133,12 +133,24 @@ const PROBLEM_TEXT: Record<MetadataProblem, string> = {
 	invalid_name: 'The client metadata document has an invalid client_name',
 };
 
+/** The issuer endpoints an agent client is checked at: /device_authorization is a token-style form POST (RFC 8628 §3.1). */
+type AgentEndpoint = 'authorize' | 'token' | 'device';
+
+function agentEndpoint(request: Request, requestPath: string): AgentEndpoint | undefined {
+	const path = requestPath.replace(/\/+$/, '');
+	if (path === '/authorize') return 'authorize';
+	if (request.method !== 'POST') return undefined;
+	if (path === '/token') return 'token';
+	if (path === '/device_authorization') return 'device';
+	return undefined;
+}
+
 function errorResponse(status: number, error: string, description: string): Response {
 	return Response.json({ error, error_description: description }, { status, headers: { 'Cache-Control': 'no-store' } });
 }
 
-/** client_id of an /authorize or /token request (form body or Basic auth), without consuming the body. */
-async function requestClientId(request: Request, url: URL, endpoint: 'authorize' | 'token'): Promise<{ clientId?: string; redirectUri?: string }> {
+/** client_id of an /authorize, /token or /device_authorization request (form body or Basic auth), without consuming the body. */
+async function requestClientId(request: Request, url: URL, endpoint: AgentEndpoint): Promise<{ clientId?: string; redirectUri?: string }> {
 	if (endpoint === 'authorize') {
 		return { clientId: url.searchParams.get('client_id') ?? undefined, redirectUri: url.searchParams.get('redirect_uri') ?? undefined };
 	}
@@ -159,8 +171,8 @@ async function requestClientId(request: Request, url: URL, endpoint: 'authorize'
 }
 
 /**
- * Before the issuer runs an /authorize or /token request: resolve a URL client id's metadata
- * document and refuse blocked agent clients. Returns the client registry the issuer must use.
+ * Before the issuer runs an /authorize, /token or /device_authorization request: resolve a URL
+ * client id's metadata document and refuse blocked agent clients (a blocked `aun` gets no device code). Returns the client registry the issuer must use.
  */
 export async function prepareAgentRequest(
 	env: AgentIssuerEnv,
@@ -170,7 +182,7 @@ export async function prepareAgentRequest(
 	db: D1Database,
 ): Promise<AgentRequestResult> {
 	if (!agentAccessOn(env)) return { ok: true, db };
-	const endpoint = path.replace(/\/+$/, '') === '/authorize' ? 'authorize' : path === '/token' && request.method === 'POST' ? 'token' : undefined;
+	const endpoint = agentEndpoint(request, path);
 	if (!endpoint) return { ok: true, db };
 	const { clientId, redirectUri } = await requestClientId(request, url, endpoint);
 	if (!clientId || !isAgentClient(env, clientId)) return { ok: true, db };
@@ -183,13 +195,14 @@ export async function prepareAgentRequest(
 		return { ok: false, response: errorResponse(503, 'temporarily_unavailable', 'Try again in a moment') };
 	}
 	if (denied) {
-		return { ok: false, response: errorResponse(endpoint === 'token' ? 400 : 403, endpoint === 'token' ? 'invalid_client' : 'unauthorized_client', `This app has been blocked by ${BRAND.name.en}`) };
+		const form = endpoint !== 'authorize';
+		return { ok: false, response: errorResponse(form ? 400 : 403, form ? 'invalid_client' : 'unauthorized_client', `This app has been blocked by ${BRAND.name.en}`) };
 	}
 
 	if (!isMetadataClientId(clientId)) return { ok: true, db };
 	const resolved = await resolveMetadataClient(clientId, { cache: env.APP_CONFIG });
 	if ('reason' in resolved) {
-		return { ok: false, response: errorResponse(400, endpoint === 'token' ? 'invalid_client' : 'invalid_request', PROBLEM_TEXT[resolved.reason]) };
+		return { ok: false, response: errorResponse(400, endpoint === 'authorize' ? 'invalid_request' : 'invalid_client', PROBLEM_TEXT[resolved.reason]) };
 	}
 	return { ok: true, db: withMetadataClient(db, resolved.client), metadataClient: resolved.client };
 }

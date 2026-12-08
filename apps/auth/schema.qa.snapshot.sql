@@ -59,6 +59,7 @@
 --   migrations-qa/0061_mcp_gateway_connect_check.sql
 --   migrations-qa/0062_drop_theme_demo_redirect_uris.sql
 --   migrations-qa/0063_admin_role_user_counts.sql
+--   migrations-qa/0064_aun_cli_device_grant.sql
 
 CREATE TABLE _openauth_migrations (name TEXT PRIMARY KEY, applied_at INTEGER NOT NULL, checksum TEXT);
 CREATE TABLE account_event_deliveries (jti TEXT PRIMARY KEY, seq INTEGER NOT NULL, client_id TEXT NOT NULL, user_id TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'delivered', 'failed')), attempts INTEGER NOT NULL DEFAULT 0, error TEXT, next_at INTEGER NOT NULL, created_at INTEGER NOT NULL, settled_at INTEGER);
