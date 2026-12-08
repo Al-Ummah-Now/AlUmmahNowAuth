@@ -373,6 +373,8 @@ describe('createSendCodeHandler: failures on our side are not the address (#226)
 		['a revoked key (401)', resendFailure(401, 'validation_error', 'API key is invalid')],
 		['a Resend outage (503)', resendFailure(503, 'internal_server_error', 'Internal server error')],
 		['a network failure', new Error('Unable to send email', { cause: new TypeError('fetch failed') })],
+		['a sender Resend refuses (403, testing-only account)', resendFailure(403, 'validation_error', 'You can only send testing emails to your own email address.')],
+		['a request Resend finds malformed (422 missing_required_field)', resendFailure(422, 'missing_required_field', 'The request body is missing one or more required fields.')],
 	] as const) {
 		it(`${label}: says the service is unavailable and raises an admin item without the address`, async () => {
 			sendEmailMock.mockRejectedValueOnce(error);
@@ -387,6 +389,22 @@ describe('createSendCodeHandler: failures on our side are not the address (#226)
 			expect(JSON.stringify(ingested)).not.toMatch(/someone-226|123456|test-resend-key/);
 		});
 	}
+
+	it('names the cause in the admin item: sender, rate limit', async () => {
+		sendEmailMock.mockRejectedValueOnce(resendFailure(403, 'validation_error', 'The `example.org` domain is not verified.'));
+		let h = handler();
+		await h.sendCode('sender-226@example.com', '123456');
+		await waitOnExecutionContext(h.ctx);
+		sendEmailMock.mockRejectedValueOnce(resendFailure(429, 'rate_limit_exceeded', 'Too many requests.'));
+		h = handler();
+		await h.sendCode('quota-226@example.com', '123456');
+		await waitOnExecutionContext(h.ctx);
+		expect(ingested.map((body) => [body.events[0].action?.key, body.events[0].action?.title])).toEqual([
+			['auth-email-delivery:sender', expect.stringMatching(/refuses our sender/)],
+			['auth-email-delivery:rate-limited', expect.stringMatching(/rate-limiting our account/)],
+		]);
+		expect(JSON.stringify(ingested)).not.toMatch(/key-rejected|RESEND_API_KEY/);
+	});
 
 	it('a missing RESEND_API_KEY is ours too', async () => {
 		const { sendCode, onServiceUnavailable, ctx } = handler('');

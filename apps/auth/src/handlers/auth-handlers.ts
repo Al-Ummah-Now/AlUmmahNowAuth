@@ -28,7 +28,7 @@ import { passkeyDeadline } from '../passkeys/policy';
 import { afterSignInCard } from '../passkeys/card';
 import { flagSystemAccountAttempt, isSystemUser, type SystemAccountEnv } from '../security/system-accounts';
 import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
-import { deliveryFailureOf } from '../email/delivery-failure';
+import { deliveryFailureOf, type DeliveryFailureReason } from '../email/delivery-failure';
 import { reportNeedsAction, type ErrorReportEnv } from '../errors/report';
 
 /** Times `fn` as a stage of the request when there is a timer (#804). */
@@ -447,6 +447,17 @@ export interface SendCodeContext {
 	timer?: RequestTimer;
 }
 
+/** What an admin sees for each failure on our side (needs-action item title). */
+const DELIVERY_FAILURE_TITLES: Record<Exclude<DeliveryFailureReason, 'address'>, string> = {
+	'missing-key': 'RESEND_API_KEY is not bound',
+	'key-rejected': 'Resend rejects RESEND_API_KEY (invalid, revoked, inactive or suspended)',
+	sender: 'Resend refuses our sender (from domain not verified, or the account can only send test emails)',
+	'rate-limited': 'Resend is rate-limiting our account (rate limit or sending quota)',
+	'provider-error': 'Resend is failing (5xx)',
+	network: 'Resend does not answer (timeout or network)',
+	other: 'the send request failed on our side (Resend found it malformed, or the email could not be built)',
+};
+
 /**
  * Create the sendCode handler for password provider
  *
@@ -653,9 +664,7 @@ export function createSendCodeHandler(
 				reportNeedsAction(env, ctx, {
 					key: `auth-email-delivery:${failure.reason}`,
 					source: 'email',
-					title: failure.reason === 'key-rejected' || failure.reason === 'missing-key'
-						? 'Verification codes are not sent: RESEND_API_KEY is missing or rejected by Resend'
-						: 'Verification codes are not sent: Resend is failing',
+					title: `Verification codes are not sent: ${DELIVERY_FAILURE_TITLES[failure.reason]}`,
 					message: `Failed to send login code (${failure.reason}${failure.status ? `, HTTP ${failure.status}` : ''}${failure.providerError ? `, ${failure.providerError}` : ''})`,
 					route: url.pathname,
 					method: request.method,

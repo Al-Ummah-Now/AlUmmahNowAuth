@@ -2,28 +2,32 @@
  * Why a verification code was not sent: the address, or us (#226).
  *
  * Only a rejected address is the user's to fix ("Check the address"). A revoked
- * RESEND_API_KEY, a Resend outage, a timeout or a missing secret is ours: the page
- * says so, and an admin gets a needs-action item (handlers/auth-handlers.ts).
+ * RESEND_API_KEY, a sender Resend refuses, a Resend outage, a timeout, a missing
+ * secret or a bad request of ours is ours: the page says so, and an admin gets a
+ * needs-action item (handlers/auth-handlers.ts).
  *
  * SendEmail (email.ts) throws `Invalid email address` before calling Resend, and
- * otherwise an Error whose `cause` is Resend's error (`statusCode`, `name`) or the
- * exception the SDK threw.
+ * otherwise an Error whose `cause` is Resend's error body (`statusCode`, `name`,
+ * `message`, see https://resend.com/docs/api-reference/errors) or the exception
+ * the SDK threw.
  */
 
 export type DeliveryFailureReason =
-	/** The address itself: malformed, or Resend refused it (422, or 400 not about the key) */
+	/** The address itself: malformed, or Resend refused the recipient (422/400 `validation_error`) */
 	| 'address'
 	/** RESEND_API_KEY is not bound or empty */
 	| 'missing-key'
-	/** Resend refused the key: revoked, deleted, or without sending access (401/403) */
+	/** Resend refused the key: invalid, deleted, not active or suspended */
 	| 'key-rejected'
-	/** Resend's rate limit or daily quota (429) */
+	/** Resend refused our sender or account: unverified domain, testing-only account (403 `validation_error`) */
+	| 'sender'
+	/** Resend's rate limit or sending quota (429) */
 	| 'rate-limited'
 	/** Resend failed (5xx) */
 	| 'provider-error'
 	/** No answer from Resend: timeout or network */
 	| 'network'
-	/** Anything else on our side (template, storage) */
+	/** Anything else on our side: a request Resend found malformed (missing field, attachment), template, storage */
 	| 'other';
 
 export interface DeliveryFailure {
@@ -34,7 +38,11 @@ export interface DeliveryFailure {
 	providerError: string | null;
 }
 
+const KEY_ERRORS = new Set(['missing_api_key', 'invalid_api_key', 'restricted_api_key', 'suspended_api_key']);
+const QUOTA_ERRORS = new Set(['rate_limit_exceeded', 'daily_quota_exceeded', 'monthly_quota_exceeded']);
 const KEY_MESSAGE = /api key/i;
+/** A 400 validation_error about the recipient (Resend names the field: "Invalid `to` field") */
+const RECIPIENT_MESSAGE = /`to`|\brecipient/i;
 
 export function deliveryFailureOf(error: unknown): DeliveryFailure {
 	const message = error instanceof Error ? error.message : String(error);
@@ -47,14 +55,17 @@ export function deliveryFailureOf(error: unknown): DeliveryFailure {
 	const providerMessage = typeof cause?.message === 'string' ? cause.message : '';
 	const of = (reason: DeliveryFailureReason): DeliveryFailure => ({ reason, status, providerError });
 
-	if (status === 401 || status === 403 || providerError === 'invalid_api_key' || providerError === 'missing_api_key' || providerError === 'restricted_api_key') {
-		return of('key-rejected');
+	if (providerError !== null && KEY_ERRORS.has(providerError)) return of('key-rejected');
+	if (status === 401 || ((status === 400 || status === 403) && KEY_MESSAGE.test(providerMessage))) return of('key-rejected');
+	if (providerError === 'validation_error' && (status === 422 || (status === 400 && RECIPIENT_MESSAGE.test(providerMessage)))) {
+		return of('address');
 	}
-	if (status === 400 && KEY_MESSAGE.test(providerMessage)) return of('key-rejected');
-	if (status === 422 || status === 400) return of('address');
-	if (status === 429 || providerError === 'rate_limit_exceeded' || providerError === 'daily_quota_exceeded') return of('rate-limited');
-	if ((status !== null && status >= 500) || providerError === 'internal_server_error') return of('provider-error');
+	if (status === 403 || providerError === 'invalid_from_address' || providerError === 'invalid_permission') return of('sender');
+	if (status === 429 || (providerError !== null && QUOTA_ERRORS.has(providerError))) return of('rate-limited');
+	if ((status !== null && status >= 500) || providerError === 'internal_server_error' || providerError === 'service_unavailable') {
+		return of('provider-error');
+	}
 	// The SDK reports a fetch that threw as application_error with no status
 	if (providerError === 'application_error' || (cause instanceof Error && status === null)) return of('network');
-	return of(cause === undefined ? 'other' : 'provider-error');
+	return of('other');
 }

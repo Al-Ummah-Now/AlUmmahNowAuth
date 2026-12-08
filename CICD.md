@@ -65,7 +65,7 @@ These run on every PR (`test.yml` → **Release Checks**) and are part of the re
 
 The release workflow runs `check:config`, `check:schema` and `test:scripts` again in its build job.
 
-`GET /health?deep=1` on any auth deployment reports, as booleans, whether D1, KV, the audit queue and each required Secrets Store secret resolve (HTTP 503 if any don't). `email:resend` also asks Resend whether `RESEND_API_KEY` is accepted (`GET /domains`: a full-access or send-only key passes, a revoked one fails; nothing is sent, the verdict is cached per isolate), so a dead key fails the release smoke before promotion. Release smoke tests use it. Plain `/health` stays dependency-free.
+`GET /health?deep=1` on any auth deployment reports, as booleans, whether D1, KV, the audit queue and each required Secrets Store secret resolve (HTTP 503 if any don't). `email:resend` also asks Resend whether `RESEND_API_KEY` is accepted (`GET /domains`: a full-access or send-only key passes, an invalid, revoked, inactive or suspended one fails; nothing is sent, the verdict is cached per isolate), so a dead key fails the release smoke before promotion. It fails closed: a Resend `429`, `5xx` or timeout also reports `false` (not cached, so a retry asks again). `development` skips it (placeholder keys). Release smoke tests use it. Plain `/health` stays dependency-free.
 
 ## Environments
 
