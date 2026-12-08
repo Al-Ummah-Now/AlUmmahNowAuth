@@ -8,8 +8,9 @@
  *   GET https://api.resend.com/domains
  *   - 200                         full-access key: accepted
  *   - 401 `restricted_api_key`    send-only key (it may only send): accepted
- *   - any other 400/401/403       revoked, deleted or malformed key: rejected
- *     (an invalid key answers 400 `validation_error` "API key is invalid" here)
+ *   - any other 400/401/403       revoked, deleted, inactive or malformed key: rejected
+ *     (an invalid key answers 400 `validation_error` "API key is invalid" here, an
+ *     inactive one 403 `restricted_api_key` "API key is not active")
  *   - 429, 5xx, timeout, network  unknown: nothing was proven either way
  *
  * A read can never send, so a bug here cannot email anybody. Verdicts are cached per
@@ -40,7 +41,8 @@ async function digestOf(apiKey: string): Promise<string> {
 /** The verdict for one answer of GET /domains. Pure; exported for tests. */
 export function verdictOf(status: number, errorName: string | undefined): ResendKeyVerdict {
 	if (status >= 200 && status < 300) return 'accepted';
-	if ((status === 401 || status === 403) && errorName === 'restricted_api_key') return 'accepted';
+	// Only 401: Resend uses 403 `restricted_api_key` for "API key is not active" (a deleted or revoked key)
+	if (status === 401 && errorName === 'restricted_api_key') return 'accepted';
 	if (status === 400 || status === 401 || status === 403) return 'rejected';
 	return 'unknown';
 }

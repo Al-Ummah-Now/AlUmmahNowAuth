@@ -17,9 +17,11 @@ import { TEST_PASSWORD } from '../../utils/test-credentials';
 // Signs in with the test password / one-time codes (or sends test secrets in headers):
 // traces would record them, so none for this file. See e2e/utils/secret-input.ts.
 test.use({ trace: 'off' });
-// Resend refuses to deliver to the reserved example.com domain
+// QA's Resend key does not deliver to example.com. Whether Resend blames the recipient
+// (address message) or QA's sender/account (on-our-side message, #226) depends on its
+// answer; this test is about staying on the form, so it accepts either message.
 const UNDELIVERABLE_EMAIL = 'x@example.com';
-const SEND_FAILED_MESSAGE = "We couldn't send the code to this email";
+const SEND_FAILED_MESSAGE = /We couldn['’]t send the code/;
 
 async function openRegisterForm(page: Page) {
   await page.goto(TEST_URLS.profileApp);

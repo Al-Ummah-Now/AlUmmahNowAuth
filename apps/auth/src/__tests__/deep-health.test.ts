@@ -138,6 +138,18 @@ describe('deepHealth', () => {
       expect(report.checks['email:resend']).toBe(true);
     });
 
+    it('an inactive key (403 restricted_api_key, "API key is not active") is degraded, not taken for a send-only key', async () => {
+      const resend = resendAnswers(403, { statusCode: 403, name: 'restricted_api_key', message: 'API key is not active' });
+      const report = await deepHealth(deployedEnv(), undefined, resend.impl);
+      expect(report.status).toBe('degraded');
+      expect(report.checks['email:resend']).toBe(false);
+    });
+
+    it('a suspended key is degraded', async () => {
+      const resend = resendAnswers(403, { statusCode: 403, name: 'suspended_api_key', message: 'This API key is suspended' });
+      expect((await deepHealth(deployedEnv(), undefined, resend.impl)).checks['email:resend']).toBe(false);
+    });
+
     it('a revoked or invalid key is degraded, whatever status Resend uses for it', async () => {
       for (const status of [400, 401, 403]) {
         resetResendKeyCache();
