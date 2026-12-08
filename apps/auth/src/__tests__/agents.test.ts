@@ -442,6 +442,30 @@ describe('issuer options and request gate', () => {
 		expect(t.ok).toBe(false);
 	});
 
+	it('refuses a blocked aun at /device_authorization (AlUmmahNowAuth#583), and only there on POST', async () => {
+		const cli = { ...on, AGENT_CLIENT_IDS: 'aun-cli', AUTH_DB: env.AUTH_DB };
+		const device = () =>
+			new Request(`${ISSUER}/device_authorization`, { method: 'POST', body: new URLSearchParams({ client_id: 'aun-cli', resource: VIDEOS }) });
+		const blocked = { ...cli, TOKEN_REVOCATIONS: memoryKv({ [denyClientKey('aun-cli')]: {} }) as never };
+		const request = device();
+		const d = await prepareAgentRequest(blocked, request, new URL(request.url), '/device_authorization', env.AUTH_DB);
+		expect(!d.ok && d.response.status).toBe(400);
+		expect(!d.ok && (await d.response.json())).toMatchObject({ error: 'invalid_client' });
+		// The body is still there for the issuer
+		expect((await request.formData()).get('client_id')).toBe('aun-cli');
+		// Not blocked: through to the issuer
+		const open = device();
+		expect(await prepareAgentRequest({ ...cli, TOKEN_REVOCATIONS: memoryKv() as never }, open, new URL(open.url), '/device_authorization', env.AUTH_DB)).toEqual({ ok: true, db: env.AUTH_DB });
+		// The denylist down: fail closed
+		const broken = { ...cli, TOKEN_REVOCATIONS: { get: async () => { throw new Error('down'); } } as never };
+		const down = device();
+		const f = await prepareAgentRequest(broken, down, new URL(down.url), '/device_authorization', env.AUTH_DB);
+		expect(!f.ok && f.response.status).toBe(503);
+		// A GET is not the device endpoint (the issuer answers it)
+		const get = new Request(`${ISSUER}/device_authorization?client_id=aun-cli`);
+		expect(await prepareAgentRequest(broken, get, new URL(get.url), '/device_authorization', env.AUTH_DB)).toEqual({ ok: true, db: env.AUTH_DB });
+	});
+
 	it('explains an unusable metadata document', async () => {
 		const e = { ...on, AUTH_DB: env.AUTH_DB, TOKEN_REVOCATIONS: memoryKv() as never };
 		const request = new Request(`${ISSUER}/authorize?client_id=${encodeURIComponent('https://10.0.0.1/c.json')}`);

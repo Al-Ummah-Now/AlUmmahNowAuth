@@ -179,7 +179,7 @@ const LITERALS: Record<string, Record<string, string[]>> = {
 	'agents/config.ts': { '/': DISPATCH },
 	'agents/connections.ts': { '/account/connections': ops('GET /account/connections', 'DELETE /account/connections/{}') },
 	'agents/consent.ts': { '/agents/consent': ops('POST /agents/consent') },
-	'agents/issuer-options.ts': { '/token': DISPATCH },
+	'agents/issuer-options.ts': { '/authorize': DISPATCH, '/token': DISPATCH, '/device_authorization': DISPATCH },
 	'passkeys/native.ts': {
 		'/native/passkey/register/options': ops('POST /native/passkey/register/options'),
 		'/native/passkey/register/verify': ops('POST /native/passkey/register/verify'),
