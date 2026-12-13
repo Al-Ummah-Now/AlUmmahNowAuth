@@ -92,11 +92,9 @@ export function AdminLayout({ children, user, authServerUrl, passkeyGraceUntil }
     return () => window.removeEventListener("aun:confirm-reload", listener);
   }, []);
   const releasePage = location.pathname === "/release-notes";
+  const adminId = user?.id;
   useEffect(() => {
-    if (!user || releasePage) {
-      setUnreadReleases(false);
-      return;
-    }
+    if (!adminId || releasePage) return;
     const controller = new AbortController();
     const poll = async () => {
       if (document.hidden) return;
@@ -117,7 +115,7 @@ export function AdminLayout({ children, user, authServerUrl, passkeyGraceUntil }
       window.clearInterval(timer);
       window.removeEventListener("focus", poll);
     };
-  }, [user?.id, releasePage]);
+  }, [adminId, releasePage]);
 
   // Persist collapsed state to localStorage
   const toggleCollapsed = () => {
@@ -214,7 +212,7 @@ export function AdminLayout({ children, user, authServerUrl, passkeyGraceUntil }
               >
                 {item.icon}
                 {(!collapsed || mobileOpen) && <span>{t.nav[item.key]}</span>}
-                {item.key === "releaseNotes" && unreadReleases && (
+                {item.key === "releaseNotes" && unreadReleases && !releasePage && (
                   <span className="rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground">
                     {collapsed && !mobileOpen ? <span className="sr-only">{releaseNotesCopy(lang).whatsNew}</span> : releaseNotesCopy(lang).whatsNew}
                   </span>

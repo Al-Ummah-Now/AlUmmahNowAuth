@@ -1,16 +1,14 @@
 import { logger } from "./logger.server";
-import { githubUrl, releaseRepos, releaseTag, validCopy, validHighlights } from "./release-notes";
+import { githubReleasesBase as base, githubReleaseApiBase as api, githubUrl, releaseRepos, releaseTag, validCopy, validHighlights } from "./release-notes";
 import type { Release, ReleaseNotes, ReleaseRepo, Section } from "./release-notes";
 
-const base = "https://github.com/Al-Ummah-Now/";
-const api = "https://api.github.com/repos/Al-Ummah-Now/";
-const headers = { "User-Agent": "AlUmmahNowAuth-release-index", Accept: "application/vnd.github+json" };
+const headers = { "User-Agent": "Accounts-Admin-release-index", Accept: "application/vnd.github+json" };
 const repos = Object.keys(releaseRepos) as ReleaseRepo[];
 const maxAttempts = 5;
 const leaseMs = 120_000;
 const batchSize = 8;
 
-type Source = { updated: string; published: string; body: string; archive?: number };
+type Source = { updated: string; published: string; body: string; archive?: number; html?: boolean };
 export type ReleaseJob = {
   repo: ReleaseRepo; tag: string; payload: string; attempts: number;
   state: string; available_at: number; updated_at: number; logs: string;
@@ -25,8 +23,14 @@ function unescape(text: string) {
   });
 }
 
-function bodyText(html: string) {
-  return unescape(html.replace(/<(?:br\s*\/?|\/p|\/li|\/tr|\/h[1-6])>/gi, "\n").replace(/<[^>]*>/g, "")).trim();
+async function bodyText(source: Source) {
+  if (!source.html || typeof HTMLRewriter === "undefined") return source.body.trim();
+  const text: string[] = [];
+  const response = new HTMLRewriter().onDocument({
+    text(chunk) { text.push(chunk.text); },
+  }).transform(new Response(source.body));
+  await response.text();
+  return unescape(text.join("")).trim();
 }
 
 export function readFeed(repo: ReleaseRepo, xml: string): { tag: string; source: Source }[] {
@@ -38,7 +42,7 @@ export function readFeed(repo: ReleaseRepo, xml: string): { tag: string; source:
     if (!tag || !releaseTag(repo, tag)) return [];
     const updated = /<updated>([^<]+)<\/updated>/.exec(item)?.[1] ?? "";
     if (!Number.isFinite(Date.parse(updated))) throw new Error("GitHub returned a release without a valid date");
-    const source = { updated, published: updated, body: unescape(/<content\b[^>]*>([\s\S]*?)<\/content>/.exec(item)?.[1] ?? "") };
+    const source = { updated, published: updated, html: true, body: unescape(/<content\b[^>]*>([\s\S]*?)<\/content>/.exec(item)?.[1] ?? "") };
     return [{ tag, source }];
   });
 }
@@ -81,15 +85,16 @@ export async function retryReleaseJob(db: D1Database, repo: string, tag: string)
     WHERE repo = ? AND tag = ? AND state = 'dead'`).bind(repo, tag).run();
 }
 
-export function legacyNotes(repo: ReleaseRepo, tag: string, source: Source): Release[] {
-  const technical = [...source.body.matchAll(/https:\/\/github\.com\/Al-Ummah-Now\/[\w.-]+\/pull\/(\d+)/gi)];
-  const compare = /https:\/\/github\.com\/Al-Ummah-Now\/[\w.-]+\/compare\/[^\s<)"\]]+/i.exec(source.body)?.[0] ?? null;
+export async function legacyNotes(repo: ReleaseRepo, tag: string, source: Source): Promise<Release[]> {
+  const text = await bodyText(source);
+  const technical = [...source.body.matchAll(/https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/(\d+)/gi)].filter(([url]) => githubUrl(url));
+  const compare = /https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/compare\/[^\s<)"\]]+/i.exec(source.body)?.[0] ?? null;
   return releaseRepos[repo].map((product) => ({
-    schema: 1, repo, tag, product, publishedAt: source.published, previousTag: null, compareUrl: compare,
+    schema: 1, repo, tag, product, publishedAt: source.published, previousTag: null, compareUrl: githubUrl(compare) ? compare : null,
     status: /\bRolled back\b/i.test(source.body) ? "rolled-back" : "live",
     summary: null, highlights: [], migrations: [], deployed: [],
     technical: [...new Map(technical.map(([url, pr]) => [pr, { url, pr: Number(pr), area: product, title: `Pull request #${pr}` }])).values()],
-    legacyBody: bodyText(source.body).slice(0, 20_000),
+    legacyBody: text.slice(0, 20_000),
   }));
 }
 
@@ -123,28 +128,29 @@ async function index(db: D1Database, job: ReleaseJob) {
   if (source.archive) return archive(db, repo, source.archive);
   const response = await fetchPublic(`${base}${repo}/releases/download/${encodeURIComponent(tag)}/release-notes.json`);
   if (!response.ok && response.status !== 404) throw new Error(`GitHub release asset returned HTTP ${response.status}`);
-  const releases = response.ok ? parseReleaseAsset(repo, tag, await response.json()) : legacyNotes(repo, tag, source);
+  const releases = response.ok ? parseReleaseAsset(repo, tag, await response.json()) : await legacyNotes(repo, tag, source);
   return releases.map((notes) => db.prepare(`INSERT INTO admin_release_notes (repo, tag, product, published_at, notes)
     VALUES (?, ?, ?, ?, ?) ON CONFLICT(repo, tag, product) DO UPDATE SET
     notes = excluded.notes, published_at = excluded.published_at`)
     .bind(repo, tag, notes.product, notes.publishedAt, JSON.stringify(notes)));
 }
 
-export async function runReleaseQueue(db: D1Database) {
+async function drainReleaseJobs(db: D1Database) {
   const now = Date.now();
   const { results: jobs } = await db.prepare(`SELECT * FROM admin_release_jobs
     WHERE state IN ('queued', 'running') AND available_at <= ?
     ORDER BY CASE WHEN tag = '@feed' THEN 0 ELSE 1 END, available_at LIMIT ?`).bind(now, batchSize).all<ReleaseJob>();
 
-  for (const job of jobs) {
+  await Promise.all(jobs.map(async (job) => {
     const lease = Date.now() + leaseMs;
     const claimed = await db.prepare(`UPDATE admin_release_jobs SET state = 'running', attempts = attempts + 1, available_at = ?
       WHERE repo = ? AND tag = ? AND state = ? AND available_at = ?`)
       .bind(lease, job.repo, job.tag, job.state, job.available_at).run();
-    if (!claimed.meta.changes) continue;
+    if (!claimed.meta.changes) return;
 
     const attempts = job.attempts + 1;
     try {
+      if (attempts > maxAttempts) throw new Error("The indexing job timed out");
       const writes = await index(db, job);
       await db.batch([...writes, db.prepare(`UPDATE admin_release_jobs SET state = 'done', updated_at = ?,
         logs = substr(logs || ?, -6000) WHERE repo = ? AND tag = ?`)
@@ -157,5 +163,11 @@ export async function runReleaseQueue(db: D1Database) {
         .bind(attempts >= maxAttempts ? "dead" : "queued", Date.now() + 60_000 * 2 ** attempts, Date.now(),
           `${new Date().toISOString()} ${message}\n`, job.repo, job.tag).run();
     }
-  }
+  }));
+}
+
+export async function runReleaseQueue(db: D1Database) {
+  await drainReleaseJobs(db);
+  // The first pass discovers tags. Index those jobs in the same wake-up.
+  await drainReleaseJobs(db);
 }

@@ -1,6 +1,10 @@
+import {
+  AUTH_RELEASE_REPOSITORY, OPENAUTH_RELEASE_REPOSITORY, RELEASE_REPOSITORY_OWNER,
+} from "../../../../packages/ui/src/brand/default/release-repositories";
+
 export const releaseRepos = {
-  AlUmmahNowAuth: ["auth", "profile"],
-  openauth: ["openauth"],
+  [AUTH_RELEASE_REPOSITORY]: ["auth", "profile"],
+  [OPENAUTH_RELEASE_REPOSITORY]: ["openauth"],
 } as const;
 
 export type ReleaseRepo = keyof typeof releaseRepos;
@@ -31,7 +35,7 @@ export type ReleaseNotes = {
 export type Release = ReleaseNotes & Section;
 
 export function releaseTag(repo: ReleaseRepo, tag: string) {
-  return repo === "openauth" ? /^v\d+\.\d+\.\d+$/.test(tag) : /^v\d{4}\.\d{2}\.\d{2}(?:\.\d+)?$/.test(tag);
+  return repo === OPENAUTH_RELEASE_REPOSITORY ? /^v\d+\.\d+\.\d+$/.test(tag) : /^v\d{4}\.\d{2}\.\d{2}(?:\.\d+)?$/.test(tag);
 }
 
 export function validCopy(value: unknown): value is Localized {
@@ -47,6 +51,16 @@ export function validHighlights(value: unknown): value is Highlight[] {
     validCopy(line) && ["new", "improved", "fixed", "security"].includes((line as Highlight).kind));
 }
 
+export const githubReleasesBase = `https://github.com/${RELEASE_REPOSITORY_OWNER}/`;
+export const githubReleaseApiBase = `https://api.github.com/repos/${RELEASE_REPOSITORY_OWNER}/`;
+
 export function githubUrl(value: unknown): value is string {
-  return typeof value === "string" && /^https:\/\/github\.com\/Al-Ummah-Now\/[A-Za-z0-9_.-]+\//i.test(value);
+  if (typeof value !== "string") return false;
+  try {
+    const url = new URL(value);
+    return url.origin === "https://github.com" &&
+      url.pathname.split("/")[1]?.toLowerCase() === RELEASE_REPOSITORY_OWNER.toLowerCase();
+  } catch {
+    return false;
+  }
 }
