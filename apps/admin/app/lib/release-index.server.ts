@@ -105,7 +105,7 @@ export function parseReleaseAsset(repo: ReleaseRepo, tag: string, value: unknown
       new Set(products.map(({ product }) => product)).size !== products.length ||
       (meta.compareUrl != null && !githubUrl(meta.compareUrl)) ||
       (meta.rollbackUrl != null && !githubUrl(meta.rollbackUrl)) ||
-      (meta.rollbacks != null && (!Array.isArray(meta.rollbacks) || !meta.rollbacks.every((item) => githubUrl(item?.url)))) ||
+      (meta.rollbacks != null && (!Array.isArray(meta.rollbacks) || !meta.rollbacks.every((item) => githubUrl(item?.url) && (item.reason === undefined || typeof item.reason === "string" && item.reason.length <= 300)))) ||
       (meta.status != null && !["live", "rolled-back", "superseded"].includes(meta.status)) ||
       products.some((entry) => !(releaseRepos[repo] as readonly string[]).includes(entry.product) ||
         !validCopy(entry.summary) || !validHighlights(entry.highlights) ||

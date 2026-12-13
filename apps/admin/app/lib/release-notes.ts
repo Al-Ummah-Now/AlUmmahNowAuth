@@ -29,7 +29,7 @@ export type ReleaseNotes = {
   compareUrl: string | null;
   status: "live" | "rolled-back" | "superseded";
   rollbackUrl?: string;
-  rollbacks?: { url: string }[];
+  rollbacks?: { url: string; reason?: string }[];
   legacyBody?: string;
 };
 export type Release = ReleaseNotes & Section;

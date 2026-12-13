@@ -379,6 +379,7 @@ Object.assign(FIXTURES, {
       },
       {
         repo: "openauth", product: "openauth", tag: "v1.5.0", publishedAt: "2026-12-08T09:00:00Z", status: "rolled-back",
+        rollbacks: [{ url: "https://github.com/Al-Ummah-Now/openauth/actions/runs/1", reason: "Reverted after a sign-in check failed." }],
         summary: null, highlights: [], technical: [], deployed: [], migrations: [],
       },
     ],

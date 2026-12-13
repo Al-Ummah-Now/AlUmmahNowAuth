@@ -118,7 +118,7 @@ if (isMain) {
 	for (const r of results) process.stdout.write(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}: ${r.detail}\n`);
 	if (args.env === 'production' && process.env.GITHUB_REPOSITORY && process.env.GITHUB_RUN_ID && process.env.GH_TOKEN) {
 		const repo = process.env.GITHUB_REPOSITORY;
-		markRollback(repo, rolled, `https://github.com/${repo}/actions/runs/${process.env.GITHUB_RUN_ID}`);
+		markRollback(repo, rolled, `https://github.com/${repo}/actions/runs/${process.env.GITHUB_RUN_ID}`, process.env.RELEASE_NOTES_ROLLBACK_REASON);
 	}
 	if (failed || results.some((r) => !r.ok)) process.exit(1);
 }
