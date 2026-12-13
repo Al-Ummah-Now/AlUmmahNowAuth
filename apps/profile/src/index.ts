@@ -1,3 +1,4 @@
+import { withVersionUpdate } from "../../../packages/ui/src/version-update.ts";
 import { writeFreezeActive, writeFreezeResponse } from './write-freeze';
 import { clearClientCache, createClient } from "@al-ummah-now/openauth/client";
 import { withCrossRequestRetry } from "./cross-request-retry";
@@ -767,4 +768,4 @@ const worker = {
 
 /** Nothing on this host is for search engines: robots.txt Disallow: / and X-Robots-Tag: noindex (packages/ui/src/crawlers.ts) */
 // releaseCheckedWorker: outermost, proves to the release which version answered (packages/ui/src/release-check.ts)
-export default releaseCheckedWorker(noIndexWorker(worker));
+export default releaseCheckedWorker(noIndexWorker(withVersionUpdate("profile", worker)));

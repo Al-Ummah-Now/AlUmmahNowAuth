@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { releaseApps, type ReleaseEnv } from './promote.ts';
+import { markRollback, type RolledWorker } from './mark-rollback.ts';
 import { runSmoke } from './smoke.ts';
 
 export interface RollbackArgs {
@@ -91,6 +92,7 @@ if (isMain) {
 	const wrangler = (cwd: string, argv: string[]) =>
 		execFileSync('npx', ['wrangler', ...argv], { cwd, encoding: 'utf8', env: { ...process.env, CI: 'true' }, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 32 * 1024 * 1024 });
 	let failed = false;
+	const rolled: RolledWorker[] = [];
 	for (const cmd of rollbackCommands(root, args)) {
 		try {
 			const { current, target } = rollbackTarget(wrangler(cmd.cwd, cmd.listArgv), cmd.worker, args.to);
@@ -99,6 +101,7 @@ if (isMain) {
 				continue;
 			}
 			const out = wrangler(cmd.cwd, cmd.argv(target));
+			if (current !== target) rolled.push({ worker: cmd.worker, current, target });
 			process.stdout.write(`${cmd.worker}: ${current} -> ${target} ${out.trim().split('\n').filter((l) => /success/i.test(l)).join(' ')}\n`);
 		} catch (error) {
 			failed = true;
@@ -113,5 +116,9 @@ if (isMain) {
 	await new Promise((r) => setTimeout(r, 15000));
 	const results = await runSmoke({ env: args.env });
 	for (const r of results) process.stdout.write(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}: ${r.detail}\n`);
+	if (args.env === 'production' && process.env.GITHUB_REPOSITORY && process.env.GITHUB_RUN_ID && process.env.GH_TOKEN) {
+		const repo = process.env.GITHUB_REPOSITORY;
+		markRollback(repo, rolled, `https://github.com/${repo}/actions/runs/${process.env.GITHUB_RUN_ID}`);
+	}
 	if (failed || results.some((r) => !r.ok)) process.exit(1);
 }

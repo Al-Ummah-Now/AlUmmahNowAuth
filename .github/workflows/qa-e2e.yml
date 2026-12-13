@@ -119,7 +119,7 @@ jobs:
       # which prints secrets) does not run a second time with unredacted output.
       - name: Deploy Auth Server to QA
         working-directory: apps/auth
-        run: pnpm exec wrangler deploy --config wrangler.qa.json
+        run: pnpm exec wrangler deploy --config wrangler.qa.json --tag "$GITHUB_SHA"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -137,14 +137,14 @@ jobs:
 
       - name: Deploy Profile App to QA
         working-directory: apps/profile
-        run: pnpm run deploy:qa
+        run: pnpm run deploy:qa --tag "$GITHUB_SHA"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       - name: Deploy Admin Dashboard to QA
         working-directory: apps/admin
-        run: pnpm run deploy:qa
+        run: pnpm run deploy:qa --tag "$GITHUB_SHA"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

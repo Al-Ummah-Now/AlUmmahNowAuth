@@ -97,6 +97,7 @@ export interface Released {
 }
 
 export interface PromoteDeps {
+	buildTag?: string;
 	run: Runner;
 	smoke: (env: SmokeEnv, overrides?: Record<string, string>) => Promise<CheckResult[]>;
 	/** Resolves when auth deep health reports `version` steadily (through the override, if given) */
@@ -125,6 +126,7 @@ export async function promote(apps: ReleaseApp[], env: ReleaseEnv, message: stri
 	for (const a of apps) {
 		const previous = currentVersion(run(a.cwd, ['deployments', 'status', '--json', ...a.configArgs]), a.worker);
 		const upload = ['versions', 'upload', ...a.configArgs, '--message', message];
+		if (deps.buildTag) upload.push('--tag', deps.buildTag);
 		if (a.bundle) upload.push('--no-bundle', a.bundle);
 		const candidate = parseVersionId(run(a.cwd, upload));
 		released.push({ app: a.app, worker: a.worker, previous, candidate });
@@ -236,14 +238,17 @@ if (isMain) {
 	const root = resolve(new URL('../..', import.meta.url).pathname);
 	const log = (line: string) => process.stdout.write(`${line}\n`);
 	const writeResult = (result: object) => writeFileSync(join(root, 'release-result.json'), JSON.stringify(result, null, 2));
+	const sha = process.env.GITHUB_SHA;
+	const buildTag = sha && env === 'production' ? (await import('./record.ts')).buildReleaseTag(sha, new Date()) : sha;
 	try {
 		const released = await promote(releaseApps(root, env), env, message, {
 			run: runWrangler,
+			buildTag,
 			smoke: (e, overrides) => runSmoke({ env: e, overrides }),
 			waitForVersion: waitForAuthVersion,
 			log,
 		});
-		writeResult({ env, status: 'promoted', released });
+		writeResult({ env, status: 'promoted', tag: env === 'production' ? buildTag : undefined, released });
 	} catch (error) {
 		const released = error instanceof ReleaseError ? error.released : [];
 		writeResult({ env, status: 'rolled-back', error: (error as Error).message, released });

@@ -9,9 +9,10 @@
  */
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { changeKind, notesAsset, type Pull } from './release-notes.ts';
 import type { Released } from './promote.ts';
 
 /** vYYYY.MM.DD, or vYYYY.MM.DD.N with N >= 2 for the second and later releases of a day. */
@@ -46,8 +47,14 @@ export function nextTag(tags: string[], now: Date): string {
 	return taken.length === 0 ? day : `${day}.${Math.max(...taken.map((t) => order(t)[3])) + 1}`;
 }
 
+export function buildReleaseTag(sha: string, now: Date): string {
+	const tags = (args: string[]) => execFileSync('git', ['tag', ...args], { encoding: 'utf8' }).trim().split('\n');
+	return recordTags(tags(['--points-at', sha]))[0] ?? nextTag(tags(['-l', 'v*']), now);
+}
+
 export interface ReleaseResult {
 	status: string;
+	tag?: string;
 	released: Released[];
 }
 
@@ -56,7 +63,7 @@ export interface RecordInput {
 	sha: string;
 	/** The previous record's tag; null for the first one */
 	previous: string | null;
-	prs: { number: number; title: string }[];
+	prs: Pull[];
 	/** Commits without a merged pull request */
 	commits: { sha: string; subject: string }[];
 	/** App migrations added since the previous record */
@@ -81,8 +88,8 @@ export function recordNotes(r: RecordInput): string {
 	const out: string[] = [];
 	out.push(`Production release of [\`${r.sha.slice(0, 7)}\`](${url}/commit/${r.sha}) ([run](${r.runUrl})).`, '');
 	out.push('### Changes', '');
-	for (const pr of r.prs) out.push(`- ${plain(pr.title)} ([#${pr.number}](${url}/pull/${pr.number}))`);
-	for (const c of r.commits) out.push(`- ${plain(c.subject)} ([\`${c.sha.slice(0, 7)}\`](${url}/commit/${c.sha}))`);
+	for (const pr of r.prs) out.push(`- ${plain(changeKind(pr.title) === 'security' ? 'Security fix' : pr.title)} ([#${pr.number}](${url}/pull/${pr.number}))`);
+	for (const c of r.commits) out.push(`- ${plain(changeKind(c.subject) === 'security' ? 'Security fix' : c.subject)} ([\`${c.sha.slice(0, 7)}\`](${url}/commit/${c.sha}))`);
 	if (r.prs.length + r.commits.length === 0) out.push('- The same code again.');
 	out.push('');
 	if (r.openauth.from !== r.openauth.to && r.openauth.to) {
@@ -123,7 +130,8 @@ function main(argv: string[]): void {
 	};
 	const lines = (text: string | null) => (text ?? '').split('\n').filter(Boolean);
 
-	const released = promotedWorkers(JSON.parse(readFileSync(argv[argv.indexOf('--result') + 1], 'utf8')) as ReleaseResult);
+	const result = JSON.parse(readFileSync(argv[argv.indexOf('--result') + 1], 'utf8')) as ReleaseResult;
+	const released = promotedWorkers(result);
 
 	const tags = lines(run('git', ['tag', '-l', 'v*']));
 	// The same commit released again (a manual run): update its record instead of adding one
@@ -131,13 +139,17 @@ function main(argv: string[]): void {
 	const previous = recordTags(tags).find((t) => t !== own && tryRun('git', ['merge-base', '--is-ancestor', t, sha]) !== null) ?? null;
 
 	const range = previous ? `${previous}..${sha}` : `${sha}~1..${sha}`;
-	const prs = new Map<number, string>();
+	const prs = new Map<number, Pull>();
 	const commits: RecordInput['commits'] = [];
-	for (const line of lines(run('git', ['log', '--no-merges', '--reverse', '--format=%H%x09%s', range]))) {
+	for (const line of lines(run('git', ['log', '--reverse', '--format=%H%x09%s', range]))) {
 		const [commit, subject] = line.split('\t');
-		const merged = JSON.parse(run('gh', ['api', `repos/${repo}/commits/${commit}/pulls`, '--jq', '[.[] | select(.merged_at != null) | {number, title}]'])) as { number: number; title: string }[];
+		const merged = JSON.parse(run('gh', ['api', `repos/${repo}/commits/${commit}/pulls`, '--jq', '[.[] | select(.merged_at != null) | {number, title, body}]'])) as Pull[];
 		if (merged.length === 0) commits.push({ sha: commit, subject });
-		for (const pr of merged) prs.set(pr.number, pr.title);
+		for (const pr of merged) {
+			const paths = new Set(prs.get(pr.number)?.paths ?? []);
+			for (const path of lines(run('git', ['diff-tree', '--root', '-m', '--first-parent', '--no-commit-id', '--name-only', '-r', commit]))) paths.add(path);
+			prs.set(pr.number, { ...pr, paths: [...paths] });
+		}
 	}
 
 	const openauthAt = (ref: string | null): string | null => {
@@ -146,28 +158,45 @@ function main(argv: string[]): void {
 	};
 	const migrations = previous ? lines(run('git', ['diff', '--name-only', '--diff-filter=A', previous, sha, '--', 'apps/auth/migrations'])).filter((f) => f.endsWith('.sql')) : [];
 
-	const notes = recordNotes({
+	const input: RecordInput = {
 		repo,
 		sha,
 		previous,
-		prs: [...prs].map(([number, title]) => ({ number, title })),
+		prs: [...prs.values()],
 		commits,
 		migrations: migrations.map((f) => f.split('/').pop()!),
 		openauth: { from: openauthAt(previous), to: previous ? openauthAt(sha) : null },
 		released,
 		runUrl: `${process.env.GITHUB_SERVER_URL ?? 'https://github.com'}/${repo}/actions/runs/${process.env.GITHUB_RUN_ID}`,
-	});
-	const file = join(mkdtempSync(join(tmpdir(), 'record-')), 'notes.md');
-	writeFileSync(file, notes);
-
-	if (own) {
-		run('gh', ['release', 'edit', own, '-R', repo, '--notes-file', file]);
-		process.stdout.write(`Updated the record ${own}\n`);
-		return;
+	};
+	const now = new Date();
+	const tag = own ?? result.tag ?? nextTag(tags, now);
+	if (!RECORD_TAG.test(tag) || (!own && tags.includes(tag))) throw new Error(`Cannot record deployment tag ${tag}`);
+	const publishedAt = own && tryRun('gh', ['release', 'view', own, '-R', repo, '--json', 'publishedAt', '--jq', '.publishedAt']);
+	const asset = notesAsset(input, tag, publishedAt || now.toISOString());
+	const localized = asset.products.flatMap((entry) => [
+		`### ${entry.product === 'auth' ? 'Auth' : 'Profile'}`, '',
+		entry.summary.en, '', entry.summary.ar, '',
+		...entry.highlights.flatMap(({ en, ar }) => [`- ${plain(en)}`, `  - ${plain(ar)}`]), '',
+	]);
+	const dir = mkdtempSync(join(tmpdir(), 'record-'));
+	const file = join(dir, 'notes.md');
+	const assetFile = join(dir, 'release-notes.json');
+	try {
+		writeFileSync(file, [...localized, recordNotes(input)].join('\n'));
+		writeFileSync(assetFile, JSON.stringify(asset, null, 2) + '\n');
+		if (own) {
+			run('gh', ['release', 'upload', own, assetFile, '-R', repo, '--clobber']);
+			run('gh', ['release', 'edit', own, '-R', repo, '--notes-file', file]);
+			process.stdout.write(`Updated the record ${own}\n`);
+		} else {
+			run('gh', ['release', 'create', tag, '-R', repo, '--target', sha, '--title', tag, '--notes-file', file, '--latest', assetFile]);
+			process.stdout.write(`Recorded ${sha.slice(0, 7)} as ${tag}\n`);
+		}
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
 	}
-	const tag = nextTag(tags, new Date());
-	run('gh', ['release', 'create', tag, '-R', repo, '--target', sha, '--title', tag, '--notes-file', file, '--latest']);
-	process.stdout.write(`Recorded ${sha.slice(0, 7)} as ${tag}\n`);
+
 }
 
 const isMain = process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url));

@@ -90,6 +90,28 @@ const server = createHttpServer(async (req, res) => {
       res.writeHead(200, { "Content-Type": "text/javascript" });
       return res.end(clientJs);
     }
+    const review = url.searchParams.get("releasePreview") === "1";
+    const versionScript = (app) => review
+      ? `<script defer src="/aun-version-update.js" data-app="${app}" data-field="version" data-version="v2026.12.11"></script><script>addEventListener("load", () => setTimeout(() => dispatchEvent(new Event("focus")), 500));</script>` : "";
+    if (url.pathname === "/api/release-notes/unread") return json(res, { unread: true });
+    if (url.pathname === "/api/build-version" || /^\/aun-version-update\.(css|js)$/.test(url.pathname)) {
+      const { withVersionUpdate } = await vite.ssrLoadModule(resolve(adminRoot, "../../packages/ui/src/version-update.ts"));
+      const handler = withVersionUpdate("admin", { fetch: () => new Response(null, { status: 404 }) });
+      const response = await handler.fetch(new Request(url), { CF_VERSION_METADATA: { tag: "v2026.12.12" } });
+      res.writeHead(response.status, Object.fromEntries(response.headers));
+      return res.end(await response.text());
+    }
+    if (url.pathname === "/auth-passkey" && review) {
+      const { renderAddPasskeyPage } = await vite.ssrLoadModule(resolve(adminRoot, "../auth/src/passkeys/pages.ts"));
+      const { compileBuiltin } = await vite.ssrLoadModule(resolve(adminRoot, "../../packages/ui/src/auth-theme/builtin.ts"));
+      const locale = url.searchParams.get("lang") === "ar" ? "ar" : "en";
+      const response = await renderAddPasskeyPage({
+        locale, lang: locale, mode: "card", staff: true, needsCode: true, autoContinue: false,
+        email: "member@example.com", continueUrl: "/profile", theme: compileBuiltin("fawanees", url.origin).openauth,
+      });
+      res.writeHead(response.status, { "Content-Type": "text/html; charset=utf-8" });
+      return res.end((await response.text()).replace("</head>", versionScript("auth") + "</head>"));
+    }
     const street = await vite.ssrLoadModule(resolve(adminRoot, "../../packages/ui/src/fanous-street/index.ts"));
     const streetFile = street.streetAsset(url.pathname);
     if (streetFile) {
@@ -135,7 +157,7 @@ const server = createHttpServer(async (req, res) => {
       const body = renderToString(React.createElement(PageApp, { page, url: pageUrl, authServerUrl }));
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       return res.end(
-        `<!doctype html><html lang="${lang}" dir="${lang === "ar" ? "rtl" : "ltr"}"><head><meta charset="utf-8"><title>${page}</title>${await adminHead(origin, url.searchParams.get("theme"))}</head><body><div id="root">${body}</div>` +
+        `<!doctype html><html lang="${lang}" dir="${lang === "ar" ? "rtl" : "ltr"}"><head><meta charset="utf-8"><title>${page}</title>${await adminHead(origin, url.searchParams.get("theme"))}${versionScript("admin")}</head><body><div id="root">${body}</div>` +
           `<script>window.__page=${JSON.stringify({ page, url: pageUrl, authServerUrl })}</script><script type="module" src="/client.js"></script></body></html>`,
       );
     }
@@ -145,7 +167,7 @@ const server = createHttpServer(async (req, res) => {
       const origin = `http://localhost:${port}`;
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       return res.end(
-        renderHomePage({ locale, apps: [], user: { id: "u-10", email: "yusuf.rahman@mail.alummahnow.net", roles: [] }, authServerUrl: origin, appUrl: origin, clientId: "profile", path: locale === "ar" ? "/profile?lang=ar" : "/profile" }),
+        renderHomePage({ locale, apps: [], user: { id: "u-10", email: "yusuf.rahman@mail.alummahnow.net", roles: [] }, authServerUrl: origin, appUrl: origin, clientId: "profile", path: locale === "ar" ? "/profile?lang=ar" : "/profile" }).replace("</head>", versionScript("profile") + "</head>"),
       );
     }
     if (url.pathname === "/api/passkeys") return json(res, { passkeys: [{ id: "pk-1", name: "Laptop", synced: true, deviceType: "multiDevice", createdAt: NOW - 10 * DAY, lastUsedAt: NOW - DAY }], max: 10, staff: false, signedInWithPasskey: false });

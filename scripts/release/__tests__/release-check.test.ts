@@ -77,7 +77,7 @@ describe('releaseCheckedWorker', () => {
 describe('wiring', () => {
 	const read = (file: string) => readFileSync(join(__dirname, '../../..', file), 'utf8');
 	it.each(['apps/auth/src/index.ts', 'apps/profile/src/index.ts', 'apps/admin/workers/app.ts'])('%s answers through it, outermost', (file) => {
-		expect(read(file).match(/^export default .+$/gm)).toEqual(['export default releaseCheckedWorker(noIndexWorker(worker));']);
+		expect(read(file).match(/^export default .+$/gm)).toEqual([expect.stringMatching(/^export default releaseCheckedWorker\(noIndexWorker\(withVersionUpdate\("(?:auth|profile|admin)", worker\)\)\);$/)]);
 	});
 	it.each([
 		['apps/auth/wrangler.json', (c: Config) => [c.env!.production, c.env!.stage]],
