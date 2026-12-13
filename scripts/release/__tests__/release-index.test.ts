@@ -35,7 +35,7 @@ function storage() {
 afterEach(() => vi.unstubAllGlobals());
 
 it('reads only stable release links from the public Atom feed', () => {
-	expect(readFeed(repo, feed)).toEqual([{ tag, source: { published: date, updated: date, body: '<p>Production release</p>' } }]);
+	expect(readFeed(repo, feed)).toEqual([{ tag, source: { published: date, updated: date, html: true, body: '<p>Production release</p>' } }]);
 	expect(readFeed('openauth', feed)).toEqual([]);
 	expect(() => readFeed(repo, '<html>bad response</html>')).toThrow();
 });
@@ -46,7 +46,7 @@ it('backfills missing assets and keeps local editorial copy on reindex', async (
 	vi.stubGlobal('fetch', vi.fn(async (url: string) => {
 		if (url.endsWith(`${repo}/releases.atom`)) return new Response(source);
 		if (url.endsWith('releases.atom')) return new Response('<feed/>');
-		if (url.includes('api.github.com')) return Response.json([]);
+		if (new URL(url).hostname === 'api.github.com') return Response.json([]);
 		return new Response(null, { status: 404 });
 	}));
 	await enqueueReleaseChecks(db);

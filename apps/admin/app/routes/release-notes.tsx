@@ -139,7 +139,7 @@ export default function ReleaseNotesPage() {
   const lang = langOf(params);
   const t = releaseNotesCopy(lang);
   const fetcher = useFetcher<typeof action>();
-  const seen = useFetcher<typeof action>();
+  const { submit: markSeen } = useFetcher<typeof action>();
   const { revalidate } = useRevalidator();
   const latest = releases[0]?.publishedAt;
   const [query, setQuery] = useState("");
@@ -150,17 +150,17 @@ export default function ReleaseNotesPage() {
     ...release.technical.map((pr) => pr.title),
   ].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
   useEffect(() => {
-    if (latest) void seen.submit({ intent: "seen", publishedAt: latest }, { method: "post", action: withLang("/release-notes", lang) });
-  }, [latest, lang, seen.submit]);
+    if (latest) void markSeen({ intent: "seen", publishedAt: latest }, { method: "post", action: withLang("/release-notes", lang) });
+  }, [latest, lang, markSeen]);
   useEffect(() => {
     if (target) document.getElementById(target)?.scrollIntoView();
   }, [target, product]);
   const pending = jobs.some(({ state }) => state === "queued" || state === "running");
   useEffect(() => {
-    if (!pending && fetcher.data?.result !== "checked") return;
+    if (!pending) return;
     const timer = window.setInterval(() => { if (!document.hidden) void revalidate(); }, 5000);
     return () => window.clearInterval(timer);
-  }, [pending, fetcher.data?.result, revalidate]);
+  }, [pending, revalidate]);
   const busy = fetcher.state !== "idle";
   const failed = jobs.filter(({ state }) => state === "dead");
   return (
@@ -216,10 +216,10 @@ export default function ReleaseNotesPage() {
                   <summary className="cursor-pointer font-medium">{t.technical}</summary>
                   <div dir="ltr" lang="en" className="mt-3 space-y-2 break-words text-left text-sm text-muted-foreground">
                     {release.technical.map((pr) => <p key={pr.pr}><a className="underline" href={pr.url}>#{pr.pr} {pr.title}</a> — {pr.area}</p>)}
-                    {release.compareUrl && <p><a className="underline" href={release.compareUrl}>Compare changes</a></p>}
+                    {release.compareUrl && <p><a className="underline" href={release.compareUrl}>{releaseNotesCopy("en").compare}</a></p>}
                     {release.migrations.map((migration) => <p key={migration}><code>{migration}</code></p>)}
                     {release.deployed.map(({ name, version }) => <p key={name}>{name} <code>{version}</code></p>)}
-                    {release.rollbackUrl && <p><a className="underline" href={release.rollbackUrl}>Rollback</a></p>}
+                    {release.rollbackUrl && <p><a className="underline" href={release.rollbackUrl}>{releaseNotesCopy("en").rollback}</a></p>}
                     {release.rollbacks?.map(({ url }) => <p key={url}><a className="underline" href={url}>{url}</a></p>)}
                     {release.legacyBody && <p className="whitespace-pre-wrap">{release.legacyBody}</p>}
                   </div>
