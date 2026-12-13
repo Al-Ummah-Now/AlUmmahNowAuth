@@ -278,6 +278,8 @@ jobs:
       url: https://auth.alummahnow.net
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       # A newer commit on main means a newer release is queued behind this one
       # (concurrency auth-release). Never promote a stale candidate: e.g. a build

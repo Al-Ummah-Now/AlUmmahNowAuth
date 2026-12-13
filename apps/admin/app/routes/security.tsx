@@ -16,6 +16,7 @@ import { getAuthServerUrl } from "../lib/config";
 import { logger } from "../lib/logger.server";
 import { getStaffPasskeySettings, isErrorResponse, setStaffPasskeyEnforcement, type StaffPasskeySettings } from "../lib/admin-api.server";
 import { actingOf, adminUserOf, isSuperAdmin, type AdminEnv } from "../lib/passkeys.server";
+import { releaseNotesCopy } from "../lib/release-notes-copy";
 import { getCloudflare } from "../lib/cloudflare-context";
 
 export const meta: MetaFunction = ({ location }) => [{ title: pageTitle("security", langOf(location.search)) }];
@@ -86,6 +87,7 @@ export default function Security() {
   return (
     <AdminLayout user={user} authServerUrl={authServerUrl} passkeyGraceUntil={passkeyGraceUntil}>
       <h1 className="text-2xl font-semibold mb-6">{t.title}</h1>
+      <Link className="mb-4 inline-block text-sm underline" to={withLang("/release-notes", lang)}>{releaseNotesCopy(lang).title}</Link>
       <LoadErrorBanner what={t.what} error={loadError} />
       {settings && (
         <Card>

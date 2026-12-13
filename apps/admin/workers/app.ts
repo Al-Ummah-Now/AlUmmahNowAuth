@@ -1,3 +1,4 @@
+import { withVersionUpdate } from "../../../packages/ui/src/version-update.ts";
 import { createRequestHandler } from "react-router";
 import { cloudflareLoadContext } from "../app/lib/cloudflare-context";
 import { getAuthServerUrl } from "../app/lib/config";
@@ -7,6 +8,8 @@ import { noIndexWorker } from '../../../packages/ui/src/crawlers.ts';
 import { releaseCheckedWorker } from '../../../packages/ui/src/release-check.ts';
 import { streetResponse } from "../../../packages/ui/src/fanous-street/index.ts";
 
+import { enqueueReleaseChecks, runReleaseQueue } from "../app/lib/release-index.server";
+
 const requestHandler = createRequestHandler(
   // @ts-expect-error - virtual module
   () => import("virtual:react-router/server-build"),
@@ -14,6 +17,10 @@ const requestHandler = createRequestHandler(
 );
 
 const worker = {
+  async scheduled(_controller, env) {
+    await enqueueReleaseChecks(env.AUTH_DB);
+    await runReleaseQueue(env.AUTH_DB);
+  },
   async fetch(request, env, ctx) {
     applyLogLevel(env.LOG_LEVEL);
     // The Fanous lantern street's files (shared module), served from this origin
@@ -29,9 +36,10 @@ const worker = {
 
 /** Nothing on this host is for search engines: robots.txt Disallow: / and X-Robots-Tag: noindex (packages/ui/src/crawlers.ts) */
 // releaseCheckedWorker: outermost, proves to the release which version answered (packages/ui/src/release-check.ts)
-export default releaseCheckedWorker(noIndexWorker(worker));
+export default releaseCheckedWorker(noIndexWorker(withVersionUpdate("admin", worker)));
 
 interface Env {
+  AUTH_DB: D1Database;
   AUTH_STORAGE: KVNamespace;
   ASSETS: Fetcher;
   AUTH_SERVER_URL?: string;

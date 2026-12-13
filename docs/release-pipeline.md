@@ -63,3 +63,31 @@ See SPEC §9.2. Summary for this repo:
 | Bare `wrangler deploy` shipped the dev config | `scripts/release/check-wrangler-config.ts` (CI and before every deploy), plus the `scripts/release/smoke.ts` issuer check (pre-traffic and post-promote) |
 | Forgot-password crash on unknown email (#179) | `e2e/tests/auth/forgot-password.spec.ts`, `send-code-handler.test.ts` |
 | Prod sign-in failed after registration (web redirect_uri) | `e2e/tests/release/signup-signin.spec.ts` for the profile and admin clients; the web client is covered in AlUmmahNow |
+
+## Release notes and update prompts
+
+After production promotion succeeds, the release record attaches
+`release-notes.json` to the same GitHub release as the Markdown notes. Changes
+under Profile belong to Profile. Auth, Accounts Admin and the audit consumer
+belong to Auth. Shared paths appear in both. Authors can provide a plain
+`Release note:` line and a matching `Release note (ar):` line in the PR body.
+Arabic copy uses Arabic numerals and Arabic words. Public security changes use
+the description “Security fix”.
+
+Production Workers carry the release tag as their build version. Stage and QA
+Workers carry the commit SHA. The same read-only `/api/build-version` endpoint
+and shared reload bar are used by sign-in, Profile and Accounts Admin. On
+sign-in screens the bar waits while someone enters or submits credentials.
+
+Accounts Admin checks the public GitHub feeds every ten minutes. Its release
+notes page has an on-demand **Check now** action and a job log. The D1 job queue
+retries temporary failures with backoff. Failed jobs appear under **Needs
+action** with **Retry**. The initial archive scan uses public GitHub release
+pages; historical releases without an asset remain available for bilingual
+editing. The **What's new** badge clears per admin when they view the notes.
+Summary and highlight edits are written to `admin_release_edits` with the admin
+ID, timestamp and previous copy. Technical details come from the release.
+
+The production rollback workflow marks affected records after moving traffic
+away from their Worker versions. The Markdown and asset include the rollback
+run. Dry runs and stage rollbacks do not change public notes.

@@ -21,6 +21,7 @@ import Themes from "../app/routes/themes._index";
 import ThemeBuilder from "../app/routes/themes.$id";
 import Security from "../app/routes/security";
 import SigningKeys from "../app/routes/signing-keys";
+import ReleaseNotes from "../app/routes/release-notes";
 import AccountEvents from "../app/routes/account-events";
 import { BUILTIN_IDS, builtinPackage } from "../../../packages/ui/src/auth-theme/builtin.ts";
 import type { AuthThemeJson } from "../../../packages/ui/src/auth-theme/types.ts";
@@ -28,16 +29,19 @@ import { swatchesOf } from "../app/lib/theme-builder";
 
 export type PageName =
   | "invites" | "deleted" | "users" | "passkeys" | "audit" | "sessions" | "clients"
-  | "dashboard" | "roles" | "role" | "moderation" | "moderation-request" | "themes" | "theme" | "security" | "signing-keys" | "account-events" | "account-events-delivered" | "account-events-empty";
+  | "dashboard" | "roles" | "role" | "moderation" | "moderation-request" | "themes" | "theme" | "security" | "signing-keys" | "account-events" | "account-events-delivered" | "account-events-empty" | "release-notes" | "release-notes-empty";
 
 /** Every page's path in the admin (with ?lang= added by the server). */
 export const PAGE_PATHS: Record<PageName, string> = {
+  "release-notes": "/release-notes", "release-notes-empty": "/release-notes",
   invites: "/invites", deleted: "/deleted", users: "/users", passkeys: "/users/u-10/passkeys", audit: "/audit", sessions: "/sessions", clients: "/clients",
   dashboard: "/", roles: "/roles", role: "/roles/r-2", moderation: "/moderation", "moderation-request": "/moderation/mr-1",
   themes: "/themes", theme: "/themes/fawanees", security: "/security", "signing-keys": "/signing-keys", "account-events": "/account-events", "account-events-delivered": "/account-events", "account-events-empty": "/account-events",
 };
 
 const PAGES = {
+  "release-notes": { path: "release-notes", Component: ReleaseNotes },
+  "release-notes-empty": { path: "release-notes", Component: ReleaseNotes },
   invites: { path: "invites", Component: Invites },
   deleted: { path: "deleted", Component: RecentlyDeleted },
   users: { path: "users", Component: Users },
@@ -356,6 +360,33 @@ Object.assign(FIXTURES, {
       ],
     },
   },
+  "release-notes": {
+    user: ADMIN, authServerUrl: "", passkeyGraceUntil: undefined,
+    releases: [
+      {
+        repo: "AlUmmahNowAuth", product: "auth", tag: "v2026.12.12", publishedAt: "2026-12-12T17:45:00Z", status: "live",
+        summary: { en: "You can resume sign-in after a temporary connection problem.", ar: "يمكنك متابعة تسجيل الدخول بعد انقطاع الاتصال مؤقتًا." },
+        highlights: [{ en: "The sign-in page keeps your place while you reconnect.", ar: "تحفظ صفحة تسجيل الدخول موضعك حتى يعود الاتصال.", kind: "fixed" }],
+        technical: [{ pr: 123, title: "Keep the current step after a temporary connection failure", url: "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/123", area: "auth" }],
+        compareUrl: "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.11...v2026.12.12",
+        deployed: [{ name: "al-ummah-now-auth", version: "3977a9b2-1de9-44fc-bc67-67ce93869935" }], migrations: ["0064_admin_release_notes.sql"],
+      },
+      {
+        repo: "AlUmmahNowAuth", product: "profile", tag: "v2026.12.12", publishedAt: "2026-12-12T17:45:00Z", status: "live",
+        summary: { en: "Profile now explains what happens when you disconnect an app.", ar: "يوضّح الملف الشخصي ما يحدث عند فصل تطبيق." },
+        highlights: [], technical: [], deployed: [], migrations: [],
+      },
+      {
+        repo: "openauth", product: "openauth", tag: "v1.5.0", publishedAt: "2026-12-08T09:00:00Z", status: "rolled-back",
+        summary: null, highlights: [], technical: [], deployed: [], migrations: [],
+      },
+    ],
+    jobs: [
+      { repo: "openauth", tag: "v1.5.1", state: "dead", logs: "2026-12-12T17:40:00Z GitHub release asset returned HTTP 503" },
+      { repo: "AlUmmahNowAuth", tag: "v2026.12.12", state: "done", logs: "2026-12-12T17:50:00Z Indexed" },
+    ],
+  },
+  "release-notes-empty": { user: ADMIN, authServerUrl: "", releases: [], jobs: [] },
   "account-events-empty": {
     user: ADMIN, authServerUrl: "", passkeyGraceUntil: undefined, loadError: undefined, status: "failed", client: undefined, before: undefined, names: {},
     view: { clients: [], status: "failed", next: null, countLimit: 1000, deliveries: [] },
@@ -365,7 +396,7 @@ Object.assign(FIXTURES, {
 const STUBS = Object.fromEntries(
   (Object.keys(PAGES) as PageName[]).map((name) => {
     const { path, Component } = PAGES[name];
-    return [name, createRoutesStub([{ id: "root", path: "/", Component: Outlet, children: [path ? { id: "page", path, Component } : { id: "page", index: true, Component }] }])];
+    return [name, createRoutesStub([{ id: "root", path: "/", Component: Outlet, children: [path ? { id: "page", path, Component, ...(name.startsWith("release-notes") ? { action: () => ({ result: "seen" }), loader: () => FIXTURES[name] } : {}) } : { id: "page", index: true, Component }] }])];
   }),
 ) as Record<PageName, ReturnType<typeof createRoutesStub>>;
 

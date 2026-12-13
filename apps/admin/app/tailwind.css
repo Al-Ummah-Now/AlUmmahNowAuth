@@ -258,4 +258,13 @@ h1, h2, h3 {
    Unlayered and two classes: it must beat the shared header CSS (NAV_CSS, unlayered). */
 .aun-header.shell-header {
   background-color: var(--fanous-c-nav-bg);
+  top: var(--aun-update-height, 0px);
+}
+.shell-rail {
+  top: calc(3.5rem + var(--aun-update-height, 0px));
+}
+@media (min-width: 640px) {
+  .shell-rail {
+    top: calc(4rem + var(--aun-update-height, 0px));
+  }
 }

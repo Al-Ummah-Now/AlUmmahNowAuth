@@ -1,3 +1,4 @@
+import { withVersionUpdate } from "../../../packages/ui/src/version-update.ts";
 import { DEFERRED_TOKEN_REVOKE_PATH, maintenanceResponse, writeFreezeActive, writeFreezeResponse } from './write-freeze';
 import { markAgentRefresh } from './agents/connections';
 import { ageBandClaims, ageBandClaimsSupported } from './birth-date/band';
@@ -273,7 +274,7 @@ function isProductionRequest(env: Env, hostname: string): boolean {
 
 /** Nothing on this host is for search engines: robots.txt Disallow: / and X-Robots-Tag: noindex (packages/ui/src/crawlers.ts) */
 // releaseCheckedWorker: outermost, proves to the release which version answered (packages/ui/src/release-check.ts)
-export default releaseCheckedWorker(noIndexWorker(worker));
+export default releaseCheckedWorker(noIndexWorker(withVersionUpdate("auth", worker)));
 
 /**
  * A 5xx answered without a report (a route that returned 500/503 itself, not by throwing):

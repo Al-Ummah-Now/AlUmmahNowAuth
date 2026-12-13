@@ -15,7 +15,7 @@ import { parseJsonc } from './jsonc.ts';
 
 /** Keys an env block may override in the generated config. */
 // observability/logpush: `wrangler versions deploy` syncs them from this config (stage logs warn/error only)
-const ENV_KEYS = ['name', 'vars', 'kv_namespaces', 'routes', 'd1_databases', 'services', 'secrets_store_secrets', 'observability', 'logpush'] as const;
+const ENV_KEYS = ['name', 'vars', 'kv_namespaces', 'routes', 'd1_databases', 'services', 'secrets_store_secrets', 'observability', 'logpush', 'triggers'] as const;
 
 export function deriveEnvConfig(built: Record<string, unknown>, source: { env?: Record<string, Record<string, unknown>> }, envName: string) {
 	const block = source.env?.[envName];
@@ -23,7 +23,7 @@ export function deriveEnvConfig(built: Record<string, unknown>, source: { env?: 
 	const out: Record<string, unknown> = { ...built };
 	for (const key of ENV_KEYS) {
 		if (key in block) out[key] = block[key];
-		else if (key === 'vars' || key === 'kv_namespaces' || key === 'd1_databases' || key === 'services' || key === 'secrets_store_secrets') delete out[key];
+		else if (key === 'vars' || key === 'kv_namespaces' || key === 'd1_databases' || key === 'triggers' || key === 'services' || key === 'secrets_store_secrets') delete out[key];
 	}
 	for (const key of ['configPath', 'userConfigPath', 'topLevelName', 'env']) delete out[key];
 	// A generated config has no env blocks; a source one does, and theirs are not production's

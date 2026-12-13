@@ -7,7 +7,7 @@
 import type { AdminLang } from "./deletion-copy";
 import { sameSitePath } from "../../../../packages/ui/src/nav/page-header.ts";
 
-export type NavKey = "dashboard" | "users" | "roles" | "sessions" | "clients" | "audit" | "moderation" | "themes" | "invites" | "deleted" | "security" | "signingKeys" | "accountEvents";
+export type NavKey = "dashboard" | "users" | "roles" | "sessions" | "clients" | "audit" | "moderation" | "themes" | "invites" | "deleted" | "security" | "signingKeys" | "accountEvents" | "releaseNotes";
 
 export interface ShellCopy {
   brand: string;
@@ -42,6 +42,7 @@ const en: ShellCopy = {
     security: "Security",
     signingKeys: "Signing keys",
     accountEvents: "Account events",
+    releaseNotes: "Release notes",
   },
 };
 
@@ -67,6 +68,7 @@ const ar: ShellCopy = {
     security: "الأمان",
     signingKeys: "مفاتيح التوقيع",
     accountEvents: "أحداث الحسابات",
+    releaseNotes: "ملاحظات الإصدارات",
   },
 };
 

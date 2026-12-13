@@ -13,6 +13,7 @@ import {
   Trash2,
   KeyRound,
   FileKey,
+  NotebookText,
   Send,
 } from "lucide-react";
 import { AccountSwitcher } from "@al-ummah-now/ui";
@@ -22,9 +23,11 @@ import { langOf } from "../lib/deletion-copy";
 import { langSwitchHref, shellCopy, withLang, type NavKey } from "../lib/shell-copy";
 import { adminCopy } from "../lib/admin-copy";
 import { Brand, EnvBadge, LangButton, MenuButton } from "./site-header";
+import { ConfirmDialog } from "./confirm-dialog";
 import { ThemeToggle } from "./theme-toggle";
+import { releaseNotesCopy } from "../lib/release-notes-copy";
 import { cn } from "../lib/utils";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 interface NavItem {
   key: NavKey;
@@ -43,6 +46,7 @@ const navItems: NavItem[] = [
   { key: "moderation", href: "/moderation", icon: <Flag className="h-5 w-5" /> },
   { key: "themes", href: "/themes", icon: <Palette className="h-5 w-5" /> },
   { key: "deleted", href: "/deleted", icon: <Trash2 className="h-5 w-5" /> },
+  { key: "releaseNotes", href: "/release-notes", icon: <NotebookText className="h-5 w-5" /> },
   { key: "security", href: "/security", icon: <KeyRound className="h-5 w-5" /> },
   { key: "signingKeys", href: "/signing-keys", icon: <FileKey className="h-5 w-5" /> },
   { key: "accountEvents", href: "/account-events", icon: <Send className="h-5 w-5" /> },
@@ -77,6 +81,43 @@ export function AdminLayout({ children, user, authServerUrl, passkeyGraceUntil }
     return false;
   });
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [unreadReleases, setUnreadReleases] = useState(false);
+  const [reload, setReload] = useState<{ title: string; description: string; cancel: string; reload: () => void } | null>(null);
+  useEffect(() => {
+    const listener = (event: Event) => {
+      event.preventDefault();
+      setReload((event as CustomEvent<NonNullable<typeof reload>>).detail);
+    };
+    window.addEventListener("aun:confirm-reload", listener);
+    return () => window.removeEventListener("aun:confirm-reload", listener);
+  }, []);
+  const releasePage = location.pathname === "/release-notes";
+  useEffect(() => {
+    if (!user || releasePage) {
+      setUnreadReleases(false);
+      return;
+    }
+    const controller = new AbortController();
+    const poll = async () => {
+      if (document.hidden) return;
+      try {
+        const response = await fetch("/api/release-notes/unread", { signal: controller.signal });
+        if (!response.ok || !response.headers.get("Content-Type")?.includes("application/json")) return;
+        const { unread } = await response.json() as { unread: boolean };
+        if (!controller.signal.aborted) setUnreadReleases(unread);
+      } catch {
+        // The badge refreshes on the next visible poll.
+      }
+    };
+    void poll();
+    const timer = window.setInterval(poll, 5 * 60_000);
+    window.addEventListener("focus", poll);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      window.removeEventListener("focus", poll);
+    };
+  }, [user?.id, releasePage]);
 
   // Persist collapsed state to localStorage
   const toggleCollapsed = () => {
@@ -97,6 +138,10 @@ export function AdminLayout({ children, user, authServerUrl, passkeyGraceUntil }
 
   return (
     <div data-shell="page" className="min-h-screen bg-[var(--color-background)]">
+      {reload && <ConfirmDialog open title={reload.title} description={reload.description}
+        confirmLabel={reload.title} cancelLabel={reload.cancel} danger={false}
+        lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}
+        onConfirm={reload.reload} onCancel={() => setReload(null)} />}
       {/* The shared header (AlUmmahNow docs/design/NAV.md "Header"): drawer toggle, brand, QA/stage
           badge, then language, light/dark and the account menu (no links to other sites: they are
           in the account menu's apps). Dark in every
@@ -164,11 +209,16 @@ export function AdminLayout({ children, user, authServerUrl, passkeyGraceUntil }
                 onClick={closeMobileMenu}
                 aria-current={isActive(item.href) ? "page" : undefined}
                 className="shell-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
-                title={collapsed ? t.nav[item.key] : undefined}
+                title={item.key === "releaseNotes" ? releaseNotesCopy(lang).help : collapsed ? t.nav[item.key] : undefined}
                 aria-label={collapsed ? t.nav[item.key] : undefined}
               >
                 {item.icon}
                 {(!collapsed || mobileOpen) && <span>{t.nav[item.key]}</span>}
+                {item.key === "releaseNotes" && unreadReleases && (
+                  <span className="rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground">
+                    {collapsed && !mobileOpen ? <span className="sr-only">{releaseNotesCopy(lang).whatsNew}</span> : releaseNotesCopy(lang).whatsNew}
+                  </span>
+                )}
               </Link>
             ))}
           </nav>

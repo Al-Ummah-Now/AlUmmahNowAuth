@@ -24,6 +24,8 @@ export default [
   route("auth/callback", "routes/auth.callback.tsx"),
   route("forbidden", "routes/forbidden.tsx"),
   route("passkey-needed", "routes/passkey-needed.tsx"),
+  route("api/release-notes/unread", "routes/api.release-notes.unread.ts"),
+  route("release-notes", "routes/release-notes.tsx"),
   route("security", "routes/security.tsx"),
   route("signing-keys", "routes/signing-keys.tsx"),
   route("account-events", "routes/account-events.tsx"),
