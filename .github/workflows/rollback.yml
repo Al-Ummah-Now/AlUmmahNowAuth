@@ -25,7 +25,7 @@ on:
         type: string
         required: false
       reason:
-        description: Why (shown in the Cloudflare deployment history)
+        description: Public reason in English (shown in release notes and deployment history)
         type: string
         default: rollback from GitHub Actions
       dry_run:
@@ -74,6 +74,7 @@ jobs:
           APP: ${{ inputs.app }}
           VERSION: ${{ inputs.version }}
           REASON: ${{ inputs.reason }}
+          RELEASE_NOTES_ROLLBACK_REASON: ${{ inputs.reason }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
           args=(--env "$ENVIRONMENT" --app "$APP" --reason "$REASON (by $GITHUB_ACTOR)")

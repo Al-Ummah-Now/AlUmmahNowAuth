@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { plain } from './record.ts';
 
 export type RolledWorker = { worker: string; current: string; target: string };
 
@@ -9,8 +10,9 @@ export function rolledWorkers(markdown: string, workers: RolledWorker[]): Rolled
 	return workers.filter(({ worker, current }) => markdown.includes(`| \`${worker}\` | \`${current}\` |`));
 }
 
-export function markRollback(repo: string, workers: RolledWorker[], runUrl: string): void {
+export function markRollback(repo: string, workers: RolledWorker[], runUrl: string, publicReason?: string): void {
 	if (!workers.length) return;
+	const reason = publicReason?.replace(/\s+/g, " ").trim().slice(0, 300);
 	const gh = (...args: string[]) => execFileSync('gh', args, {
 		encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'],
 	});
@@ -31,12 +33,12 @@ export function markRollback(repo: string, workers: RolledWorker[], runUrl: stri
 				const notes = JSON.parse(readFileSync(asset, 'utf8'));
 				const rollbacks = (notes.rollbacks ?? []).filter((entry: { url: string }) => entry.url !== runUrl);
 				writeFileSync(asset, JSON.stringify({
-					...notes, status: 'rolled-back', rollbacks: [...rollbacks, { url: runUrl, workers: affected }],
+					...notes, status: 'rolled-back', rollbacks: [...rollbacks, { url: runUrl, workers: affected, ...(reason ? { reason } : {}) }],
 				}, null, 2) + '\n');
 				gh('release', 'upload', tag, asset, '-R', repo, '--clobber');
 			}
 			if (!body.includes(marker)) {
-				writeFileSync(file, `> **Rolled back** / **تم التراجع عن الإصدار** ${marker}\n\n${details}\n\n${body}`);
+				writeFileSync(file, `> **Rolled back** / **تم التراجع عن الإصدار** ${marker}\n\n${reason ? `**Reason (English)** ${plain(reason)}\n\n` : ""}${details}\n\n${body}`);
 				gh('release', 'edit', tag, '-R', repo, '--notes-file', file);
 			}
 		}

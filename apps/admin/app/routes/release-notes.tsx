@@ -238,7 +238,7 @@ export default function ReleaseNotesPage() {
         {shown.length === 0 && <Card><CardContent className="py-8 text-center text-muted-foreground">{busy || pending ? t.checking : t.empty}</CardContent></Card>}
         {shown.map((release, index) => (
           <section key={`${release.repo}/${release.tag}/${release.product}`}
-            id={shown.findIndex(({ tag }) => tag === release.tag) === index ? release.tag : undefined} className="scroll-mt-[calc(5rem+var(--aun-update-height,0px))]">
+            id={shown.findIndex(({ tag }) => tag === release.tag) === index ? release.tag : undefined} className="scroll-mt-20">
             <Card>
               <CardHeader>
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -265,10 +265,16 @@ export default function ReleaseNotesPage() {
                     {release.migrations.map((migration) => <p key={migration}><code>{migration}</code></p>)}
                     {release.deployed.map(({ name, version }) => <p key={name}>{name} <code>{version}</code></p>)}
                     {release.rollbackUrl && <p><a className="underline" href={release.rollbackUrl}>{releaseNotesCopy("en").rollback}</a></p>}
-                    {release.rollbacks?.map(({ url }) => <p key={url}><a className="underline" href={url}>{url}</a></p>)}
+                    {release.rollbacks?.map(({ url }) => <p key={url}><a className="underline" href={url}>{releaseNotesCopy("en").rollback}</a></p>)}
                     {release.legacyBody && <p className="whitespace-pre-wrap">{release.legacyBody}</p>}
                   </div>
                 </details>
+                {release.rollbacks?.map(({ url, reason }) => reason && (
+                  <div key={url} className="space-y-1">
+                    <p className="text-sm text-muted-foreground">{t.rollbackReason}</p>
+                    <p dir="ltr" lang="en" className="break-words text-left text-sm">{reason}</p>
+                  </div>
+                ))}
                 <EditNotes release={release} lang={lang} />
               </CardContent>
             </Card>
@@ -277,19 +283,19 @@ export default function ReleaseNotesPage() {
         <details id="indexing-jobs" open={failed.length > 0 || undefined} className="rounded-lg border border-border p-4">
           <summary className="cursor-pointer font-medium">{t.jobs}</summary>
           {jobs.map((job) => (
-            <article key={jobId(job)} id={jobId(job)} className="mt-3 scroll-mt-[calc(5rem+var(--aun-update-height,0px))] space-y-2 border-t border-border pt-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            <article key={jobId(job)} id={jobId(job)} className="mt-3 scroll-mt-20 space-y-2 border-t border-border pt-3">
+              <div className="flex flex-wrap items-start justify-between gap-2 max-sm:flex-col">
                 <div className="flex flex-wrap items-center gap-2 font-medium">
                   <JobTitle job={job} lang={lang} />
                   <span className={`${badgeClass}${job.state === "dead" ? " border-destructive text-[var(--color-destructive-text)]" : ""}`}>{t.job[job.state as keyof typeof t.job]}</span>
                 </div>
-                {job.state === "dead" && <fetcher.Form method="post" action={withLang("/release-notes", lang)}>
+              </div>
+              <p className="text-sm">{jobReason(job, t)}</p>
+              {job.state === "dead" && <fetcher.Form method="post" action={withLang("/release-notes", lang)}>
                   <input type="hidden" name="repo" value={job.repo} />
                   <input type="hidden" name="tag" value={job.tag} />
                   <Button size="sm" name="intent" value="retry" disabled={busy}>{t.retry}</Button>
                 </fetcher.Form>}
-              </div>
-              <p className="text-sm">{jobReason(job, t)}</p>
               <dl className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
                 <div className="flex items-baseline gap-2"><dt>{t.attempts}</dt><dd>{formatNumber(job.attempts, lang)}</dd></div>
                 <div className="flex flex-wrap items-baseline gap-2"><dt>{t.retryTime}</dt>

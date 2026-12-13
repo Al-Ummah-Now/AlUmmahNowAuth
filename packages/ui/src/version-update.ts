@@ -22,23 +22,42 @@ const css = `
 [data-aun-version-bar] {
   /* Fawanees primary and on-primary, shared across all hosts. */
   --aun-reload-primary: #f4ae3a; --aun-reload-on-primary: #000;
-  box-sizing: border-box; margin: 0; position: sticky; top: 0; z-index: 40; display: flex; flex-wrap: wrap;
-  align-items: center; justify-content: space-between; gap: 8px;
-  padding: 8px 16px; border-bottom: 1px solid var(--color-border, GrayText);
-  background: var(--color-background, var(--fanous-color-background, Canvas));
-  color: var(--color-foreground, var(--fanous-color-text-primary, CanvasText));
+  --aun-reload-surface: var(--fanous-color-surface-raised, var(--color-card, Canvas));
+  --aun-reload-border: var(--fanous-color-outline, var(--color-border, GrayText));
+  box-sizing: border-box; margin: 0; position: fixed; z-index: 60;
+  inset-block-end: 16px; inset-inline-end: 16px;
+  inline-size: min(420px, calc(100% - 32px));
+  display: flex; flex-direction: column; gap: 12px; padding: 16px;
+  border: 1px solid var(--aun-reload-border); border-radius: 12px;
+  background: var(--aun-reload-surface); box-shadow: 0 8px 24px rgb(0 0 0 / 15%);
+  color: var(--fanous-color-text-primary, var(--color-foreground, CanvasText));
   font: 500 14px/20px system-ui, sans-serif;
+  animation: aun-reload-enter 150ms ease-out both;
 }
-[data-aun-version-bar] > div { display: flex; flex-wrap: wrap; gap: 4px; }
+[data-aun-version-bar] > span { display: flex; align-items: flex-start; gap: 10px; }
+[data-aun-version-bar] svg { flex: none; color: var(--aun-reload-primary); }
+[data-aun-version-bar] > div { display: flex; flex-wrap: wrap; gap: 6px; }
 [data-aun-version-bar] button, [data-aun-version-bar] a, [data-aun-reload-confirm] button {
-  border: 0; border-radius: 6px; padding: 8px 12px; font: inherit; font-weight: 600;
-  color: inherit; background: transparent; text-decoration: none; cursor: pointer;
+  box-sizing: border-box; border: 1px solid transparent; border-radius: 6px; padding: 7px 11px;
+  font: inherit; font-weight: 600; color: inherit; background: transparent; text-decoration: none; cursor: pointer;
 }
+[data-aun-version-bar] a { border-color: var(--aun-reload-border); }
 [data-aun-version-bar] :focus-visible, [data-aun-reload-confirm] :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-[data-aun-version-bar] button:first-child {
-  background: var(--aun-reload-primary); color: var(--aun-reload-on-primary);
+[data-aun-version-bar] button:first-child, [data-aun-reload-confirm] button[value="reload"] {
+  background: #f4ae3a; color: #000;
 }
-@media (max-width: 639px) { [data-aun-version-bar] > span { flex-basis: 100%; } }
+@keyframes aun-reload-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) { [data-aun-version-bar] { animation: none; } }
+@media (max-width: 639px) {
+  [data-aun-version-bar] {
+    inset-inline: 12px; inline-size: auto;
+    inset-block-end: calc(12px + env(safe-area-inset-bottom) + var(--aun-bottom-nav-height, 0px));
+  }
+}
+[data-aun-version-bar][data-obstructed] { visibility: hidden; }
 [data-aun-version-bar][hidden] { display: none; }
 [data-aun-reload-confirm] {
   max-width: min(26rem, calc(100% - 2rem)); border: 1px solid var(--color-border, GrayText);
@@ -125,8 +144,24 @@ const script = `(() => {
   const bar = document.createElement("aside");
   bar.dataset.aunVersionBar = "";
   bar.setAttribute("role", "status");
+  bar.setAttribute("aria-live", "polite");
   bar.hidden = true;
   let shownKey;
+  const phone = window.matchMedia("(max-width: 639px)");
+  function avoidPrimaryAction() {
+    const card = bar.getBoundingClientRect();
+    const obstructed = phone.matches && !bar.hidden && !bar.contains(document.activeElement) &&
+      Array.from(document.querySelectorAll('.ui-primary, .btn-primary, [data-action="send-code"], [data-action="add"], button[type="submit"]'))
+        .some((button) => {
+          if (bar.contains(button) || button.disabled || button.closest("dialog") || !button.getClientRects().length) return false;
+          const action = button.getBoundingClientRect();
+          return action.bottom > card.top && action.top < card.bottom &&
+            action.right > card.left && action.left < card.right;
+        });
+    bar.toggleAttribute("data-obstructed", obstructed);
+    bar.inert = obstructed;
+  }
+
   function show() {
     const version = deployed && deployed !== loaded ? deployed : "";
     const visible = !!version && !(snooze?.version === version && Date.now() < snooze.until) && !signInBusy();
@@ -134,11 +169,24 @@ const script = `(() => {
     if (!visible) return;
     const lang = locale();
     const key = lang + ":" + version;
-    if (key === shownKey) return;
+    if (key === shownKey) { avoidPrimaryAction(); return; }
     shownKey = key;
     const t = copy[lang];
     const text = document.createElement("span");
-    text.textContent = t.ready.replace("{app}", t[app]);
+    const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    icon.setAttribute("viewBox", "0 0 24 24");
+    icon.setAttribute("width", "20");
+    icon.setAttribute("height", "20");
+    icon.setAttribute("aria-hidden", "true");
+    const arrow = document.createElementNS(icon.namespaceURI, "path");
+    arrow.setAttribute("d", "M20 7v5h-5M4 17v-5h5M5.5 8a7 7 0 0 1 11.6-2.3L20 9M4 15l2.9 3.3A7 7 0 0 0 18.5 16");
+    arrow.setAttribute("fill", "none");
+    arrow.setAttribute("stroke", "currentColor");
+    arrow.setAttribute("stroke-width", "2");
+    arrow.setAttribute("stroke-linecap", "round");
+    arrow.setAttribute("stroke-linejoin", "round");
+    icon.append(arrow);
+    text.append(icon, t.ready.replace("{app}", t[app]));
     const actions = document.createElement("div");
     actions.append(button(t.reload, () => {
       if (signInBusy()) { show(); return; }
@@ -167,6 +215,7 @@ const script = `(() => {
       show();
     }));
     bar.replaceChildren(text, actions);
+    avoidPrimaryAction();
   }
   async function check() {
     if (document.hidden || checking) return;
@@ -188,9 +237,9 @@ const script = `(() => {
     stylesheet.href = style;
     document.head.append(stylesheet);
     document.body.prepend(bar);
-    new ResizeObserver(() => {
-      document.documentElement.style.setProperty("--aun-update-height", bar.offsetHeight + "px");
-    }).observe(bar);
+    new ResizeObserver(avoidPrimaryAction).observe(bar);
+    window.addEventListener("resize", avoidPrimaryAction);
+    window.addEventListener("scroll", avoidPrimaryAction, { passive: true, capture: true });
     baseline = new WeakMap(fields().map((field) => [field, value(field)]));
     new MutationObserver((records) => {
       for (const record of records) for (const added of record.addedNodes) {
