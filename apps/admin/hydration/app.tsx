@@ -383,14 +383,15 @@ Object.assign(FIXTURES, {
       },
     ],
     jobs: [
-      { repo: "openauth", tag: "v1.5.1", state: "dead", logs: "2026-12-12T17:40:00Z GitHub release asset returned HTTP 503" },
-      { repo: "AlUmmahNowAuth", tag: "v2026.12.12", state: "done", logs: "2026-12-12T17:50:00Z Indexed" },
+      { repo: "AlUmmahNowAuth", tag: "v2026.12.13", state: "queued", attempts: 2, available_at: Date.UTC(2026, 11, 12, 18, 0), logs: "2026-12-12T17:56:00Z GitHub release asset returned HTTP 503" },
+      { repo: "openauth", tag: "v1.5.1", state: "dead", attempts: 5, available_at: 0, logs: "2026-12-12T17:40:00Z GitHub release asset returned HTTP 503" },
+      { repo: "AlUmmahNowAuth", tag: "v2026.12.12", state: "done", attempts: 1, available_at: 0, logs: "2026-12-12T17:50:00Z Indexed" },
     ],
   },
   "release-notes-empty": { user: ADMIN, authServerUrl: "", releases: [], jobs: [] },
   "release-notes-loading": {
     user: ADMIN, authServerUrl: "", releases: [],
-    jobs: [{ repo: "AlUmmahNowAuth", tag: "@feed", state: "running", logs: "" }],
+    jobs: [{ repo: "AlUmmahNowAuth", tag: "@feed", state: "running", attempts: 1, available_at: 0, logs: "" }],
   },
   "account-events-empty": {
     user: ADMIN, authServerUrl: "", passkeyGraceUntil: undefined, loadError: undefined, status: "failed", client: undefined, before: undefined, names: {},
