@@ -1,4 +1,4 @@
-import history from "./release-notes-history.json";
+import history from "../../../../packages/ui/src/brand/default/release-notes-history.json";
 import type { Editorial, Release } from "./release-notes";
 
 const releases: Record<string, Record<string, unknown>> = history;

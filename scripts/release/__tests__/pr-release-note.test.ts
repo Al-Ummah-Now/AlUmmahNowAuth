@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { parseReleaseNote, releaseEditorial, requiresReleaseNote } from '../pr-release-note.mjs';
-import history from '../../../apps/admin/app/lib/release-notes-history.json';
+import history from '../../../packages/ui/src/brand/default/release-notes-history.json';
 import { validCopy, validHighlights } from '../../../apps/admin/app/lib/release-notes';
 
 it('requires both plain language fields or an explicit internal-only note', () => {
