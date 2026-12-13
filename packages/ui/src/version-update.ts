@@ -20,22 +20,25 @@ const copy = {
 
 const css = `
 [data-aun-version-bar] {
-  position: sticky; top: 0; z-index: 40; display: flex; flex-wrap: wrap;
-  align-items: center; justify-content: space-between; gap: .5rem;
-  padding: .5rem 1rem; border-bottom: 1px solid var(--color-border, GrayText);
+  /* Fawanees primary and on-primary, shared across all hosts. */
+  --aun-reload-primary: #f4ae3a; --aun-reload-on-primary: #000;
+  box-sizing: border-box; margin: 0; position: sticky; top: 0; z-index: 40; display: flex; flex-wrap: wrap;
+  align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 16px; border-bottom: 1px solid var(--color-border, GrayText);
   background: var(--color-background, var(--fanous-color-background, Canvas));
   color: var(--color-foreground, var(--fanous-color-text-primary, CanvasText));
-  font-family: var(--font-sans, system-ui, sans-serif); font-size: .875rem; line-height: 1.25rem; font-weight: 500;
+  font: 500 14px/20px system-ui, sans-serif;
 }
-[data-aun-version-bar] > div { display: flex; flex-wrap: wrap; gap: .25rem; }
+[data-aun-version-bar] > div { display: flex; flex-wrap: wrap; gap: 4px; }
 [data-aun-version-bar] button, [data-aun-version-bar] a, [data-aun-reload-confirm] button {
-  border: 0; border-radius: .375rem; padding: .5rem .75rem; font: inherit; font-weight: 600;
+  border: 0; border-radius: 6px; padding: 8px 12px; font: inherit; font-weight: 600;
   color: inherit; background: transparent; text-decoration: none; cursor: pointer;
 }
 [data-aun-version-bar] :focus-visible, [data-aun-reload-confirm] :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-[data-aun-version-bar] button:first-child, [data-aun-reload-confirm] button[value="reload"] {
-  background: var(--color-primary, Highlight); color: var(--color-primary-foreground, HighlightText);
+[data-aun-version-bar] button:first-child {
+  background: var(--aun-reload-primary); color: var(--aun-reload-on-primary);
 }
+@media (max-width: 639px) { [data-aun-version-bar] > span { flex-basis: 100%; } }
 [data-aun-version-bar][hidden] { display: none; }
 [data-aun-reload-confirm] {
   max-width: min(26rem, calc(100% - 2rem)); border: 1px solid var(--color-border, GrayText);

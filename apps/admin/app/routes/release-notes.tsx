@@ -1,3 +1,4 @@
+import { formatNumber } from "../../../../packages/ui/src/format";
 import { useEffect, useState } from "react";
 import { Link, useFetcher, useLoaderData, useLocation, useRevalidator, useSearchParams } from "react-router";
 import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react-router";
@@ -12,7 +13,7 @@ import { adminUserOf, type AdminEnv } from "../lib/passkeys.server";
 import { withLang } from "../lib/shell-copy";
 import { enqueueReleaseChecks, retryReleaseJob, runReleaseQueue, type ReleaseJob } from "../lib/release-index.server";
 import { releaseNotesCopy } from "../lib/release-notes-copy";
-import { validCopy, validHighlights, type Editorial, type Highlight, type Release } from "../lib/release-notes";
+import { releaseRepos, validCopy, validHighlights, type Editorial, type Highlight, type Release } from "../lib/release-notes";
 
 type Env = AdminEnv & { AUTH_DB: D1Database };
 const products = ["auth", "profile", "openauth"] as const;
@@ -132,6 +133,36 @@ function EditNotes({ release, lang }: { release: Release; lang: "en" | "ar" }) {
   );
 }
 
+const badgeClass = "inline-flex rounded-full border border-border bg-muted px-2.5 py-1 text-xs font-medium";
+
+function VersionChip({ tag }: { tag: string }) {
+  return <code dir="ltr" className="inline-flex whitespace-nowrap rounded-md border border-border bg-background/50 px-2 py-0.5 text-xs font-medium [unicode-bidi:isolate]">{tag}</code>;
+}
+
+function jobId(job: ReleaseJob) {
+  return `index-job-${job.repo}-${job.tag.replace(/^@/, "")}`;
+}
+
+function JobTitle({ job, lang }: { job: ReleaseJob; lang: "en" | "ar" }) {
+  const t = releaseNotesCopy(lang);
+  const names = releaseRepos[job.repo].map((product) => t[product]).join(lang === "ar" ? "، " : ", ");
+  return <>
+    <span>{names}</span>
+    {job.tag.startsWith("@") ? <span className="text-xs text-muted-foreground">{job.tag === "@feed" ? t.feed : t.archive}</span> : <VersionChip tag={job.tag} />}
+  </>;
+}
+
+function jobReason(job: ReleaseJob, t: ReturnType<typeof releaseNotesCopy>) {
+  const latest = job.logs.trimEnd().split("\n").at(-1) ?? "";
+  const unavailable = /HTTP 5\d\d|timed? ?out|timeout|fetch failed|network/i.test(latest);
+  const invalid = /invalid|expected schema|without a valid date/i.test(latest);
+  if ((job.state === "queued" && job.attempts > 0) || job.state === "dead") {
+    const reason = unavailable ? t.jobReason.unavailable : invalid ? t.jobReason.invalid : t.jobReason.failed;
+    return `${reason} ${job.state === "dead" ? t.needsRetry : t.autoRetry}`;
+  }
+  return job.state === "done" ? t.jobReason.done : job.state === "running" ? t.jobReason.running : t.jobReason.queued;
+}
+
 export default function ReleaseNotesPage() {
   const { releases, jobs, user, authServerUrl, passkeyGraceUntil } = useLoaderData<typeof loader>();
   const [params, setParams] = useSearchParams();
@@ -153,7 +184,11 @@ export default function ReleaseNotesPage() {
     if (latest) void markSeen({ intent: "seen", publishedAt: latest }, { method: "post", action: withLang("/release-notes", lang) });
   }, [latest, lang, markSeen]);
   useEffect(() => {
-    if (target) document.getElementById(target)?.scrollIntoView();
+    const destination = target && document.getElementById(target);
+    if (!destination) return;
+    const disclosure = destination.closest<HTMLDetailsElement>("#indexing-jobs");
+    if (disclosure) disclosure.open = true;
+    destination.scrollIntoView();
   }, [target, product]);
   const pending = jobs.some(({ state }) => state === "queued" || state === "running");
   useEffect(() => {
@@ -190,7 +225,16 @@ export default function ReleaseNotesPage() {
           <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t.search}
             placeholder={t.search} className="w-full rounded-md border border-input bg-background px-3 py-2 sm:w-56" />
         </div>
-        {failed.length > 0 && <a className="block rounded-lg border border-destructive p-4 font-medium" href="#indexing-jobs">{t.errors}</a>}
+        {failed.length > 0 && <section aria-labelledby="release-needs-action" className="rounded-lg border border-destructive bg-card p-4">
+          <h2 id="release-needs-action" className="font-semibold">{t.errors}</h2>
+          <ul className="mt-2 space-y-1">
+            {failed.map((job) => <li key={jobId(job)}>
+              <Link className="inline-flex flex-wrap items-center gap-2 text-sm underline" to={{ search: location.search, hash: `#${jobId(job)}` }}>
+                <JobTitle job={job} lang={lang} />
+              </Link>
+            </li>)}
+          </ul>
+        </section>}
         {shown.length === 0 && <Card><CardContent className="py-8 text-center text-muted-foreground">{busy || pending ? t.checking : t.empty}</CardContent></Card>}
         {shown.map((release, index) => (
           <section key={`${release.repo}/${release.tag}/${release.product}`}
@@ -198,12 +242,13 @@ export default function ReleaseNotesPage() {
             <Card>
               <CardHeader>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <CardTitle>{t[release.product]} <bdi dir="ltr">
-                    <Link to={`${withLang(`/release-notes?product=${release.product}&release=${release.tag}`, lang)}#${release.tag}`}>
-                      {release.tag}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <CardTitle>{t[release.product]}</CardTitle>
+                    <Link className="rounded-md hover:underline" to={`${withLang(`/release-notes?product=${release.product}&release=${release.tag}`, lang)}#${release.tag}`}>
+                      <VersionChip tag={release.tag} />
                     </Link>
-                  </bdi></CardTitle>
-                  <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium">{t.status[release.status]}</span>
+                  </div>
+                  <span className={badgeClass}>{t.status[release.status]}</span>
                 </div>
                 <div className="text-sm text-muted-foreground"><AdminTime value={release.publishedAt} lang={lang} /></div>
               </CardHeader>
@@ -232,20 +277,31 @@ export default function ReleaseNotesPage() {
         <details id="indexing-jobs" open={failed.length > 0 || undefined} className="rounded-lg border border-border p-4">
           <summary className="cursor-pointer font-medium">{t.jobs}</summary>
           {jobs.map((job) => (
-            <div key={`${job.repo}/${job.tag}`} className="mt-3 space-y-2 border-t border-border pt-3">
-              <div className="flex flex-wrap justify-between gap-2">
-                <bdi dir="ltr">{job.repo} {job.tag}</bdi>
-                <span>{t.job[job.state as keyof typeof t.job]}</span>
+            <article key={jobId(job)} id={jobId(job)} className="mt-3 scroll-mt-[calc(5rem+var(--aun-update-height,0px))] space-y-2 border-t border-border pt-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2 font-medium">
+                  <JobTitle job={job} lang={lang} />
+                  <span className={`${badgeClass}${job.state === "dead" ? " border-destructive text-[var(--color-destructive-text)]" : ""}`}>{t.job[job.state as keyof typeof t.job]}</span>
+                </div>
                 {job.state === "dead" && <fetcher.Form method="post" action={withLang("/release-notes", lang)}>
                   <input type="hidden" name="repo" value={job.repo} />
                   <input type="hidden" name="tag" value={job.tag} />
                   <Button size="sm" name="intent" value="retry" disabled={busy}>{t.retry}</Button>
                 </fetcher.Form>}
               </div>
+              <p className="text-sm">{jobReason(job, t)}</p>
+              <dl className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
+                <div className="flex items-baseline gap-2"><dt>{t.attempts}</dt><dd>{formatNumber(job.attempts, lang)}</dd></div>
+                <div className="flex flex-wrap items-baseline gap-2"><dt>{t.retryTime}</dt>
+                  <dd>{job.state === "queued" && job.attempts > 0
+                    ? <AdminTime value={job.available_at} lang={lang} />
+                    : job.state === "dead" ? t.manualRetry : t.noRetry}</dd>
+                </div>
+              </dl>
               {job.logs && <details><summary className="cursor-pointer text-sm">{t.logs}</summary>
                 <pre dir="ltr" lang="en" className="whitespace-pre-wrap break-all text-left text-xs">{job.logs}</pre>
               </details>}
-            </div>
+            </article>
           ))}
         </details>
         <Link className="text-sm underline" to={withLang("/security", lang)}>{t.security}</Link>
