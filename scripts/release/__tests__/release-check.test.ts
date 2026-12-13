@@ -80,11 +80,12 @@ describe('wiring', () => {
 		expect(read(file).match(/^export default .+$/gm)).toEqual([expect.stringMatching(/^export default releaseCheckedWorker\(noIndexWorker\(withVersionUpdate\("(?:auth|profile|admin)", worker\)\)\);$/)]);
 	});
 	it.each([
+		['apps/auth/wrangler.qa.json', (c: Config) => [c]],
 		['apps/auth/wrangler.json', (c: Config) => [c.env!.production, c.env!.stage]],
 		['apps/profile/wrangler.json', (c: Config) => [c, c.env!.stage]],
 		// The admin's build config is the top level; stage is derived from it (admin-config.ts)
 		['apps/admin/wrangler.json', (c: Config) => [c, c.env!.stage]],
-	] as const)('%s binds the version on production and stage', (file, blocks) => {
+	] as const)('%s binds the worker version', (file, blocks) => {
 		for (const block of blocks(parseJsonc(read(file)) as Config)) expect(block.version_metadata).toEqual({ binding: 'CF_VERSION_METADATA' });
 	});
 });

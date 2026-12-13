@@ -25,7 +25,7 @@ const css = `
   padding: .5rem 1rem; border-bottom: 1px solid var(--color-border, GrayText);
   background: var(--color-background, var(--fanous-color-background, Canvas));
   color: var(--color-foreground, var(--fanous-color-text-primary, CanvasText));
-  font-size: .875rem; line-height: 1.25rem; font-weight: 500;
+  font-family: var(--font-sans, system-ui, sans-serif); font-size: .875rem; line-height: 1.25rem; font-weight: 500;
 }
 [data-aun-version-bar] > div { display: flex; flex-wrap: wrap; gap: .25rem; }
 [data-aun-version-bar] button, [data-aun-version-bar] a, [data-aun-reload-confirm] button {

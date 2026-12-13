@@ -29,11 +29,11 @@ import { swatchesOf } from "../app/lib/theme-builder";
 
 export type PageName =
   | "invites" | "deleted" | "users" | "passkeys" | "audit" | "sessions" | "clients"
-  | "dashboard" | "roles" | "role" | "moderation" | "moderation-request" | "themes" | "theme" | "security" | "signing-keys" | "account-events" | "account-events-delivered" | "account-events-empty" | "release-notes" | "release-notes-empty";
+  | "dashboard" | "roles" | "role" | "moderation" | "moderation-request" | "themes" | "theme" | "security" | "signing-keys" | "account-events" | "account-events-delivered" | "account-events-empty" | "release-notes" | "release-notes-empty" | "release-notes-loading";
 
 /** Every page's path in the admin (with ?lang= added by the server). */
 export const PAGE_PATHS: Record<PageName, string> = {
-  "release-notes": "/release-notes", "release-notes-empty": "/release-notes",
+  "release-notes": "/release-notes", "release-notes-empty": "/release-notes", "release-notes-loading": "/release-notes",
   invites: "/invites", deleted: "/deleted", users: "/users", passkeys: "/users/u-10/passkeys", audit: "/audit", sessions: "/sessions", clients: "/clients",
   dashboard: "/", roles: "/roles", role: "/roles/r-2", moderation: "/moderation", "moderation-request": "/moderation/mr-1",
   themes: "/themes", theme: "/themes/fawanees", security: "/security", "signing-keys": "/signing-keys", "account-events": "/account-events", "account-events-delivered": "/account-events", "account-events-empty": "/account-events",
@@ -42,6 +42,7 @@ export const PAGE_PATHS: Record<PageName, string> = {
 const PAGES = {
   "release-notes": { path: "release-notes", Component: ReleaseNotes },
   "release-notes-empty": { path: "release-notes", Component: ReleaseNotes },
+  "release-notes-loading": { path: "release-notes", Component: ReleaseNotes },
   invites: { path: "invites", Component: Invites },
   deleted: { path: "deleted", Component: RecentlyDeleted },
   users: { path: "users", Component: Users },
@@ -387,6 +388,10 @@ Object.assign(FIXTURES, {
     ],
   },
   "release-notes-empty": { user: ADMIN, authServerUrl: "", releases: [], jobs: [] },
+  "release-notes-loading": {
+    user: ADMIN, authServerUrl: "", releases: [],
+    jobs: [{ repo: "AlUmmahNowAuth", tag: "@feed", state: "running", logs: "" }],
+  },
   "account-events-empty": {
     user: ADMIN, authServerUrl: "", passkeyGraceUntil: undefined, loadError: undefined, status: "failed", client: undefined, before: undefined, names: {},
     view: { clients: [], status: "failed", next: null, countLimit: 1000, deliveries: [] },
