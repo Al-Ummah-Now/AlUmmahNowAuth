@@ -1,0 +1,2522 @@
+{
+  "AlUmmahNowAuth": {
+    "v2026.12.08": {
+      "summary": {
+        "en": "Sign in to a specific service from the command line.",
+        "ar": "يمكنك تسجيل الدخول إلى خدمة محددة من سطر الأوامر."
+      },
+      "highlights": [
+        {
+          "en": "The browser approval carries through to the service you requested.",
+          "ar": "تسري موافقتك في المتصفح على الخدمة التي طلبتها.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/614",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.07.6...99a1f0036b6fefce367c57dd7bb3b7e07551e7d1"
+      ]
+    },
+    "v2026.12.07.6": {
+      "summary": {
+        "en": "Sign-in email delivery is checked before an update goes live.",
+        "ar": "يُفحص إرسال رسائل تسجيل الدخول قبل نشر التحديث."
+      },
+      "highlights": [
+        {
+          "en": "The release check distinguishes a mail provider configuration error from a problem with the recipient address.",
+          "ar": "يميّز فحص الإصدار بين خطأ إعداد خدمة البريد ومشكلة في عنوان المستلم.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/613",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.07.5...f992a2421b3becd1bd2de20a7c38d9c7e92f3705"
+      ]
+    },
+    "v2026.12.07.5": {
+      "summary": {
+        "en": "Signing out from a native app takes you straight back to the app.",
+        "ar": "يعيدك تسجيل الخروج من تطبيق الجهاز إليه مباشرةً."
+      },
+      "highlights": [
+        {
+          "en": "The app handles confirmation, so the browser does not ask you to confirm again.",
+          "ar": "يتولى التطبيق طلب التأكيد، فلا يطلبه المتصفح مرة أخرى.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/612",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.07.4...3621b85ee221c467c6331bdf79c5f0b8a5497a5e"
+      ]
+    },
+    "v2026.12.07.4": {
+      "summary": {
+        "en": "The development tools used to build and test this release were updated.",
+        "ar": "حُدّثت أدوات تطوير هذا الإصدار واختباره."
+      },
+      "highlights": [
+        {
+          "en": "The changes are confined to development dependencies.",
+          "ar": "تقتصر التغييرات على حزم التطوير.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/607",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.07.3...b2267192a08f47a95ac402252848888edc48df79"
+      ]
+    },
+    "v2026.12.07.3": {
+      "summary": {
+        "en": "The account controls look more consistent across account pages.",
+        "ar": "أصبحت عناصر التحكم في الحساب أكثر اتساقًا بين الصفحات."
+      },
+      "highlights": [
+        {
+          "en": "Accounts Admin can load role totals without recounting every grant each time.",
+          "ar": "تعرض إدارة الحسابات إجمالي الأدوار دون إعادة عدّ كل صلاحية في كل مرة.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/483",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/611",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.07.2...539347d7caad1e399a7e0fd80f17c2e669dc3e33"
+      ]
+    },
+    "v2026.12.07.2": {
+      "summary": {
+        "en": "This release updates the packages used by the account service and its automated review workflow.",
+        "ar": "يحدّث هذا الإصدار الحزم التي تستخدمها خدمة الحسابات وسير المراجعة الآلي."
+      },
+      "highlights": [
+        {
+          "en": "The publishing workflow uses the updated review action.",
+          "ar": "يستخدم سير النشر أداة المراجعة المحدّثة.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/608",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/606",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.07...f8717fd8188ad5544ace124d317f045257df7273"
+      ]
+    },
+    "v2026.12.07": {
+      "summary": {
+        "en": "This release refreshes dependencies used by the account service.",
+        "ar": "يحدّث هذا الإصدار الحزم التي تعتمد عليها خدمة الحسابات."
+      },
+      "highlights": [
+        {
+          "en": "The updates cover packages pulled in by other dependencies.",
+          "ar": "تشمل التحديثات حزمًا تستدعيها الحزم الأخرى.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/609",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.06.4...39a38771e659ddae26604ce14ced4c1b99927ef9"
+      ]
+    },
+    "v2026.12.06.4": {
+      "summary": {
+        "en": "The test environment can apply its latest database changes.",
+        "ar": "تستطيع بيئة الاختبار تطبيق أحدث تغييرات قاعدة البيانات."
+      },
+      "highlights": [
+        {
+          "en": "The release also refreshes development tools used to verify updates.",
+          "ar": "يحدّث الإصدار كذلك أدوات التطوير المستخدمة للتحقق من التحديثات.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/605",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/569",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.06.3...76eda7005c8229e361eb4c6713343cf415e0fe90"
+      ]
+    },
+    "v2026.12.06.3": {
+      "summary": {
+        "en": "The test sign-in client now returns only to the current test site.",
+        "ar": "يعيد عميل تسجيل الدخول في الاختبار المستخدم إلى موقع الاختبار الحالي فقط."
+      },
+      "highlights": [
+        {
+          "en": "Old addresses for theme demos were removed from the test client.",
+          "ar": "أُزيلت عناوين عروض السمات القديمة من عميل الاختبار.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/604",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.06.2...c56fbb20ad30dcd5f1be7ce5dfd1760375586ad5"
+      ]
+    },
+    "v2026.12.06.2": {
+      "summary": {
+        "en": "The assistant connection check can open an account sign-in in the browser.",
+        "ar": "يمكن لفحص اتصال المساعد فتح تسجيل الدخول إلى الحساب في المتصفح."
+      },
+      "highlights": [
+        {
+          "en": "The browser signs you in as part of checking the connection.",
+          "ar": "يسجّل المتصفح دخولك ضمن خطوات التحقق من الاتصال.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/585",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.06...afa381275c574319d0f47c35c620157b47350c3f"
+      ]
+    },
+    "v2026.12.06": {
+      "summary": {
+        "en": "See which apps and assistants can access your account from Profile.",
+        "ar": "يمكنك معرفة التطبيقات والمساعدين الذين يستطيعون الوصول إلى حسابك من الملف الشخصي."
+      },
+      "highlights": [
+        {
+          "en": "You can remove access for a connection you no longer use.",
+          "ar": "يمكنك إلغاء وصول أي اتصال لم تعد تستخدمه.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/584",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.05.2...618cbec9f39900f64d5640e5ad52792d39676d77"
+      ]
+    },
+    "v2026.12.05.2": {
+      "summary": {
+        "en": "Profile pages can use more of the selected theme.",
+        "ar": "يمكن لصفحات الملف الشخصي استخدام مزيد من إعدادات السمة المختارة."
+      },
+      "highlights": [
+        {
+          "en": "The page font, title, buttons and welcome message can be styled separately.",
+          "ar": "يمكن تنسيق خط الصفحة وعنوانها وأزرارها ورسالة الترحيب كلًّا على حدة.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/603",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.05...410eff9c72399c8df87a22657f2829cd852da1e4"
+      ]
+    },
+    "v2026.12.05": {
+      "summary": {
+        "en": "Account deployments now use a dedicated hosting account.",
+        "ar": "تستخدم عمليات نشر الحسابات الآن حساب استضافة مخصصًا."
+      },
+      "highlights": [
+        {
+          "en": "The change applies to the production deployment destinations.",
+          "ar": "يشمل التغيير وجهات النشر في بيئة الإنتاج.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/564",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.04.5...931c1f6b74b6ed40d5eef412921bc36598c72d6c"
+      ]
+    },
+    "v2026.12.04.5": {
+      "summary": {
+        "en": "Account event delivery now works with each deployment’s queue names.",
+        "ar": "يعمل إرسال أحداث الحساب الآن مع أسماء قوائم الانتظار الخاصة بكل بيئة نشر."
+      },
+      "highlights": [
+        {
+          "en": "Events are sent through the queue configured for that deployment.",
+          "ar": "تُرسل الأحداث عبر قائمة الانتظار المخصصة لبيئة النشر المعنية.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/602",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.04.4...0751163720aa56d1f8271eec46f56d7c8a1398e2"
+      ]
+    },
+    "v2026.12.04.4": {
+      "summary": {
+        "en": "Branded deployments serve their own logo and browser icon.",
+        "ar": "تعرض البيئات ذات الهوية المخصصة شعارها وأيقونة المتصفح الخاصة بها."
+      },
+      "highlights": [
+        {
+          "en": "Service health checks also use the deployment’s configured error reporting address.",
+          "ar": "تستخدم فحوص سلامة الخدمة أيضًا عنوان الإبلاغ عن الأخطاء المحدد لبيئة النشر.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/601",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.04.3...8e128ca797a591967442f61c121b7ab9ff9d223d"
+      ]
+    },
+    "v2026.12.04.3": {
+      "summary": {
+        "en": "Sign-in, Profile and Accounts Admin show the configured service name in their headers.",
+        "ar": "تعرض صفحات تسجيل الدخول والملف الشخصي وإدارة الحسابات اسم الخدمة المحدد في رؤوسها."
+      },
+      "highlights": [
+        {
+          "en": "The three headers use the same source for the name.",
+          "ar": "تستخدم الرؤوس الثلاثة المصدر نفسه للاسم.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/600",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.04.2...30209c7b6f124b2bd73145ceb6b8ebd013ee368f"
+      ]
+    },
+    "v2026.12.04.2": {
+      "summary": {
+        "en": "Separate deployments can use their own addresses, account configuration and themes.",
+        "ar": "يمكن لكل بيئة نشر استخدام عناوين وإعدادات حسابات وسمات خاصة بها."
+      },
+      "highlights": [
+        {
+          "en": "Services that are not configured for a deployment can be left out.",
+          "ar": "يمكن استبعاد الخدمات التي لم تُعدّ لبيئة النشر.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/596",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/597",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/598",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/599",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.04...845b4aa3b4804465cbbbd12bf3b4a0f2462086d3"
+      ]
+    },
+    "v2026.12.04": {
+      "summary": {
+        "en": "Account pages and email can use the name and look chosen for the deployment.",
+        "ar": "يمكن لصفحات الحسابات ورسائلها استخدام الاسم والمظهر المختارين لبيئة النشر."
+      },
+      "highlights": [
+        {
+          "en": "The brand setting controls the theme, email logo and site link.",
+          "ar": "تتحكم إعدادات الهوية في السمة وشعار البريد ورابط الموقع.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/591",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/594",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/592",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/593",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/595",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.03.15...87c2bc90e5948aa81ef6e7c29ee10ff3e8caec0d"
+      ]
+    },
+    "v2026.12.03.9": {
+      "summary": {
+        "en": "Admins can translate client names and theme text from the editing screen.",
+        "ar": "يمكن للمشرفين ترجمة أسماء العملاء ونصوص السمات من شاشة التحرير."
+      },
+      "highlights": [
+        {
+          "en": "The editor can fill in missing translations.",
+          "ar": "يمكن للمحرر استكمال الترجمات الناقصة.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/428",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.03.8...aff3b8c5ad6577cf4be97146c34e50aa7412d08d"
+      ]
+    },
+    "v2026.12.03.8": {
+      "summary": {
+        "en": "Theme tests now fill in the name in both supported languages.",
+        "ar": "تملأ اختبارات السمات الآن الاسم باللغتين المدعومتين."
+      },
+      "highlights": [
+        {
+          "en": "The automated flow checks the localized name fields.",
+          "ar": "يتحقق الاختبار الآلي من حقول الاسم المترجم.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/586",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.03.7...2c054bc58f961e8c5b8e31c7ba26c75b50da4c37"
+      ]
+    },
+    "v2026.12.03.7": {
+      "summary": {
+        "en": "Admins enter both English and Arabic when naming clients or editing theme text.",
+        "ar": "يدخل المشرفون النص بالإنجليزية والعربية عند تسمية العملاء أو تعديل نص السمة."
+      },
+      "highlights": [
+        {
+          "en": "The editor checks that both language fields are filled in.",
+          "ar": "يتحقق المحرر من ملء حقلي اللغة.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/425",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.03.6...f5870513e9e041d8a5d72a803d8764916af9a1c0"
+      ]
+    },
+    "v2026.12.03.6": {
+      "summary": {
+        "en": "Operators can rotate a client credential in the managed secrets store.",
+        "ar": "يمكن للمشغّلين تبديل بيانات اعتماد العميل في مخزن الأسرار المُدار."
+      },
+      "highlights": [
+        {
+          "en": "The deployment command supports a stored secret as its destination.",
+          "ar": "يدعم أمر النشر استخدام المخزن وجهةً لبيانات الاعتماد.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/582",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.03.5...64655e60e0471b97e56975476f1c55cbc880faae"
+      ]
+    },
+    "v2026.12.03.5": {
+      "summary": {
+        "en": "Theme verification isolates the Lantern and Fawanees previews.",
+        "ar": "تفصل اختبارات السمات بين معاينتي الفانوس والفوانيس."
+      },
+      "highlights": [
+        {
+          "en": "A preview pinned to one theme no longer affects the other test.",
+          "ar": "لم تعد المعاينة المثبتة على سمة تؤثر في اختبار السمة الأخرى.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/579",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.03.4...a3191581e74c38425ff4f6b65542272b4eb251f7"
+      ]
+    },
+    "v2026.12.03.4": {
+      "summary": {
+        "en": "Theme tests track background illustration requests separately for each page.",
+        "ar": "تتتبّع اختبارات السمات طلبات رسوم الخلفية لكل صفحة على حدة."
+      },
+      "highlights": [
+        {
+          "en": "One preview cannot satisfy the image check for another page.",
+          "ar": "لا تجتاز معاينةٌ فحص صور صفحة أخرى بدلًا منها.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/578",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.03.3...90693ac894c871739bafc15b7bfb8e34a73ba510"
+      ]
+    },
+    "v2026.12.03.3": {
+      "summary": {
+        "en": "The theme test server now serves the Fawanees street illustration.",
+        "ar": "يقدّم خادم الاختبار الآن رسوم شارع الفوانيس."
+      },
+      "highlights": [
+        {
+          "en": "The browser can test the illustrated background with its actual assets.",
+          "ar": "يمكن للمتصفح اختبار الخلفية المرسومة باستخدام ملفاتها الفعلية.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/577",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.03.2...e1dd55002a515455a395b65102ccbfd30561873f"
+      ]
+    },
+    "v2026.12.03.2": {
+      "summary": {
+        "en": "Sign-in errors now use the same page design as other account errors.",
+        "ar": "تستخدم أخطاء تسجيل الدخول الآن تصميم صفحات أخطاء الحسابات الأخرى."
+      },
+      "highlights": [
+        {
+          "en": "Error screens follow the shared account page layout.",
+          "ar": "تتبع شاشات الخطأ تخطيط صفحات الحسابات المشترك.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/443",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.03...95ea4553dd675026cdaba3eef0775977d0e9bbf0"
+      ]
+    },
+    "v2026.12.03.15": {
+      "summary": {
+        "en": "Assistant access was enabled for testing while production access stayed off.",
+        "ar": "فُعّل وصول المساعدين في بيئات الاختبار وظل متوقفًا في الإنتاج."
+      },
+      "highlights": [
+        {
+          "en": "The testing and staging environments can exercise the connection flow.",
+          "ar": "تستطيع بيئتا الاختبار والتجهيز تجربة خطوات الاتصال.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/590",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.03.14...991031ca8a467dc3705c399f2e53b27739f28bc4"
+      ]
+    },
+    "v2026.12.03.14": {
+      "summary": {
+        "en": "Staff who need a passkey are guided through three clear steps.",
+        "ar": "يرى الموظفون الذين يحتاجون إلى مفتاح مرور ثلاث خطوات واضحة."
+      },
+      "highlights": [
+        {
+          "en": "The release also adds a credential rotation option for clients that only exchange tokens.",
+          "ar": "يضيف الإصدار أيضًا خيارًا لتبديل بيانات الاعتماد لدى العملاء المخصصين لتبادل الرموز.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/381",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/589",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.03.13...24b8a6e11d172189b492e390c6f7ed02419605ad"
+      ]
+    },
+    "v2026.12.03.13": {
+      "summary": {
+        "en": "The assistant gateway can be registered as an account client.",
+        "ar": "يمكن تسجيل بوابة المساعدين بصفتها عميلًا لخدمة الحسابات."
+      },
+      "highlights": [
+        {
+          "en": "The registration prepares the gateway to exchange access tokens.",
+          "ar": "يُهيئ التسجيل البوابة لتبادل رموز الوصول.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/581",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.03.12...99ce294a9836f8fc0b370380fe9a91c045001ed2"
+      ]
+    },
+    "v2026.12.03.12": {
+      "summary": {
+        "en": "Browser verification has a bounded setup step and can retry installation.",
+        "ar": "تعمل تهيئة اختبار المتصفح ضمن مهلة محددة ويمكن إعادة محاولة التثبيت."
+      },
+      "highlights": [
+        {
+          "en": "The Arabic rendering check uses the retried installer.",
+          "ar": "يستخدم فحص العرض بالعربية أداة التثبيت التي تدعم إعادة المحاولة.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/588",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.03.11...57f8d95f8db06be8211a662e09c17d24abe51155"
+      ]
+    },
+    "v2026.12.03.11": {
+      "summary": {
+        "en": "Text on filled sign-in buttons stays readable across themes.",
+        "ar": "يبقى نص أزرار تسجيل الدخول الملوّنة مقروءًا عبر السمات."
+      },
+      "highlights": [
+        {
+          "en": "The labels use the colour intended for text on the button background.",
+          "ar": "تستخدم التسميات اللون المخصص للنص فوق خلفية الزر.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/572",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.03.10...e76117cc40202311d1c090ff9f7b197ce4ff12cc"
+      ]
+    },
+    "v2026.12.03.10": {
+      "summary": {
+        "en": "The command-line tool and assistants can use the first phase of account sign-in.",
+        "ar": "تستطيع أداة سطر الأوامر والمساعدات استخدام المرحلة الأولى من تسجيل الدخول."
+      },
+      "highlights": [
+        {
+          "en": "The new flow provides an account sign-in path for assistants.",
+          "ar": "توفّر الخطوات الجديدة مسارًا لتسجيل دخول المساعدين إلى الحساب.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/576",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.03.9...17bae09b20c3f36f5fd8833c37cd91c401f5693b"
+      ]
+    },
+    "v2026.12.03": {
+      "summary": {
+        "en": "Connected services can check whether a client’s access has been revoked.",
+        "ar": "يمكن للخدمات المتصلة التحقق مما إذا أُلغي وصول أحد العملاء."
+      },
+      "highlights": [
+        {
+          "en": "Revocation information is shared with the services enforcing it.",
+          "ar": "تُشارك معلومات إلغاء الوصول مع الخدمات التي تطبّقه.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/575",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.02.4...86c0774e28593565e3482a40286d26aac6215018"
+      ]
+    },
+    "v2026.12.02.4": {
+      "summary": {
+        "en": "An automated test checks that sign-in errors reach the admin error list.",
+        "ar": "يتحقق اختبار آلي من وصول أخطاء تسجيل الدخول إلى قائمة الأخطاء في الإدارة."
+      },
+      "highlights": [
+        {
+          "en": "It verifies the reporting path from the account service to the admin screen.",
+          "ar": "يفحص الاختبار مسار الإبلاغ من خدمة الحسابات إلى شاشة الإدارة.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/350",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.02.3...df52d5eb6377480174f34f512dbb327e3c0f8ef5"
+      ]
+    },
+    "v2026.12.02.3": {
+      "summary": {
+        "en": "Accounts Admin reads roles and switches accounts correctly.",
+        "ar": "تقرأ إدارة الحسابات الأدوار وتبدّل بين الحسابات على النحو الصحيح."
+      },
+      "highlights": [
+        {
+          "en": "The update also refreshes packages used by the service and its review workflow.",
+          "ar": "يحدّث الإصدار كذلك الحزم المستخدمة في الخدمة وسير المراجعة.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/573",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/488",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/574",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.02.2...f2b326f20c7b19f4fb05fe406380812c1da90a23"
+      ]
+    },
+    "v2026.12.02.2": {
+      "summary": {
+        "en": "Scheduled secret checks pause during planned maintenance.",
+        "ar": "تتوقف الفحوص المجدولة للأسرار أثناء الصيانة المخططة."
+      },
+      "highlights": [
+        {
+          "en": "The checks use the maintenance status before starting.",
+          "ar": "تتحقق الفحوص من حالة الصيانة قبل البدء.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/571",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.02...d7ea669f71d7a02d531571e5ca674743f2775e72"
+      ]
+    },
+    "v2026.12.02": {
+      "summary": {
+        "en": "Scheduled account cleanup and revocation respect the maintenance pause.",
+        "ar": "تحترم عمليات تنظيف الحسابات المجدولة وإلغاء الوصول فترة إيقاف الكتابة للصيانة."
+      },
+      "highlights": [
+        {
+          "en": "Background workers also stop writing while that pause is active.",
+          "ar": "تتوقف المهام الخلفية أيضًا عن الكتابة أثناء الإيقاف.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/570",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.01.2...13e33cef4d65b009310e02309e85ac07fb69e201"
+      ]
+    },
+    "v2026.12.01.2": {
+      "summary": {
+        "en": "The account service updates its sign-in library to improve how it shares verification keys.",
+        "ar": "تحدّث خدمة الحسابات مكتبة تسجيل الدخول لتحسين مشاركة مفاتيح التحقق."
+      },
+      "highlights": [
+        {
+          "en": "Concurrent requests can reuse available keys without relying on another request’s unfinished work.",
+          "ar": "يمكن للطلبات المتزامنة إعادة استخدام المفاتيح المتاحة دون الاعتماد على عمل غير مكتمل لطلب آخر.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/568",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.01...0afa07fb155dd1c45158d466880f518982cc97b3"
+      ]
+    },
+    "v2026.12.01": {
+      "summary": {
+        "en": "A previous request can no longer interrupt the return to Profile after sign-in.",
+        "ar": "لم يعد بإمكان طلب سابق تعطيل العودة إلى الملف الشخصي بعد تسجيل الدخول."
+      },
+      "highlights": [
+        {
+          "en": "A finished request cannot leave Profile waiting for its key lookup.",
+          "ar": "لا يترك الطلب المنتهي الملف الشخصي ينتظر البحث عن مفتاحه.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/567",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.29.3...532fcf31cdb9d8a33476d1b98bf37ce8da94008d"
+      ]
+    },
+    "v2026.11.29.3": {
+      "summary": {
+        "en": "Renewing account access requires fewer database calls.",
+        "ar": "يتطلب تجديد الوصول إلى الحساب عددًا أقل من الاستعلامات إلى قاعدة البيانات."
+      },
+      "highlights": [
+        {
+          "en": "The service removes two separate lookups from a renewal.",
+          "ar": "تزيل الخدمة استعلامين منفصلين من عملية التجديد.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/563",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.29.2...f4db42219a14466e337d9e544ed6f98211069028"
+      ]
+    },
+    "v2026.11.29.2": {
+      "summary": {
+        "en": "Apps can get account tokens without waiting for the sign-in page to be set up.",
+        "ar": "يمكن للتطبيقات الحصول على رموز الحساب دون انتظار إعداد صفحة تسجيل الدخول."
+      },
+      "highlights": [
+        {
+          "en": "Requests that do not display a page skip the page setup.",
+          "ar": "تتجاوز الطلبات التي لا تعرض صفحةً خطوة إعدادها.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/562",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.29...0d2eae2b8b1d294204293b41180412e01340a1d9"
+      ]
+    },
+    "v2026.11.29": {
+      "summary": {
+        "en": "Sign-in and Profile respect planned maintenance settings.",
+        "ar": "تلتزم صفحتا تسجيل الدخول والملف الشخصي بإعدادات الصيانة المخططة."
+      },
+      "highlights": [
+        {
+          "en": "The setting is checked in both services.",
+          "ar": "تتحقق الخدمتان من إعداد الصيانة.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/561",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.28.3...2d1345ca70a494aa8c5260423e1889ae70e993b5"
+      ]
+    },
+    "v2026.11.28.3": {
+      "summary": {
+        "en": "Choosing a passkey no longer uses up a password attempt.",
+        "ar": "لم يعد اختيار مفتاح المرور يستهلك محاولة لإدخال كلمة المرور."
+      },
+      "highlights": [
+        {
+          "en": "The password attempt is released when sign-in offers the passkey option.",
+          "ar": "تُعاد محاولة كلمة المرور إلى الرصيد عند عرض خيار مفتاح المرور.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/560",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.28.2...998d70296b546387494d9d68a47aeb716370859b"
+      ]
+    },
+    "v2026.11.28.2": {
+      "summary": {
+        "en": "This release applies security fixes from the sign-in library.",
+        "ar": "يطبّق هذا الإصدار إصلاحات أمنية من مكتبة تسجيل الدخول."
+      },
+      "highlights": [
+        {
+          "en": "The account service uses the updated library for sign-in.",
+          "ar": "تستخدم خدمة الحسابات المكتبة المحدّثة لتسجيل الدخول.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/559",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.28...380dbcd632543c5e8ab9d13d28c60b55b969f469"
+      ]
+    },
+    "v2026.11.28": {
+      "summary": {
+        "en": "This release improves protection for requests sent to the account service.",
+        "ar": "يعزّز هذا الإصدار حماية الطلبات المرسلة إلى خدمة الحسابات."
+      },
+      "highlights": [
+        {
+          "en": "The service checks incoming values more carefully.",
+          "ar": "تتحقق الخدمة من القيم الواردة بعناية أكبر.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/558",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.26.15...f6b7633c004696d3721e95caf9d1ed62ef4f067a"
+      ]
+    },
+    "v2026.11.26.15": {
+      "summary": {
+        "en": "The tools used to develop and check account changes were updated.",
+        "ar": "حُدّثت أدوات تطوير تغييرات الحسابات والتحقق منها."
+      },
+      "highlights": [
+        {
+          "en": "The package updates apply to the development environment.",
+          "ar": "تنطبق تحديثات الحزم على بيئة التطوير.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/556",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.26.14...11b38f923e690ff832ec6038bfee1b97b0baf42a"
+      ]
+    },
+    "v2026.11.26.9": {
+      "summary": {
+        "en": "The content management system can grant a dedicated editor role.",
+        "ar": "يمكن لنظام إدارة المحتوى منح دور مخصص لمحرري المحتوى."
+      },
+      "highlights": [
+        {
+          "en": "Editing access can be granted without assigning broader administrative permissions.",
+          "ar": "يمكن منح صلاحية التحرير دون إسناد صلاحيات إدارة أوسع.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/550",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.26.8...cacc1e3b3ecc521df46220a226ccad51c17c95b5"
+      ]
+    },
+    "v2026.11.26.8": {
+      "summary": {
+        "en": "Billing can be managed or viewed through separate account roles.",
+        "ar": "يمكن إدارة الفوترة أو الاطّلاع عليها عبر دورين منفصلين."
+      },
+      "highlights": [
+        {
+          "en": "Admins can grant read-only billing access where appropriate.",
+          "ar": "يمكن للمشرفين منح صلاحية الاطّلاع على الفوترة فقط عند الحاجة.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/549",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.26.7...b83beeb190535d255cac34897d9e1dc0b51837b7"
+      ]
+    },
+    "v2026.11.26.7": {
+      "summary": {
+        "en": "Removing a tenant uses the managed admin cleanup process.",
+        "ar": "يستخدم حذف بيئة حسابات مستقلة عملية التنظيف المُدارة في الإدارة."
+      },
+      "highlights": [
+        {
+          "en": "The removal follows the account cleanup workflow.",
+          "ar": "يتبع الحذف سير تنظيف الحسابات.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/548",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.26.6...6b8f598e30c97a0f1146345ea0f40d2ae4fe0b46"
+      ]
+    },
+    "v2026.11.26.6": {
+      "summary": {
+        "en": "Invitations and role editing work more clearly in Accounts Admin.",
+        "ar": "أصبحت الدعوات وتعديلات الأدوار أوضح في إدارة الحسابات."
+      },
+      "highlights": [
+        {
+          "en": "Client permissions and the text shown when sending an invitation were corrected.",
+          "ar": "صُححت صلاحيات العملاء والنصوص التي تظهر عند إرسال الدعوات.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/547",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.26.5...14cd2b815c1b21eb5a10b51f59cfcf5f395b8913"
+      ]
+    },
+    "v2026.11.26.5": {
+      "summary": {
+        "en": "Repeated attempts to request an email code create fewer duplicate audit entries.",
+        "ar": "تنشئ المحاولات المتكررة لطلب رمز بالبريد عددًا أقل من سجلات التدقيق المكررة."
+      },
+      "highlights": [
+        {
+          "en": "The service limits how often rate-limit events are recorded.",
+          "ar": "تحد الخدمة من تكرار تسجيل أحداث تجاوز حد الطلبات.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/546",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.26.4...5f559e5b42b78dab9d1078a52e1a33e2481f278c"
+      ]
+    },
+    "v2026.11.26.4": {
+      "summary": {
+        "en": "Staff test accounts can still sign in when passkeys are required.",
+        "ar": "تستطيع حسابات الموظفين الاختبارية تسجيل الدخول حتى عند اشتراط مفاتيح المرور."
+      },
+      "highlights": [
+        {
+          "en": "The change covers the testing and staging environments.",
+          "ar": "يشمل التغيير بيئتي الاختبار والتجهيز.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/545",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.26.3...94e5a43e98405a38f579cfaf2df39ea3ed3c5c9f"
+      ]
+    },
+    "v2026.11.26.3": {
+      "summary": {
+        "en": "Failed account notices can be retried more reliably.",
+        "ar": "أصبحت إعادة إرسال إشعارات الحساب الفاشلة أكثر موثوقية."
+      },
+      "highlights": [
+        {
+          "en": "The audit screen also loads pages of token activity more efficiently.",
+          "ar": "تعرض شاشة التدقيق صفحات نشاط الرموز بكفاءة أكبر أيضًا.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/544",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.26.2...35e16df3d2e82e3849571d647e58f6909b081f6f"
+      ]
+    },
+    "v2026.11.26.2": {
+      "summary": {
+        "en": "Audit counts and account activity load more efficiently.",
+        "ar": "يُعرض عدد أحداث التدقيق ونشاط الحساب بكفاءة أكبر."
+      },
+      "highlights": [
+        {
+          "en": "The user activity list continues from the last result when you move to another page.",
+          "ar": "تتابع قائمة نشاط المستخدم من آخر نتيجة عند الانتقال إلى صفحة أخرى.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/517",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.26...06c045d2b22ba99b48278ea69ba72d552b2dad90"
+      ]
+    },
+    "v2026.11.26.14": {
+      "summary": {
+        "en": "This release includes a security fix for account pages.",
+        "ar": "يتضمّن هذا الإصدار إصلاحًا أمنيًا لصفحات الحسابات."
+      },
+      "highlights": [
+        {
+          "en": "The fix applies to how page data is displayed.",
+          "ar": "يتعلق الإصلاح بطريقة عرض بيانات الصفحة.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/557",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.26.13...fab46ad7ea7a1b66f8763f4103c7d5e89df1f8b3"
+      ]
+    },
+    "v2026.11.26.13": {
+      "summary": {
+        "en": "Accounts Admin can reuse recently calculated totals.",
+        "ar": "يمكن لإدارة الحسابات إعادة استخدام الإجماليات المحسوبة مؤخرًا."
+      },
+      "highlights": [
+        {
+          "en": "The automated tests also limit how many workers run together.",
+          "ar": "تحد الاختبارات الآلية أيضًا من عدد المهام التي تعمل معًا.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/555",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/554",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.26.12...203482d99849b62a0e1bb3d832d5a801fc42f9bc"
+      ]
+    },
+    "v2026.11.26.12": {
+      "summary": {
+        "en": "Account pages can load the fonts configured for them.",
+        "ar": "يمكن لصفحات الحسابات تحميل الخطوط المحددة لها."
+      },
+      "highlights": [
+        {
+          "en": "The page policy now permits the configured analytics service as well.",
+          "ar": "تسمح سياسة الصفحة الآن بخدمة التحليلات المحددة أيضًا.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/553",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.26.11...a1fa67baab4921f932c1014926d6a014681a3eec"
+      ]
+    },
+    "v2026.11.26.11": {
+      "summary": {
+        "en": "Manage invitations directly in Accounts Admin.",
+        "ar": "يمكنك إدارة الدعوات مباشرةً في إدارة الحسابات."
+      },
+      "highlights": [
+        {
+          "en": "Invitations have their own administration screen.",
+          "ar": "للدعوات شاشة إدارة مخصصة.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/552",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.26.10...f394f4ab7f3e22af5b3afb4facf03c48dde5541a"
+      ]
+    },
+    "v2026.11.26.10": {
+      "summary": {
+        "en": "Sign-in explains in your language when too many password codes have been requested.",
+        "ar": "يوضح تسجيل الدخول بلغتك متى تجاوزت الحد المسموح لطلبات رموز كلمة المرور."
+      },
+      "highlights": [
+        {
+          "en": "The message applies when code requests are temporarily limited.",
+          "ar": "تظهر الرسالة عند تقييد طلبات الرموز مؤقتًا.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/551",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.26.9...f7922f136c6905199a0dd38883d7b1f0b741a392"
+      ]
+    },
+    "v2026.11.26": {
+      "summary": {
+        "en": "Account deletion removes identifying information from audit records in controlled batches.",
+        "ar": "يُزيل حذف الحساب المعلومات التي تحدد هوية صاحبه من سجلات التدقيق على دفعات مضبوطة."
+      },
+      "highlights": [
+        {
+          "en": "Repeated token and password failures also create fewer audit entries.",
+          "ar": "تنشئ حالات فشل الرموز وكلمات المرور المتكررة سجلات تدقيق أقل أيضًا.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/519",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/543",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.25.6...df2e44335284f5f49a1315522858f0aa6aec7af7"
+      ]
+    },
+    "v2026.11.25.6": {
+      "summary": {
+        "en": "Release checks confirm the new account version before it serves traffic.",
+        "ar": "تتحقق فحوص الإصدار من النسخة الجديدة لخدمة الحسابات قبل توجيه الطلبات إليها."
+      },
+      "highlights": [
+        {
+          "en": "The check distinguishes a response from the new version from one sent by the old version.",
+          "ar": "يميّز الفحص بين رد النسخة الجديدة ورد النسخة السابقة.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/542",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.25.5...f35aaea5e1c504bf122597df7df88320d96d2cea"
+      ]
+    },
+    "v2026.11.25.5": {
+      "summary": {
+        "en": "Account updates must answer consistently before receiving traffic.",
+        "ar": "يجب أن تستجيب تحديثات الحسابات باستمرار قبل توجيه الطلبات إليها."
+      },
+      "highlights": [
+        {
+          "en": "The release check waits for three successful responses in a row.",
+          "ar": "ينتظر فحص الإصدار ثلاثة ردود ناجحة متتالية.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/541",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.25.4...b328f86f8b98e5fc14546b18de5f5170ebcfbd8a"
+      ]
+    },
+    "v2026.11.25.4": {
+      "summary": {
+        "en": "An account deletion receipt lets you check what happened to your request.",
+        "ar": "يتيح لك إيصال حذف الحساب التحقق من مصير طلبك."
+      },
+      "highlights": [
+        {
+          "en": "The release check also waits for the new service version to answer.",
+          "ar": "ينتظر فحص الإصدار أيضًا استجابة النسخة الجديدة من الخدمة.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/538",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/540",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.25.3...d7cc983e0fd74091c07170b30b3c9a7e766e4482"
+      ]
+    },
+    "v2026.11.25.3": {
+      "summary": {
+        "en": "An unknown address in Accounts Admin no longer creates a misleading error report.",
+        "ar": "لم يعد العنوان غير المعروف في إدارة الحسابات ينشئ تقرير خطأ مضللًا."
+      },
+      "highlights": [
+        {
+          "en": "Missing pages are handled as missing pages.",
+          "ar": "تُعامل الصفحات غير الموجودة على هذا الأساس.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/539",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.25.2...07b5c61dc7532d3315fb95cf682979fff0bd70d0"
+      ]
+    },
+    "v2026.11.25.2": {
+      "summary": {
+        "en": "Passkey emails use the subject intended for the message.",
+        "ar": "تستخدم رسائل مفاتيح المرور عنوان الموضوع المخصص للرسالة."
+      },
+      "highlights": [
+        {
+          "en": "The subject is taken from the rendered email.",
+          "ar": "يُؤخذ عنوان الموضوع من الرسالة المُعدّة للإرسال.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/537",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.25...1320a8589f897707263be27736fa6080f8634807"
+      ]
+    },
+    "v2026.11.25": {
+      "summary": {
+        "en": "Text entered by users cannot change how surrounding email text is ordered.",
+        "ar": "لا يستطيع النص الذي يدخله المستخدمون تغيير ترتيب النص المحيط به في البريد."
+      },
+      "highlights": [
+        {
+          "en": "Account email removes hidden direction controls from user-entered text.",
+          "ar": "تزيل رسائل الحسابات علامات الاتجاه المخفية من النص الذي يدخله المستخدمون.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/536",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.24.11...324623586bfb54121a469b16c205ca6b4ab11a5b"
+      ]
+    },
+    "v2026.11.24.11": {
+      "summary": {
+        "en": "You can request account deletion from a dedicated Profile page.",
+        "ar": "يمكنك طلب حذف الحساب من صفحة مخصصة في الملف الشخصي."
+      },
+      "highlights": [
+        {
+          "en": "The page provides a web entry point for the request.",
+          "ar": "توفّر الصفحة نقطة بدء لتقديم الطلب عبر الويب.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/533",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.24.10...b0a12d86af3539e9e8bafb20b71588effb215a0c"
+      ]
+    },
+    "v2026.11.24.9": {
+      "summary": {
+        "en": "First-party apps can receive an age group when the account’s birth-date feature is enabled.",
+        "ar": "يمكن لتطبيقات الخدمة معرفة الفئة العمرية عند تفعيل ميزة تاريخ الميلاد للحساب."
+      },
+      "highlights": [
+        {
+          "en": "The account service does not send the age group while the feature is off.",
+          "ar": "لا ترسل خدمة الحسابات الفئة العمرية عندما تكون الميزة متوقفة.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/527",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.24.8...90afd726f432b09911b6ea983f964fccd41903a2"
+      ]
+    },
+    "v2026.11.24.8": {
+      "summary": {
+        "en": "Admins can inspect account event deliveries and retry failed ones when event delivery is enabled.",
+        "ar": "يمكن للمشرفين مراجعة إرسال أحداث الحساب وإعادة محاولة إرسال الأحداث الفاشلة عند تفعيل الإرسال."
+      },
+      "highlights": [
+        {
+          "en": "The event screen stays hidden while delivery is off.",
+          "ar": "تبقى شاشة الأحداث مخفية عندما يكون الإرسال متوقفًا.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/522",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/524",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.24.7...f9f8156a05d79d269e4f2d62595685a794c30721"
+      ]
+    },
+    "v2026.11.24.7": {
+      "summary": {
+        "en": "Accounts Admin uses a dedicated configuration for deployments to the test environment.",
+        "ar": "تستخدم إدارة الحسابات إعدادًا مخصصًا للنشر في بيئة الاختبار."
+      },
+      "highlights": [
+        {
+          "en": "This follows the same configuration approach as staging.",
+          "ar": "يتبع ذلك أسلوب الإعداد نفسه المستخدم في بيئة التجهيز.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/523",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.24.6...fd171c854f3b5017993383413ef7bd41a71475b6"
+      ]
+    },
+    "v2026.11.24.6": {
+      "summary": {
+        "en": "The account service can record deletion, restoration and permanent removal events when enabled.",
+        "ar": "تستطيع خدمة الحسابات تسجيل أحداث الحذف والاستعادة والإزالة الدائمة عند تفعيل الميزة."
+      },
+      "highlights": [
+        {
+          "en": "Event delivery starts disabled by default.",
+          "ar": "يظل إرسال الأحداث متوقفًا افتراضيًا.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/516",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/521",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.24.5...a2260160a0809a19ab55e33565574d4dd3a6f81b"
+      ]
+    },
+    "v2026.11.24.5": {
+      "summary": {
+        "en": "The account deployment can load the key used to protect private profile data.",
+        "ar": "يمكن لبيئة نشر الحسابات تحميل المفتاح المستخدم لحماية بيانات الملف الشخصي الخاصة."
+      },
+      "highlights": [
+        {
+          "en": "The key is supplied through the deployment configuration.",
+          "ar": "يُمرّر المفتاح من خلال إعدادات النشر.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/520",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.24.4...d137f15cc286f638bc0d695c6c04d5b4cc786eb7"
+      ]
+    },
+    "v2026.11.24.4": {
+      "summary": {
+        "en": "The account service prepares to store dates of birth in encrypted form.",
+        "ar": "تتهيأ خدمة الحسابات لتخزين تواريخ الميلاد بصورة مشفّرة."
+      },
+      "highlights": [
+        {
+          "en": "Date-of-birth collection remains disabled in this release.",
+          "ar": "يظل جمع تواريخ الميلاد متوقفًا في هذا الإصدار.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/518",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.24.3...7dc3a9da1f3a952a3c3790d926e7f67d311ecba6"
+      ]
+    },
+    "v2026.11.24.3": {
+      "summary": {
+        "en": "The account service can record events and verify their source when sending them to connected apps.",
+        "ar": "تستطيع خدمة الحسابات تسجيل الأحداث وإثبات مصدرها عند إرسالها إلى التطبيقات المتصلة."
+      },
+      "highlights": [
+        {
+          "en": "Event sending is disabled by default.",
+          "ar": "يظل إرسال الأحداث متوقفًا افتراضيًا.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/513",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.24.2...717e61a2ba970c57b839bd5bcfe9dfccda8af1e8"
+      ]
+    },
+    "v2026.11.24.2": {
+      "summary": {
+        "en": "Release checks guard compatibility with the previous account interface.",
+        "ar": "تحمي فحوص الإصدار التوافق مع الواجهة السابقة لخدمة الحسابات."
+      },
+      "highlights": [
+        {
+          "en": "Test account cleanup can remove several test accounts in parallel.",
+          "ar": "يمكن لتنظيف بيئة الاختبار إزالة عدة حسابات اختبارية بالتوازي.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/512",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/511",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.24...b4aea4e00b99b21aae066556042796401f2e55ec"
+      ]
+    },
+    "v2026.11.24.10": {
+      "summary": {
+        "en": "Apps can use separate return addresses for testing, staging and production sign-in.",
+        "ar": "يمكن للتطبيقات استخدام عناوين عودة منفصلة لتسجيل الدخول في بيئات الاختبار والتجهيز والإنتاج."
+      },
+      "highlights": [
+        {
+          "en": "The account service chooses the address configured for its environment.",
+          "ar": "تختار خدمة الحسابات العنوان المحدد لبيئتها.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/534",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.24.9...8d2b9016eb6a9f089b9d7bdb145caf9e175da5bf"
+      ]
+    },
+    "v2026.11.24": {
+      "summary": {
+        "en": "The account hub guide explains how account events are used.",
+        "ar": "يوضح دليل مركز الحسابات كيفية استخدام أحداث الحساب."
+      },
+      "highlights": [
+        {
+          "en": "It documents the connection between account events and the account hub.",
+          "ar": "يوثّق الدليل الصلة بين أحداث الحساب ومركز الحسابات.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/510",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.23.6...649774d77aa50c8dac814f08540db543fa8bb1fe"
+      ]
+    },
+    "v2026.11.23.6": {
+      "summary": {
+        "en": "Developers can find the account service’s documentation through service discovery.",
+        "ar": "يمكن للمطورين العثور على وثائق خدمة الحسابات عبر معلومات اكتشاف الخدمة."
+      },
+      "highlights": [
+        {
+          "en": "The service points integration authors to the developer reference.",
+          "ar": "توجّه الخدمة مؤلفي التكاملات إلى مرجع المطورين.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/508",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.23.5...bfdaa2cac9953535ee00b5be5020f5955cc57543"
+      ]
+    },
+    "v2026.11.23.5": {
+      "summary": {
+        "en": "The public account interface has a checked reference in English and Arabic.",
+        "ar": "تتوفر للواجهة العامة لخدمة الحسابات وثائق مُراجعة بالإنجليزية والعربية."
+      },
+      "highlights": [
+        {
+          "en": "The test environment also gains a way to clean up old run accounts.",
+          "ar": "تتوفر في بيئة الاختبار أيضًا طريقة لتنظيف الحسابات القديمة التي أنشأتها الاختبارات.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/504",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/498",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/503",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/501",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/505",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/506",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.23.4...b2ff35754369a86883df7a1b6a0a8d046fd8da91"
+      ]
+    },
+    "v2026.11.23.4": {
+      "summary": {
+        "en": "Automated audit tests now select the account that was searched for.",
+        "ar": "تختار اختبارات التدقيق الآلية الآن الحساب الذي جرى البحث عنه."
+      },
+      "highlights": [
+        {
+          "en": "The check no longer assumes the newest account is the right match.",
+          "ar": "لم يعد الفحص يفترض أن أحدث حساب هو النتيجة الصحيحة.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/502",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.23.3...e3ec9efd532313c7d0c3e46bad0af8afd45cb7be"
+      ]
+    },
+    "v2026.11.23.3": {
+      "summary": {
+        "en": "Theme editing identifies colour pickers and text fields separately again.",
+        "ar": "يميّز تحرير السمات مجددًا بين منتقي الألوان وحقول النص."
+      },
+      "highlights": [
+        {
+          "en": "The sign-in library also reports available features and invalid credentials more accurately.",
+          "ar": "تبلغ مكتبة تسجيل الدخول أيضًا عن الميزات المتاحة وبيانات الاعتماد غير الصالحة بدقة أكبر.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/492",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/496",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/494",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/495",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/500",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/497",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.23.2...f41629253e254267cc786a8f82e480372702669f"
+      ]
+    },
+    "v2026.11.23.2": {
+      "summary": {
+        "en": "Browser sign-in creates its session with fewer database calls.",
+        "ar": "ينشئ تسجيل الدخول في المتصفح جلسته بعدد أقل من الاستعلامات إلى قاعدة البيانات."
+      },
+      "highlights": [
+        {
+          "en": "The session write now uses two database exchanges.",
+          "ar": "تتطلب كتابة الجلسة الآن عمليتي تبادل مع قاعدة البيانات.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/493",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.11.23...65a703282b56078a54449ac09298ef738582ce34"
+      ]
+    },
+    "v2026.11.23": {
+      "summary": {
+        "en": "Each successful production account deployment now has a release record.",
+        "ar": "أصبح لكل نشر ناجح لخدمة الحسابات في الإنتاج سجل إصدار."
+      },
+      "highlights": [
+        {
+          "en": "The record lists the changes and versions deployed.",
+          "ar": "يسرد السجل التغييرات والإصدارات المنشورة.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/491"
+      ]
+    },
+    "v2026.12.12": {
+      "summary": {
+        "en": "Accounts Admin now shows what changed in sign-in, Profile and the sign-in library.",
+        "ar": "تعرض إدارة الحسابات الآن تغييرات تسجيل الدخول والملف الشخصي ومكتبة تسجيل الدخول."
+      },
+      "highlights": [
+        {
+          "en": "When a new version is ready, account pages offer to reload without interrupting code entry.",
+          "ar": "عندما تصبح نسخة جديدة جاهزة، تعرض صفحات الحساب خيار إعادة التحميل دون مقاطعة إدخال الرمز.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/pull/615",
+        "https://github.com/Al-Ummah-Now/AlUmmahNowAuth/compare/v2026.12.08...216318b0b35bc7a601069e84aec6930546a9919e"
+      ]
+    }
+  },
+  "openauth": {
+    "v1.5.0": {
+      "summary": {
+        "en": "Device sign-in can request access to a specific service.",
+        "ar": "يمكن لتسجيل الدخول من الجهاز طلب الوصول إلى خدمة محددة."
+      },
+      "highlights": [
+        {
+          "en": "The requested service stays associated with the approval until the device gets access.",
+          "ar": "تظل الخدمة المطلوبة مرتبطة بالموافقة حتى يحصل الجهاز على الوصول.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.4.0...v1.5.0"
+      ]
+    },
+    "v1.4.0": {
+      "summary": {
+        "en": "Apps can receive proof of the account’s identity from the sign-in service.",
+        "ar": "يمكن للتطبيقات تلقي إثبات هوية الحساب من خدمة تسجيل الدخول."
+      },
+      "highlights": [
+        {
+          "en": "The sign-in service can issue this proof along with its usual response.",
+          "ar": "يمكن لخدمة تسجيل الدخول إصدار هذا الإثبات مع استجابتها المعتادة.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.3.0...v1.4.0"
+      ]
+    },
+    "v1.3.0": {
+      "summary": {
+        "en": "Connected apps can request access to a specific service and ask for consent.",
+        "ar": "يمكن للتطبيقات المتصلة طلب الوصول إلى خدمة محددة وطلب الموافقة."
+      },
+      "highlights": [
+        {
+          "en": "Apps can exchange existing access for service-specific access when permitted.",
+          "ar": "يمكن للتطبيقات استبدال الوصول الحالي بوصول مخصص لخدمة بعينها عند السماح بذلك.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.2.4...v1.3.0"
+      ]
+    },
+    "v1.2.4": {
+      "summary": {
+        "en": "Apps can share cached verification keys without waiting on a key lookup from another request.",
+        "ar": "يمكن للتطبيقات مشاركة مفاتيح التحقق المخزّنة مؤقتًا دون انتظار بحث طلب آخر عنها."
+      },
+      "highlights": [
+        {
+          "en": "Each request can finish its own lookup when the cache is empty.",
+          "ar": "يمكن لكل طلب إكمال البحث بنفسه عند خلو ذاكرة التخزين المؤقت.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.2.3...v1.2.4"
+      ]
+    },
+    "v1.2.3": {
+      "summary": {
+        "en": "The sign-in service applies security fixes to account requests.",
+        "ar": "تطبّق خدمة تسجيل الدخول إصلاحات أمنية على طلبات الحساب."
+      },
+      "highlights": [
+        {
+          "en": "The release includes fixes for how requests are checked.",
+          "ar": "يتضمّن الإصدار إصلاحات لطريقة التحقق من الطلبات.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.2.2...v1.2.3"
+      ]
+    },
+    "v1.2.2": {
+      "summary": {
+        "en": "This release strengthens checks when an app asks to revoke access.",
+        "ar": "يعزّز هذا الإصدار التحقق عند طلب تطبيق إلغاء الوصول."
+      },
+      "highlights": [
+        {
+          "en": "The service checks which app owns the access being revoked.",
+          "ar": "تتحقق الخدمة من التطبيق صاحب الوصول المطلوب إلغاؤه.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.2.1...v1.2.2"
+      ]
+    },
+    "v1.2.1": {
+      "summary": {
+        "en": "Integration authors can find examples of the additional sign-in features in the docs.",
+        "ar": "يمكن لمؤلفي التكاملات العثور على أمثلة لميزات تسجيل الدخول الإضافية في الوثائق."
+      },
+      "highlights": [
+        {
+          "en": "The examples are checked against the implementation.",
+          "ar": "تُراجع الأمثلة بمقارنتها بالتنفيذ الفعلي.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.2.0...v1.2.1"
+      ]
+    },
+    "v1.2.0": {
+      "summary": {
+        "en": "Services can add account information to tokens issued for people.",
+        "ar": "يمكن للخدمات إضافة معلومات الحساب إلى الرموز الصادرة للأشخاص."
+      },
+      "highlights": [
+        {
+          "en": "The setting leaves machine-only tokens as they are.",
+          "ar": "لا يغيّر هذا الإعداد الرموز المخصصة للاتصال بين الأنظمة.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.1.0...v1.2.0"
+      ]
+    },
+    "v1.1.0": {
+      "summary": {
+        "en": "Apps can support device sign-in and request access on their own behalf.",
+        "ar": "يمكن للتطبيقات دعم تسجيل الدخول من الأجهزة وطلب الوصول نيابةً عن نفسها."
+      },
+      "highlights": [
+        {
+          "en": "The client library also supports reading account information and revoking access.",
+          "ar": "تدعم مكتبة العميل كذلك قراءة معلومات الحساب وإلغاء الوصول.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.63...v1.1.0"
+      ]
+    },
+    "v1.0.63": {
+      "summary": {
+        "en": "Apps get clearer responses when checking which account features a server supports.",
+        "ar": "تتلقى التطبيقات ردودًا أوضح عند التحقق من ميزات الحساب التي يدعمها الخادم."
+      },
+      "highlights": [
+        {
+          "en": "The account information endpoint distinguishes invalid access from a server-side key error.",
+          "ar": "تميّز واجهة معلومات الحساب بين الوصول غير الصالح وخطأ المفاتيح في الخادم.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.62...v1.0.63"
+      ]
+    },
+    "v1.0.62": {
+      "summary": {
+        "en": "The development web server used by the project receives a security update.",
+        "ar": "يتلقى خادم الويب المستخدم في تطوير المشروع تحديثًا أمنيًا."
+      },
+      "highlights": [
+        {
+          "en": "The package change applies to development tooling.",
+          "ar": "ينطبق تغيير الحزمة على أدوات التطوير.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.61...v1.0.62"
+      ]
+    },
+    "v1.0.61": {
+      "summary": {
+        "en": "The project updates its development server package for security.",
+        "ar": "يحدّث المشروع حزمة خادم التطوير لأسباب أمنية."
+      },
+      "highlights": [
+        {
+          "en": "This update applies to the tooling used during development.",
+          "ar": "ينطبق هذا التحديث على الأدوات المستخدمة أثناء التطوير.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.60...v1.0.61"
+      ]
+    },
+    "v1.0.60": {
+      "summary": {
+        "en": "The example apps and documentation builder receive security fixes.",
+        "ar": "تتلقى التطبيقات النموذجية وأداة بناء الوثائق إصلاحات أمنية."
+      },
+      "highlights": [
+        {
+          "en": "The release updates the example dependencies and how documentation examples are rendered.",
+          "ar": "يحدّث الإصدار حزم التطبيقات النموذجية وطريقة عرض أمثلة الوثائق.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.59...v1.0.60"
+      ]
+    },
+    "v1.0.59": {
+      "summary": {
+        "en": "This release applies security fixes to the sign-in package and its release checks.",
+        "ar": "يطبّق هذا الإصدار إصلاحات أمنية على حزمة تسجيل الدخول وفحوص الإصدار."
+      },
+      "highlights": [
+        {
+          "en": "The update also refreshes package dependencies.",
+          "ar": "يحدّث الإصدار حزم الاعتماد أيضًا.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.58...v1.0.59"
+      ]
+    },
+    "v1.0.58": {
+      "summary": {
+        "en": "Apps that hold a secret can prove their identity when completing and renewing sign-in.",
+        "ar": "يمكن للتطبيقات التي تحتفظ بسر إثبات هويتها عند إكمال تسجيل الدخول وتجديده."
+      },
+      "highlights": [
+        {
+          "en": "The shared account server applies the same client verification.",
+          "ar": "يطبّق خادم الحسابات المشترك التحقق نفسه من العميل.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.57...v1.0.58"
+      ]
+    },
+    "v1.0.57": {
+      "summary": {
+        "en": "Applications can keep verifying sign-ins while signing keys are replaced.",
+        "ar": "يمكن للتطبيقات مواصلة التحقق من تسجيل الدخول أثناء استبدال مفاتيح التوقيع."
+      },
+      "highlights": [
+        {
+          "en": "New and previous verification keys overlap during the change.",
+          "ar": "تتوافر مفاتيح التحقق الجديدة والسابقة معًا خلال الانتقال.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.56...v1.0.57"
+      ]
+    },
+    "v1.0.56": {
+      "summary": {
+        "en": "Connected apps can distinguish individual browser sessions and device installations.",
+        "ar": "يمكن للتطبيقات المتصلة التمييز بين جلسات المتصفح وعمليات تثبيت التطبيق على الأجهزة."
+      },
+      "highlights": [
+        {
+          "en": "Browser and device sign-ins carry separate identifiers suited to their sessions.",
+          "ar": "يحمل تسجيل دخول المتصفح والجهاز معرّفات منفصلة تناسب جلساتهما.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.55...v1.0.56"
+      ]
+    },
+    "v1.0.55": {
+      "summary": {
+        "en": "Sign-in logs leave out identifying session information.",
+        "ar": "تستبعد سجلات تسجيل الدخول المعلومات التي تحدد الجلسة."
+      },
+      "highlights": [
+        {
+          "en": "The logs no longer include email addresses or browser session identifiers.",
+          "ar": "لم تعد السجلات تتضمّن عناوين البريد الإلكتروني أو معرّفات جلسات المتصفح.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.54...v1.0.55"
+      ]
+    },
+    "v1.0.54": {
+      "summary": {
+        "en": "Setting up client credentials keeps device apps on the appropriate sign-in path.",
+        "ar": "يحافظ إعداد بيانات اعتماد العملاء على مسار تسجيل الدخول المناسب لتطبيقات الأجهزة."
+      },
+      "highlights": [
+        {
+          "en": "The setup command does not issue a shared secret to a device app.",
+          "ar": "لا يصدر أمر الإعداد سرًّا مشتركًا لتطبيق على جهاز.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.53...v1.0.54"
+      ]
+    },
+    "v1.0.53": {
+      "summary": {
+        "en": "Native apps can offer passkey sign-in.",
+        "ar": "يمكن لتطبيقات الأجهزة إتاحة تسجيل الدخول بمفتاح مرور."
+      },
+      "highlights": [
+        {
+          "en": "An app can receive a reference when its passkey request fails.",
+          "ar": "يمكن للتطبيق تلقي رقم مرجعي عند فشل طلب مفتاح المرور.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.52...v1.0.53"
+      ]
+    },
+    "v1.0.52": {
+      "summary": {
+        "en": "System accounts stay separate from administrative roles.",
+        "ar": "تبقى حسابات النظام منفصلة عن أدوار الإدارة."
+      },
+      "highlights": [
+        {
+          "en": "New database setups no longer assign the system account an administrator role.",
+          "ar": "لم يعد إعداد قاعدة بيانات جديدة يسند دور مشرف إلى حساب النظام.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.51...v1.0.52"
+      ]
+    },
+    "v1.0.51": {
+      "summary": {
+        "en": "Each sign-in page starts one passkey prompt at a time.",
+        "ar": "تبدأ كل صفحة تسجيل دخول طلبًا واحدًا لمفتاح المرور في كل مرة."
+      },
+      "highlights": [
+        {
+          "en": "Repeated input does not start overlapping prompts.",
+          "ar": "لا يؤدي تكرار الإدخال إلى بدء طلبات متداخلة.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.50...v1.0.51"
+      ]
+    },
+    "v1.0.50": {
+      "summary": {
+        "en": "Sign-in pages can offer passkeys and work with a browser’s saved passkeys.",
+        "ar": "يمكن لصفحات تسجيل الدخول إتاحة مفاتيح المرور واستخدام المحفوظ منها في المتصفح."
+      },
+      "highlights": [
+        {
+          "en": "Deployments can also set how long a sign-in code remains valid.",
+          "ar": "يمكن لبيئات النشر كذلك تحديد مدة صلاحية رمز تسجيل الدخول.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.49...v1.0.50"
+      ]
+    },
+    "v1.0.49": {
+      "summary": {
+        "en": "An unexpected sign-in error can show a page with a way to try again.",
+        "ar": "يمكن لخطأ غير متوقع في تسجيل الدخول عرض صفحة تتيح إعادة المحاولة."
+      },
+      "highlights": [
+        {
+          "en": "Integrators can customize how the service handles unexpected errors.",
+          "ar": "يمكن لمؤلفي التكاملات تخصيص طريقة التعامل مع الأخطاء غير المتوقعة.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.48...v1.0.49"
+      ]
+    },
+    "v1.0.48": {
+      "summary": {
+        "en": "The release guide explains how published versions are tied to tags.",
+        "ar": "يوضح دليل الإصدار كيفية ربط النسخ المنشورة بوسومها."
+      },
+      "highlights": [
+        {
+          "en": "Maintainers can follow the tag-based publishing steps in the guide.",
+          "ar": "يمكن للقائمين على الصيانة اتباع خطوات النشر باستخدام الوسوم في الدليل.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.47...v1.0.48"
+      ]
+    },
+    "v1.0.47": {
+      "summary": {
+        "en": "Developers can test browser sign-in on a local service over ordinary web connections.",
+        "ar": "يمكن للمطورين اختبار تسجيل دخول المتصفح على خدمة محلية عبر اتصال ويب عادي."
+      },
+      "highlights": [
+        {
+          "en": "The development session cookie is usable on a local service.",
+          "ar": "يمكن استخدام ملف تعريف ارتباط جلسة التطوير في الخدمة المحلية.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.46...v1.0.47"
+      ]
+    },
+    "v1.0.46": {
+      "summary": {
+        "en": "Screen readers get a logo description in the page’s language.",
+        "ar": "تقرأ قارئات الشاشة وصف الشعار بلغة الصفحة."
+      },
+      "highlights": [
+        {
+          "en": "The description follows the language chosen for the sign-in interface.",
+          "ar": "يتبع الوصف اللغة المختارة لواجهة تسجيل الدخول.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.45...v1.0.46"
+      ]
+    },
+    "v1.0.45": {
+      "summary": {
+        "en": "The example account switcher confirms changes inside the app.",
+        "ar": "تطلب أداة تبديل الحسابات في التطبيق النموذجي التأكيد داخل التطبيق."
+      },
+      "highlights": [
+        {
+          "en": "The confirmation uses the example interface’s own dialog.",
+          "ar": "يستخدم التأكيد نافذة الحوار الخاصة بالواجهة النموذجية.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.44...v1.0.45"
+      ]
+    },
+    "v1.0.44": {
+      "summary": {
+        "en": "Renewed access reflects the account’s current roles.",
+        "ar": "يعكس الوصول المجدّد الأدوار الحالية للحساب."
+      },
+      "highlights": [
+        {
+          "en": "The refresh step reads the latest roles before granting access again.",
+          "ar": "تقرأ خطوة التجديد أحدث الأدوار قبل منح الوصول مرة أخرى.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.43...v1.0.44"
+      ]
+    },
+    "v1.0.43": {
+      "summary": {
+        "en": "The package advances to a new version after the preceding account fixes.",
+        "ar": "انتقلت الحزمة إلى نسخة تالية بعد إصلاحات الحساب السابقة."
+      },
+      "highlights": [
+        {
+          "en": "This tag updates the package version without changing the sign-in behavior.",
+          "ar": "يحدّث الوسم نسخة الحزمة دون تغيير سلوك تسجيل الدخول.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.42...v1.0.43"
+      ]
+    },
+    "v1.0.42": {
+      "summary": {
+        "en": "Changes to the default account environment reach running services sooner.",
+        "ar": "تصل تغييرات بيئة الحسابات الافتراضية إلى الخدمات العاملة بسرعة أكبر."
+      },
+      "highlights": [
+        {
+          "en": "Workers refresh their cached default environment instead of keeping an old value.",
+          "ar": "تحدّث الخدمات قيمة البيئة الافتراضية المحفوظة بدل الاحتفاظ بقيمة قديمة.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.41...v1.0.42"
+      ]
+    },
+    "v1.0.41": {
+      "summary": {
+        "en": "Repeated sign-in attempts use the same count across service instances.",
+        "ar": "تستخدم محاولات تسجيل الدخول المتكررة العدّ نفسه عبر نُسخ الخدمة."
+      },
+      "highlights": [
+        {
+          "en": "There is no separate allowance for each running instance.",
+          "ar": "لا توجد حصة منفصلة لكل نسخة عاملة.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.40...v1.0.41"
+      ]
+    },
+    "v1.0.40": {
+      "summary": {
+        "en": "Sign-in follows the newest browser state when a flow is restarted.",
+        "ar": "يتبع تسجيل الدخول أحدث حالة في المتصفح عند إعادة بدء العملية."
+      },
+      "highlights": [
+        {
+          "en": "The service chooses the more recent state when saved values differ.",
+          "ar": "تختار الخدمة الحالة الأحدث عند اختلاف القيم المحفوظة.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.39...v1.0.40"
+      ]
+    },
+    "v1.0.39": {
+      "summary": {
+        "en": "The service reuses verification keys across requests.",
+        "ar": "تعيد الخدمة استخدام مفاتيح التحقق عبر الطلبات."
+      },
+      "highlights": [
+        {
+          "en": "Requests no longer have to list the key store each time.",
+          "ar": "لم تعد الطلبات بحاجة إلى سرد محتوى مخزن المفاتيح في كل مرة.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.38...v1.0.39"
+      ]
+    },
+    "v1.0.38": {
+      "summary": {
+        "en": "Permission changes can invalidate previously cached access rules.",
+        "ar": "يمكن لتغييرات الصلاحيات إبطال قواعد الوصول المحفوظة مؤقتًا."
+      },
+      "highlights": [
+        {
+          "en": "A change to a role invalidates the older cached version.",
+          "ar": "يُبطل تعديل الدور النسخة الأقدم المحفوظة مؤقتًا.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.37...v1.0.38"
+      ]
+    },
+    "v1.0.37": {
+      "summary": {
+        "en": "Services can distinguish verification keys reliably during updates.",
+        "ar": "يمكن للخدمات التمييز بين مفاتيح التحقق بموثوقية أثناء التحديث."
+      },
+      "highlights": [
+        {
+          "en": "Each key gets its own identifier and appears in the published key list.",
+          "ar": "يحصل كل مفتاح على معرّف خاص ويظهر في قائمة المفاتيح المنشورة.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.36...v1.0.37"
+      ]
+    },
+    "v1.0.36": {
+      "summary": {
+        "en": "This release improves how renewed access is revoked when needed.",
+        "ar": "يحسّن هذا الإصدار طريقة إلغاء الوصول المجدّد عند الحاجة."
+      },
+      "highlights": [
+        {
+          "en": "Revocation applies to the affected set of credentials.",
+          "ar": "ينطبق الإلغاء على مجموعة بيانات الاعتماد المتأثرة.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.35...v1.0.36"
+      ]
+    },
+    "v1.0.35": {
+      "summary": {
+        "en": "A device checking for approval can no longer replace the approval itself.",
+        "ar": "لم يعد بإمكان جهاز يستعلم عن الموافقة أن يستبدل الموافقة نفسها."
+      },
+      "highlights": [
+        {
+          "en": "The approved device receives access once.",
+          "ar": "يحصل الجهاز الموافق عليه على الوصول مرة واحدة.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.34...v1.0.35"
+      ]
+    },
+    "v1.0.34": {
+      "summary": {
+        "en": "Each connected app can require an additional check when completing sign-in.",
+        "ar": "يمكن لكل تطبيق متصل اشتراط تحقق إضافي عند إكمال تسجيل الدخول."
+      },
+      "highlights": [
+        {
+          "en": "The service applies the check according to that app’s settings.",
+          "ar": "تطبّق الخدمة التحقق وفق إعدادات التطبيق.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.33...v1.0.34"
+      ]
+    },
+    "v1.0.33": {
+      "summary": {
+        "en": "Package publishing uses release tags to identify versions.",
+        "ar": "يستخدم نشر الحزم وسوم الإصدارات لتحديد النسخ."
+      },
+      "highlights": [
+        {
+          "en": "The publish workflow no longer needs to update the default branch to mark a version.",
+          "ar": "لم يعد سير النشر بحاجة إلى تحديث الفرع الافتراضي لتحديد نسخة.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.32...v1.0.33"
+      ]
+    },
+    "v1.0.32": {
+      "summary": {
+        "en": "Apps can limit attempts to enter a password confirmation code.",
+        "ar": "يمكن للتطبيقات تحديد عدد محاولات إدخال رمز تأكيد كلمة المرور."
+      },
+      "highlights": [
+        {
+          "en": "The password flow can ask the connected app whether to allow another check.",
+          "ar": "يمكن لمسار كلمة المرور سؤال التطبيق المتصل عما إذا كان يسمح بمحاولة تحقق أخرى.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/releases/tag/v1.0.32"
+      ]
+    },
+    "v1.0.31": {
+      "summary": {
+        "en": "A sign-in code can be used once across the service.",
+        "ar": "يمكن استخدام رمز تسجيل الدخول مرة واحدة عبر الخدمة."
+      },
+      "highlights": [
+        {
+          "en": "The same rule applies when requests reach different service instances.",
+          "ar": "تسري القاعدة نفسها عندما تصل الطلبات إلى نُسخ مختلفة من الخدمة.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/releases/tag/v1.0.31"
+      ]
+    },
+    "v1.0.30": {
+      "summary": {
+        "en": "Sign-in pages use the theme and language selected for the current request.",
+        "ar": "تستخدم صفحات تسجيل الدخول السمة واللغة المحددتين للطلب الحالي."
+      },
+      "highlights": [
+        {
+          "en": "A restart page uses English unless its link asks for Arabic.",
+          "ar": "تستخدم صفحة إعادة البدء الإنجليزية ما لم يطلب رابطها العربية.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.29...v1.0.30"
+      ]
+    },
+    "v1.0.29": {
+      "summary": {
+        "en": "The package version was advanced during publishing.",
+        "ar": "تقدّم رقم نسخة الحزمة أثناء النشر."
+      },
+      "highlights": [
+        {
+          "en": "This tag marks a package version update without a sign-in change.",
+          "ar": "يمثّل هذا الوسم تحديثًا لنسخة الحزمة دون تغيير في تسجيل الدخول.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.28...v1.0.29"
+      ]
+    },
+    "v1.0.28": {
+      "summary": {
+        "en": "Apps can find out when the user first authenticated.",
+        "ar": "يمكن للتطبيقات معرفة وقت المصادقة الأولى للمستخدم."
+      },
+      "highlights": [
+        {
+          "en": "Renewing access preserves the original authentication time.",
+          "ar": "يحافظ تجديد الوصول على وقت المصادقة الأصلي.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.27...v1.0.28",
+        "https://github.com/Al-Ummah-Now/openauth/pull/20"
+      ]
+    },
+    "v1.0.27": {
+      "summary": {
+        "en": "The publishing process advanced the package version.",
+        "ar": "رفع سير النشر رقم نسخة الحزمة."
+      },
+      "highlights": [
+        {
+          "en": "The tag records a version bump between the device sign-in and authentication-time updates.",
+          "ar": "يسجّل الوسم رفع رقم النسخة بين تحديث تسجيل دخول الأجهزة وتحديث وقت المصادقة.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.26...v1.0.27"
+      ]
+    },
+    "v1.0.26": {
+      "summary": {
+        "en": "You can approve a device sign-in from a browser.",
+        "ar": "يمكنك الموافقة على تسجيل دخول جهاز عبر المتصفح."
+      },
+      "highlights": [
+        {
+          "en": "The activation page is available in English and Arabic.",
+          "ar": "تتوفّر صفحة التفعيل بالإنجليزية والعربية.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.25...v1.0.26"
+      ]
+    },
+    "v1.0.25": {
+      "summary": {
+        "en": "The package publishing process received a security fix.",
+        "ar": "تلقّت عملية نشر الحزمة إصلاحًا أمنيًا."
+      },
+      "highlights": [
+        {
+          "en": "The security policy is documented for contributors.",
+          "ar": "وُثّقت سياسة الأمان للمساهمين.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.24...v1.0.25"
+      ]
+    },
+    "v1.0.24": {
+      "summary": {
+        "en": "The package version advanced after the native app sign-in release.",
+        "ar": "تقدّم رقم نسخة الحزمة بعد إصدار تسجيل دخول تطبيقات الأجهزة."
+      },
+      "highlights": [
+        {
+          "en": "This tag records the package bump between the native app update and the publishing security fix.",
+          "ar": "يسجّل الوسم رفع رقم الحزمة بين تحديث تطبيقات الأجهزة والإصلاح الأمني للنشر.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.23...v1.0.24"
+      ]
+    },
+    "v1.0.23": {
+      "summary": {
+        "en": "Desktop and mobile apps can finish sign-in through supported local return addresses.",
+        "ar": "يمكن لتطبيقات الحاسوب والهاتف إكمال تسجيل الدخول عبر عناوين العودة المحلية المدعومة."
+      },
+      "highlights": [
+        {
+          "en": "Each app can have its own sign-in verification requirement.",
+          "ar": "يمكن لكل تطبيق تحديد شرطه الخاص للتحقق من تسجيل الدخول.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.22...v1.0.23"
+      ]
+    },
+    "v1.0.22": {
+      "summary": {
+        "en": "Publishing advanced the package version after the verification-cache update.",
+        "ar": "رفع النشر رقم نسخة الحزمة بعد تحديث التخزين المؤقت للتحقق."
+      },
+      "highlights": [
+        {
+          "en": "The new tag records that publishing step.",
+          "ar": "يسجّل الوسم الجديد خطوة النشر هذه.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.21...v1.0.22"
+      ]
+    },
+    "v1.0.21": {
+      "summary": {
+        "en": "Apps can reuse information about the sign-in service and its verification keys.",
+        "ar": "يمكن للتطبيقات إعادة استخدام معلومات خدمة تسجيل الدخول ومفاتيح التحقق الخاصة بها."
+      },
+      "highlights": [
+        {
+          "en": "The shared cached information expires and is refreshed.",
+          "ar": "تنتهي صلاحية المعلومات المشتركة المحفوظة مؤقتًا وتُحدّث.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.20...v1.0.21",
+        "https://github.com/Al-Ummah-Now/openauth/pull/16"
+      ]
+    },
+    "v1.0.20": {
+      "summary": {
+        "en": "The package advanced to a new version after the browser sign-in update.",
+        "ar": "انتقلت الحزمة إلى نسخة جديدة بعد تحديث تسجيل الدخول في المتصفح."
+      },
+      "highlights": [
+        {
+          "en": "The tag records the package version bump.",
+          "ar": "يسجّل الوسم رفع رقم نسخة الحزمة.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.19...v1.0.20"
+      ]
+    },
+    "v1.0.19": {
+      "summary": {
+        "en": "Signing in across browser tabs is more reliable.",
+        "ar": "أصبح تسجيل الدخول عبر تبويبات المتصفح أكثر موثوقية."
+      },
+      "highlights": [
+        {
+          "en": "A lost or expired flow can show a clear restart page.",
+          "ar": "يمكن لعملية تسجيل دخول مفقودة أو منتهية عرض صفحة واضحة لإعادة البدء.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.18...v1.0.19"
+      ]
+    },
+    "v1.0.18": {
+      "summary": {
+        "en": "The sign-in page can report when a password code could not be sent.",
+        "ar": "يمكن لصفحة تسجيل الدخول الإبلاغ عن تعذّر إرسال رمز كلمة المرور."
+      },
+      "highlights": [
+        {
+          "en": "The mail service can signal delivery failure to the sign-in flow.",
+          "ar": "يمكن لخدمة البريد إبلاغ مسار تسجيل الدخول بفشل الإرسال.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.17...v1.0.18",
+        "https://github.com/Al-Ummah-Now/openauth/pull/14"
+      ]
+    },
+    "v1.0.17": {
+      "summary": {
+        "en": "The service applies security fixes to sign-in and account access.",
+        "ar": "تطبّق الخدمة إصلاحات أمنية على تسجيل الدخول والوصول إلى الحساب."
+      },
+      "highlights": [
+        {
+          "en": "The update strengthens how the service verifies requests from apps.",
+          "ar": "يعزّز التحديث طريقة تحقق الخدمة من طلبات التطبيقات.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.16...v1.0.17",
+        "https://github.com/Al-Ummah-Now/openauth/pull/13"
+      ]
+    },
+    "v1.0.16": {
+      "summary": {
+        "en": "The package received a publishing version bump after the documentation link fix.",
+        "ar": "ارتفع رقم نسخة الحزمة عند النشر بعد إصلاح روابط الوثائق."
+      },
+      "highlights": [
+        {
+          "en": "The tag marks the package bookkeeping update.",
+          "ar": "يسجّل الوسم تحديث سجل نسخة الحزمة.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.15...v1.0.16"
+      ]
+    },
+    "v1.0.15": {
+      "summary": {
+        "en": "Documentation links work when the site is hosted under a subpath.",
+        "ar": "تعمل روابط الوثائق عندما يُستضاف الموقع تحت مسار فرعي."
+      },
+      "highlights": [
+        {
+          "en": "Links keep the site’s configured base address.",
+          "ar": "تحتفظ الروابط بالعنوان الأساسي المحدد للموقع.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.14...v1.0.15"
+      ]
+    },
+    "v1.0.14": {
+      "summary": {
+        "en": "The sign-in interface supports right-to-left layout and translated text.",
+        "ar": "تدعم واجهة تسجيل الدخول التخطيط من اليمين إلى اليسار والنص المترجم."
+      },
+      "highlights": [
+        {
+          "en": "The setup tools also support preview databases and clearer troubleshooting.",
+          "ar": "تدعم أدوات الإعداد أيضًا قواعد بيانات المعاينة وتسهّل تشخيص المشكلات.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.13...v1.0.14"
+      ]
+    },
+    "v1.0.13": {
+      "summary": {
+        "en": "The additional account screens follow the standard sign-in theme.",
+        "ar": "تتبع شاشات الحسابات الإضافية السمة القياسية لتسجيل الدخول."
+      },
+      "highlights": [
+        {
+          "en": "Both use the same theme configuration format.",
+          "ar": "يستخدم كلاهما صيغة إعداد السمة نفسها.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.12...v1.0.13"
+      ]
+    },
+    "v1.0.12": {
+      "summary": {
+        "en": "The account picker uses the selected sign-in theme.",
+        "ar": "يستخدم منتقي الحسابات سمة تسجيل الدخول المختارة."
+      },
+      "highlights": [
+        {
+          "en": "The picker can share the look of the rest of the sign-in flow.",
+          "ar": "يمكن للمنتقي مشاركة مظهر صفحات تسجيل الدخول الأخرى.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.11...v1.0.12"
+      ]
+    },
+    "v1.0.11": {
+      "summary": {
+        "en": "The password sign-in flow adds diagnostic logging.",
+        "ar": "يضيف مسار تسجيل الدخول بكلمة المرور سجلات تشخيصية."
+      },
+      "highlights": [
+        {
+          "en": "Operators have more detail when investigating the password sign-in flow.",
+          "ar": "تتوافر للمشغّلين تفاصيل إضافية عند تشخيص مسار تسجيل الدخول بكلمة المرور.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.10...v1.0.11"
+      ]
+    },
+    "v1.0.10": {
+      "summary": {
+        "en": "You can sign out from the account picker.",
+        "ar": "يمكنك تسجيل الخروج من منتقي الحسابات."
+      },
+      "highlights": [
+        {
+          "en": "The picker offers a sign-out action alongside the account choices.",
+          "ar": "يعرض المنتقي إجراء تسجيل الخروج بجانب خيارات الحساب.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.9...v1.0.10"
+      ]
+    },
+    "v1.0.9": {
+      "summary": {
+        "en": "The documentation explains how to read session analytics.",
+        "ar": "توضح الوثائق كيفية قراءة تحليلات الجلسات."
+      },
+      "highlights": [
+        {
+          "en": "The guide covers analytics for account sessions.",
+          "ar": "يتناول الدليل تحليلات جلسات الحسابات.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.8...v1.0.9"
+      ]
+    },
+    "v1.0.8": {
+      "summary": {
+        "en": "The account service adds role-based controls and improvements to release publishing.",
+        "ar": "تضيف خدمة الحسابات ضوابط تعتمد على الأدوار وتحسينات على نشر الإصدارات."
+      },
+      "highlights": [
+        {
+          "en": "Previews of packages can have their own version tags and notes.",
+          "ar": "يمكن لنسخ الحزم التجريبية استخدام وسوم وملاحظات خاصة بها.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/v1.0.7...v1.0.8"
+      ]
+    },
+    "v1.0.7": {
+      "summary": {
+        "en": "Admins can require a password change and configure app clients with the account service.",
+        "ar": "يمكن للمشرفين اشتراط تغيير كلمة المرور وإعداد عملاء التطبيقات عبر خدمة الحسابات."
+      },
+      "highlights": [
+        {
+          "en": "Database setup tracks which updates have been applied.",
+          "ar": "يتتبّع إعداد قاعدة البيانات التحديثات التي طُبّقت.",
+          "kind": "improved"
+        }
+      ],
+      "sources": [
+        "https://github.com/Al-Ummah-Now/openauth/compare/...v1.0.7"
+      ]
+    }
+  }
+}

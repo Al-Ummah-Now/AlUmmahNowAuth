@@ -91,3 +91,14 @@ ID, timestamp and previous copy. Technical details come from the release.
 The production rollback workflow marks affected records after moving traffic
 away from their Worker versions. The Markdown and asset include the rollback
 run. Dry runs and stage rollbacks do not change public notes.
+
+The **Release note** PR check validates the bilingual fields on opening and
+whenever the body or code changes. User-facing feature notes lead the release
+summary. Internal-only changes and Dependabot updates stay in technical details.
+A product with no authored release note has no summary block.
+
+Accounts Admin's checked-in release history describes the published changes for
+each historical tag. Auth and Profile share a production tag and show the same
+historical release overview. The source links in the data identify the PRs or
+release comparison used to write it. The indexer and admin reader apply this
+copy to new and previously indexed rows. Saved editorial edits take precedence.
