@@ -1,0 +1,19 @@
+name: Release note
+on:
+  pull_request:
+    types: [opened, reopened, edited, synchronize, ready_for_review]
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  release-note:
+    name: Release note
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - run: node scripts/release/pr-release-note.mjs apps/ packages/
+        env:
+          GH_TOKEN: ${{ github.token }}

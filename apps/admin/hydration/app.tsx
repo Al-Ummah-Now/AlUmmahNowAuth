@@ -21,6 +21,8 @@ import Themes from "../app/routes/themes._index";
 import ThemeBuilder from "../app/routes/themes.$id";
 import Security from "../app/routes/security";
 import SigningKeys from "../app/routes/signing-keys";
+import { withReleaseHistory } from "../app/lib/release-history";
+import type { Release } from "../app/lib/release-notes";
 import ReleaseNotes from "../app/routes/release-notes";
 import AccountEvents from "../app/routes/account-events";
 import { BUILTIN_IDS, builtinPackage } from "../../../packages/ui/src/auth-theme/builtin.ts";
@@ -382,7 +384,7 @@ Object.assign(FIXTURES, {
         rollbacks: [{ url: "https://github.com/Al-Ummah-Now/openauth/actions/runs/1", reason: "Reverted after a sign-in check failed." }],
         summary: null, highlights: [], technical: [], deployed: [], migrations: [],
       },
-    ],
+    ].map((release) => withReleaseHistory(release as Release)),
     jobs: [
       { repo: "AlUmmahNowAuth", tag: "v2026.12.13", state: "queued", attempts: 2, available_at: Date.UTC(2026, 11, 12, 18, 0), logs: "2026-12-12T17:56:00Z GitHub release asset returned HTTP 503" },
       { repo: "openauth", tag: "v1.5.1", state: "dead", attempts: 5, available_at: 0, logs: "2026-12-12T17:40:00Z GitHub release asset returned HTTP 503" },

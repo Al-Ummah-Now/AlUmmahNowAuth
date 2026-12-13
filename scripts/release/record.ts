@@ -143,7 +143,7 @@ function main(argv: string[]): void {
 	const commits: RecordInput['commits'] = [];
 	for (const line of lines(run('git', ['log', '--reverse', '--format=%H%x09%s', range]))) {
 		const [commit, subject] = line.split('\t');
-		const merged = JSON.parse(run('gh', ['api', `repos/${repo}/commits/${commit}/pulls`, '--jq', '[.[] | select(.merged_at != null) | {number, title, body}]'])) as Pull[];
+		const merged = JSON.parse(run('gh', ['api', `repos/${repo}/commits/${commit}/pulls`, '--jq', '[.[] | select(.merged_at != null) | {number, title, body, author: .user.login}]'])) as Pull[];
 		if (merged.length === 0) commits.push({ sha: commit, subject });
 		for (const pr of merged) {
 			const paths = new Set(prs.get(pr.number)?.paths ?? []);
@@ -176,7 +176,7 @@ function main(argv: string[]): void {
 	const asset = notesAsset(input, tag, publishedAt || now.toISOString());
 	const localized = asset.products.flatMap((entry) => [
 		`### ${entry.product === 'auth' ? 'Auth' : 'Profile'}`, '',
-		entry.summary.en, '', entry.summary.ar, '',
+		...(entry.summary ? [plain(entry.summary.en), '', plain(entry.summary.ar), ''] : []),
 		...entry.highlights.flatMap(({ en, ar }) => [`- ${plain(en)}`, `  - ${plain(ar)}`]), '',
 	]);
 	const dir = mkdtempSync(join(tmpdir(), 'record-'));

@@ -1,3 +1,4 @@
+import { withReleaseHistory } from "../lib/release-history";
 import { formatNumber } from "../../../../packages/ui/src/format";
 import { useEffect, useState } from "react";
 import { Link, useFetcher, useLoaderData, useLocation, useRevalidator, useSearchParams } from "react-router";
@@ -30,7 +31,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     db.prepare("SELECT * FROM admin_release_jobs ORDER BY CASE state WHEN 'dead' THEN 0 WHEN 'running' THEN 1 WHEN 'queued' THEN 2 ELSE 3 END, updated_at DESC LIMIT 60")
       .all<ReleaseJob>(),
   ]);
-  const releases = notes.map(({ notes, editorial }) => ({ ...JSON.parse(notes), ...(editorial ? JSON.parse(editorial) : {}) }) as Release);
+  const releases = notes.map(({ notes, editorial }) => withReleaseHistory(JSON.parse(notes), editorial ? JSON.parse(editorial) : null));
   const live = new Set<string>();
   for (const release of releases) {
     if (release.status !== "live") continue;
@@ -253,7 +254,7 @@ export default function ReleaseNotesPage() {
                 <div className="text-sm text-muted-foreground"><AdminTime value={release.publishedAt} lang={lang} /></div>
               </CardHeader>
               <CardContent className="space-y-4">
-                <p>{release.summary?.[lang] ?? t.summaryMissing}</p>
+                {release.summary && <p>{release.summary[lang]}</p>}
                 {release.highlights.length > 0 && <ul className="list-disc space-y-1 ps-5">
                   {release.highlights.map((line, item) => <li key={item}>{line[lang]}</li>)}
                 </ul>}

@@ -96,3 +96,9 @@ Closes #
 - I have read and followed the [CONTRIBUTING.md](../CONTRIBUTING.md) guidelines
 - My code adheres to the project's coding standards
 - I have tested my changes thoroughly
+
+## Release notes
+
+<!-- Use a plain user-facing sentence in each language. For internal-only changes replace both lines with Release note: none. -->
+Release note:
+Release note (ar):

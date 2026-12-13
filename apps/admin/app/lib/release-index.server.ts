@@ -1,3 +1,4 @@
+import { withReleaseHistory } from "./release-history";
 import { logger } from "./logger.server";
 import { githubReleasesBase as base, githubReleaseApiBase as api, githubUrl, releaseRepos, releaseTag, validCopy, validHighlights } from "./release-notes";
 import type { Release, ReleaseNotes, ReleaseRepo, Section } from "./release-notes";
@@ -108,7 +109,7 @@ export function parseReleaseAsset(repo: ReleaseRepo, tag: string, value: unknown
       (meta.rollbacks != null && (!Array.isArray(meta.rollbacks) || !meta.rollbacks.every((item) => githubUrl(item?.url) && (item.reason === undefined || typeof item.reason === "string" && item.reason.length <= 300)))) ||
       (meta.status != null && !["live", "rolled-back", "superseded"].includes(meta.status)) ||
       products.some((entry) => !(releaseRepos[repo] as readonly string[]).includes(entry.product) ||
-        !validCopy(entry.summary) || !validHighlights(entry.highlights) ||
+        (entry.summary !== null && !validCopy(entry.summary)) || !validHighlights(entry.highlights) ||
         !Array.isArray(entry.technical) || !entry.technical.every((pr) => Number.isSafeInteger(pr.pr) && githubUrl(pr.url) && typeof pr.title === "string" && typeof pr.area === "string") ||
         !Array.isArray(entry.migrations) || !entry.migrations.every((item) => typeof item === "string") ||
         !Array.isArray(entry.deployed) || !entry.deployed.every((item) => typeof item.name === "string" && typeof item.version === "string"))) {
@@ -129,10 +130,15 @@ async function index(db: D1Database, job: ReleaseJob) {
   const response = await fetchPublic(`${base}${repo}/releases/download/${encodeURIComponent(tag)}/release-notes.json`);
   if (!response.ok && response.status !== 404) throw new Error(`GitHub release asset returned HTTP ${response.status}`);
   const releases = response.ok ? parseReleaseAsset(repo, tag, await response.json()) : await legacyNotes(repo, tag, source);
-  return releases.map((notes) => db.prepare(`INSERT INTO admin_release_notes (repo, tag, product, published_at, notes)
+  return releases.map(withNotes);
+
+  function withNotes(release: Release) {
+    const notes = withReleaseHistory(release);
+    return db.prepare(`INSERT INTO admin_release_notes (repo, tag, product, published_at, notes)
     VALUES (?, ?, ?, ?, ?) ON CONFLICT(repo, tag, product) DO UPDATE SET
     notes = excluded.notes, published_at = excluded.published_at`)
-    .bind(repo, tag, notes.product, notes.publishedAt, JSON.stringify(notes)));
+    .bind(repo, tag, notes.product, notes.publishedAt, JSON.stringify(notes));
+  }
 }
 
 async function drainReleaseJobs(db: D1Database) {

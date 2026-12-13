@@ -59,7 +59,7 @@ it('backfills missing assets and keeps local editorial copy on reindex', async (
 	await runReleaseQueue(db);
 	await runReleaseQueue(db);
 	const updated = sqlite.prepare("SELECT notes, editorial FROM admin_release_notes WHERE product = 'auth'").get() as { notes: string; editorial: string };
-	expect(JSON.parse(updated.notes)).toMatchObject({ status: 'rolled-back', summary: null });
+	expect(JSON.parse(updated.notes)).toMatchObject({ status: 'rolled-back', summary: { en: expect.stringContaining('Accounts Admin') } });
 	expect(JSON.parse(updated.editorial).summary.en).toBe('Edited');
 	sqlite.close();
 });
