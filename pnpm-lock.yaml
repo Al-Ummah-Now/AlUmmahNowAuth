@@ -41,7 +41,7 @@ importers:
     dependencies:
       '@al-ummah-now/openauth':
         specifier: 1.5.1
-        version: 1.5.1(arctic@3.7.0)(hono@4.13.23)
+        version: 1.5.1(arctic@3.7.0)(hono@5.0.2)
     devDependencies:
       '@axe-core/playwright':
         specifier: 4.14.1
@@ -96,7 +96,7 @@ importers:
     dependencies:
       '@al-ummah-now/openauth':
         specifier: 1.5.1
-        version: 1.5.1(arctic@3.7.0)(hono@4.13.23)
+        version: 1.5.1(arctic@3.7.0)(hono@5.0.2)
       '@al-ummah-now/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -214,7 +214,7 @@ importers:
     dependencies:
       '@al-ummah-now/openauth':
         specifier: 1.5.1
-        version: 1.5.1(arctic@3.7.0)(hono@4.13.23)
+        version: 1.5.1(arctic@3.7.0)(hono@5.0.2)
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -242,7 +242,7 @@ importers:
     dependencies:
       '@al-ummah-now/openauth':
         specifier: 1.5.1
-        version: 1.5.1(arctic@3.7.0)(hono@4.13.23)
+        version: 1.5.1(arctic@3.7.0)(hono@5.0.2)
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -267,7 +267,7 @@ importers:
         version: 5.1.2(vitest@5.1.2)
       hono:
         specifier: '>=4.12.25'
-        version: 4.13.23
+        version: 5.0.2
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -282,7 +282,7 @@ importers:
     dependencies:
       '@al-ummah-now/openauth':
         specifier: 1.5.1
-        version: 1.5.1(arctic@3.7.0)(hono@4.13.23)
+        version: 1.5.1(arctic@3.7.0)(hono@5.0.2)
       valibot:
         specifier: ^1.4.2
         version: 1.5.0(typescript@6.0.3)
@@ -307,7 +307,7 @@ importers:
     dependencies:
       '@al-ummah-now/openauth':
         specifier: 1.5.1
-        version: 1.5.1(arctic@3.7.0)(hono@4.13.23)
+        version: 1.5.1(arctic@3.7.0)(hono@5.0.2)
     devDependencies:
       '@types/react':
         specifier: ^19.3.3
@@ -325,7 +325,7 @@ importers:
 packages:
 
   '@al-ummah-now/openauth@1.5.1':
-    resolution: {integrity: sha1-cPc3fCY5HvUBGs45FXddzOM+m4M=, tarball: https://npm.pkg.github.com/download/@al-ummah-now/openauth/1.5.1/70f7377c26391ef5011ace3915775dcce33e9b83}
+    resolution: {integrity: sha512-Ovq1ikUkqbRNOa68X2UqZa2TSewliHIpbi7OPKVRpoem4iU1LznoX2Aiv2LJ3Mh6k8VHw1jxMb6QWaC6Nwiq5A==, tarball: https://npm.pkg.github.com/download/@al-ummah-now/openauth/1.5.1/70f7377c26391ef5011ace3915775dcce33e9b83}
     hasBin: true
     peerDependencies:
       arctic: ^2.2.2
@@ -2276,9 +2276,9 @@ packages:
   hermes-parser@0.25.1:
     resolution: {integrity: sha512-6pEjquH3rqaI6cYAXYPcz9MS4rY6R4ngRgrgfDshRptUZIc3lw0MCIJIGDj9++mfySOuPTHB4nrSW99BCvOPIA==}
 
-  hono@4.13.23:
-    resolution: {integrity: sha512-OS90dj7dcsftEEWCOef8jRbnHE5lbrOq0hNRqjSyPsOnaGZvvfof1KS05hQNb4kUOCfDq1mG3PmHoX37DMnHQg==}
-    engines: {node: '>=16.9.0'}
+  hono@5.0.2:
+    resolution: {integrity: sha512-vaAqPgcBs82Oe037YZbFX8gzufCZ6iUQWuRRbAdOI1Gw2CWXaJ0Ytdi0BAFyiKfMn6t7HimkOWtpldE9ne547w==}
+    engines: {node: '>=22.12.0'}
 
   hookified@1.15.1:
     resolution: {integrity: sha512-MvG/clsADq1GPM2KGo2nyfaWVyn9naPiXrqIe4jYjXNZQt238kWyOGrsyc/DmRAQ+Re6yeo6yX/yoNCG5KAEVg==}
@@ -3023,13 +3023,13 @@ packages:
 
 snapshots:
 
-  '@al-ummah-now/openauth@1.5.1(arctic@3.7.0)(hono@4.13.23)':
+  '@al-ummah-now/openauth@1.5.1(arctic@3.7.0)(hono@5.0.2)':
     dependencies:
       '@simplewebauthn/server': 13.3.3
       '@standard-schema/spec': 1.0.0-beta.3
       arctic: 3.7.0
       aws4fetch: 1.0.20
-      hono: 4.13.23
+      hono: 5.0.2
       jose: 5.9.6
 
   '@axe-core/playwright@4.14.1(playwright-core@1.65.2)':
@@ -4954,7 +4954,7 @@ snapshots:
     dependencies:
       hermes-estree: 0.25.1
 
-  hono@4.13.23: {}
+  hono@5.0.2: {}
 
   hookified@1.15.1: {}
 
