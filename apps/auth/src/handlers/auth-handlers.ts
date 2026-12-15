@@ -10,7 +10,7 @@ import { getClientIP, RATE_LIMIT_PERIOD_SECONDS } from '../rate-limit';
 import { getAuditEmitter } from '../audit-emitter';
 import { createLoginSuccessEvent, createLoginFailedEvent } from '../audit-events';
 import { trackEvent } from '../utils/analytics';
-import { shouldSinkCode, sinkKey, storeSinkCode, markRunUser, type RunUsersEnv } from '../utils/e2e-sink';
+import { sinkDecision, sinkKey, storeSinkCode, markRunUser, type RunUsersEnv } from '../utils/e2e-sink';
 import { CODE_TTL_SECONDS, recordCode } from '../security/password-attempts';
 import type { RBACServiceImpl } from '@al-ummah-now/openauth/rbac/index';
 import { Storage, type StorageAdapter } from '@al-ummah-now/openauth/storage/storage';
@@ -543,7 +543,8 @@ export function createSendCodeHandler(
 		// from one IP, and each test uses its own address, so the per-address limit
 		// still applies.
 		const clientIP = getClientIP(request);
-		const sinkThisCode = await shouldSinkCode(env, email);
+		const sink = await sinkDecision(env, email);
+		const sinkThisCode = sink === 'sink';
 		const rateLimitKey = sinkThisCode ? `e2e:${email.toLowerCase()}` : `ip:${clientIP}`;
 		const isLocalhost = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
 
@@ -608,6 +609,9 @@ export function createSendCodeHandler(
 
 			// QA/stage E2E addresses: store the code for the test instead of emailing it.
 			// Runs after RESEND_API_KEY resolves, so a missing secret still fails here.
+			// The sink secret did not resolve (warned in sinkDecision): fail closed, never
+			// mail an E2E address, so the test reads "code not sent" instead of an empty sink.
+			if (sink === 'unavailable') return CODE_SEND_FAILED;
 			if (sinkThisCode) {
 				await storeSinkCode(env, email, code);
 				logger.info('Verification code stored in E2E sink');

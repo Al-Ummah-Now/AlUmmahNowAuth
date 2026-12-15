@@ -8,7 +8,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { env } from 'cloudflare:test';
 import '../test-setup';
 import { fakeLimiter } from './helpers/fake-limiter';
-import { isAuthorizedTestRequest, isE2EAddress, shouldSinkCode, sinkKey, type E2ESinkEnv } from '../utils/e2e-sink';
+import { isAuthorizedTestRequest, isE2EAddress, sinkDecision, sinkKey, type E2ESinkEnv } from '../utils/e2e-sink';
+import { logger } from '../logger';
 import { routeTestEndpoints } from '../routes/test-routes';
 
 const sendEmailMock = vi.fn();
@@ -45,7 +46,9 @@ describe('isE2EAddress', () => {
 	});
 });
 
-describe('shouldSinkCode', () => {
+describe('sinkDecision', () => {
+	const shouldSinkCode = async (e: E2ESinkEnv, email: string) => (await sinkDecision(e, email)) === 'sink';
+
 	it('sinks E2E addresses on QA and stage', async () => {
 		expect(await shouldSinkCode(sinkEnv(), E2E_EMAIL)).toBe(true);
 		expect(
@@ -67,11 +70,36 @@ describe('shouldSinkCode', () => {
 		expect(await shouldSinkCode(sinkEnv({ ENVIRONMENT: environment }), E2E_EMAIL)).toBe(false);
 	});
 
-	it('does not sink without the secret binding, or when it fails to resolve', async () => {
-		expect(await shouldSinkCode(sinkEnv({ E2E_CODE_SINK_SECRET: undefined }), E2E_EMAIL)).toBe(false);
-		expect(
-			await shouldSinkCode(sinkEnv({ E2E_CODE_SINK_SECRET: { get: async () => { throw new Error('denied'); } } }), E2E_EMAIL)
-		).toBe(false);
+	it('emails as before when the deployment has no secret binding at all', async () => {
+		expect(await sinkDecision(sinkEnv({ E2E_CODE_SINK_SECRET: undefined }), E2E_EMAIL)).toBe('email');
+	});
+
+	// Release run 49572909691 (2026-12-15): a sink address got no code in 30 s. A failed lookup of the
+	// bound secret used to turn the sink off without a word, so the code went to Resend instead.
+	it('fails closed with a warning when the bound secret does not resolve (never a real email)', async () => {
+		const warn = vi.spyOn(logger, 'warn');
+		const failing = { get: vi.fn(async () => { throw new Error('Secrets Store unavailable'); }) };
+		expect(await sinkDecision(sinkEnv({ E2E_CODE_SINK_SECRET: failing }), E2E_EMAIL)).toBe('unavailable');
+		expect(failing.get).toHaveBeenCalledTimes(2); // one retry
+		expect(warn).toHaveBeenCalledWith(expect.stringContaining('E2E_CODE_SINK_SECRET'), expect.objectContaining({ binding: 'E2E_CODE_SINK_SECRET', reason: 'Secrets Store unavailable' }));
+		expect(JSON.stringify(warn.mock.calls)).not.toContain(SECRET);
+		warn.mockRestore();
+	});
+
+	it('fails closed when the bound secret resolves empty', async () => {
+		expect(await sinkDecision(sinkEnv({ E2E_CODE_SINK_SECRET: { get: async () => '' } }), E2E_EMAIL)).toBe('unavailable');
+	});
+
+	it('a lookup that fails once and then answers still sinks', async () => {
+		let calls = 0;
+		const flaky = { get: async () => { if (calls++ === 0) throw new Error('blip'); return SECRET; } };
+		expect(await sinkDecision(sinkEnv({ E2E_CODE_SINK_SECRET: flaky }), E2E_EMAIL)).toBe('sink');
+	});
+
+	it('production is untouched: a failing binding there still means email', async () => {
+		const failing = { get: async () => { throw new Error('denied'); } };
+		const prod = sinkEnv({ ENVIRONMENT: 'production', OPENAUTH_ISSUER: 'https://auth.alummahnow.net', E2E_CODE_SINK_SECRET: failing });
+		expect(await sinkDecision(prod, E2E_EMAIL)).toBe('email');
 	});
 
 	it('does not sink real addresses', async () => {
@@ -86,6 +114,14 @@ describe('isAuthorizedTestRequest', () => {
 		expect(await isAuthorizedTestRequest(sinkEnv(), req(SECRET))).toBe(true);
 		expect(await isAuthorizedTestRequest(sinkEnv(), req('wrong'))).toBe(false);
 		expect(await isAuthorizedTestRequest(sinkEnv(), req())).toBe(false);
+	});
+
+	it('rejects with a warning naming the binding when the secret lookup fails', async () => {
+		const warn = vi.spyOn(logger, 'warn');
+		const failing = sinkEnv({ E2E_CODE_SINK_SECRET: { get: async () => { throw new Error('Secrets Store unavailable'); } } });
+		expect(await isAuthorizedTestRequest(failing, req(SECRET))).toBe(false);
+		expect(warn).toHaveBeenCalledWith(expect.stringContaining('E2E_CODE_SINK_SECRET'), expect.objectContaining({ binding: 'E2E_CODE_SINK_SECRET' }));
+		warn.mockRestore();
 	});
 
 	it('rejects the right secret in production', async () => {
@@ -188,6 +224,14 @@ describe('send-code handler with the sink', () => {
 		const results = [];
 		for (let i = 0; i < 8; i++) results.push(await handler(prod, '203.0.113.8')(`prod-rl-${i}@e2e.alummahnow.net`, '444444'));
 		expect(results).toContainEqual({ type: 'code_send_failed' });
+	});
+
+	it('refuses to email an E2E address on QA when the sink secret lookup fails', async () => {
+		const failing = { get: async () => { throw new Error('Secrets Store unavailable'); } };
+		const email = 'secret-down@e2e.alummahnow.net';
+		await expect(handler({ E2E_CODE_SINK_SECRET: failing })(email, '555555')).resolves.toEqual({ type: 'code_send_failed' });
+		expect(sendEmailMock).not.toHaveBeenCalled();
+		expect(await env.AUTH_STORAGE.get(sinkKey(email))).toBeNull();
 	});
 
 	it('emails E2E addresses in production', async () => {

@@ -12,6 +12,7 @@
  *   4. the issuer is not the production issuer
  */
 import { BRAND, urlHostname } from '../../../../packages/ui/src/brand/index.ts';
+import { logger } from '../logger';
 
 export const E2E_EMAIL_DOMAIN = BRAND.hosts.e2eEmailDomain;
 export const E2E_SECRET_HEADER = 'X-E2E-Secret';
@@ -28,17 +29,39 @@ export interface E2ESinkEnv {
 
 export const sinkKey = (email: string) => `test:email:${email.toLowerCase()}`;
 
-/** Resolves a plain-string or Secrets Store binding; '' when absent or failing. */
-async function resolveSecret(binding: unknown): Promise<string> {
-	if (typeof binding === 'string') return binding;
-	if (binding && typeof (binding as { get?: unknown }).get === 'function') {
+const SINK_SECRET_BINDING = 'E2E_CODE_SINK_SECRET';
+
+type Resolved = { secret: string; bound: boolean; reason?: string };
+
+/**
+ * Resolves a plain-string or Secrets Store binding. A Secrets Store lookup that
+ * throws is tried once more (a transient failure); `reason` says why there is
+ * no secret when the binding exists. Never returns or logs the value elsewhere.
+ */
+async function resolveSecret(binding: unknown): Promise<Resolved> {
+	if (typeof binding === 'string') return { secret: binding, bound: true, reason: binding ? undefined : 'empty' };
+	if (!binding || typeof (binding as { get?: unknown }).get !== 'function') return { secret: '', bound: false };
+	let reason = 'empty';
+	for (let attempt = 0; attempt < 2; attempt++) {
 		try {
-			return (await (binding as { get: () => Promise<string> }).get()) || '';
-		} catch {
-			return '';
+			const secret = (await (binding as { get: () => Promise<string> }).get()) || '';
+			if (secret) return { secret, bound: true };
+			return { secret: '', bound: true, reason: 'empty' };
+		} catch (error) {
+			reason = error instanceof Error ? error.message : String(error);
 		}
 	}
-	return '';
+	return { secret: '', bound: true, reason };
+}
+
+/** A bound secret that did not resolve: always worth a warning (binding name and reason, never the value). */
+function warnUnresolved(resolved: Resolved, where: string): void {
+	if (resolved.bound && !resolved.secret) {
+		logger.warn(`E2E test support is off for this request: the ${SINK_SECRET_BINDING} binding did not resolve (${where})`, {
+			binding: SINK_SECRET_BINDING,
+			reason: resolved.reason,
+		});
+	}
 }
 
 function isNonProductionEnv(env: Pick<E2ESinkEnv, 'ENVIRONMENT' | 'OPENAUTH_ISSUER'>): boolean {
@@ -52,9 +75,11 @@ function isNonProductionEnv(env: Pick<E2ESinkEnv, 'ENVIRONMENT' | 'OPENAUTH_ISSU
 }
 
 /** The secret, when test support is enabled in this deployment; otherwise ''. */
-async function testSecret(env: Omit<E2ESinkEnv, 'AUTH_STORAGE'>): Promise<string> {
+async function testSecret(env: Omit<E2ESinkEnv, 'AUTH_STORAGE'>, where: string): Promise<string> {
 	if (!isNonProductionEnv(env)) return '';
-	return resolveSecret(env.E2E_CODE_SINK_SECRET);
+	const resolved = await resolveSecret(env.E2E_CODE_SINK_SECRET);
+	warnUnresolved(resolved, where);
+	return resolved.secret;
 }
 
 export function isE2EAddress(email: string): boolean {
@@ -62,10 +87,23 @@ export function isE2EAddress(email: string): boolean {
 	return at > 0 && email.slice(at + 1).toLowerCase() === E2E_EMAIL_DOMAIN;
 }
 
-/** True when a code for `email` must go to the sink instead of being emailed. */
-export async function shouldSinkCode(env: E2ESinkEnv, email: string): Promise<boolean> {
-	if (!isE2EAddress(email)) return false;
-	return (await testSecret(env)) !== '';
+/**
+ * Where a code (or link) for `email` goes:
+ * - 'sink': an E2E address on QA/stage with the secret: stored for the test, not emailed;
+ * - 'email': every other address, production, and deployments with no secret bound at all;
+ * - 'unavailable': an E2E address on QA/stage whose bound secret did not resolve. Fail closed:
+ *   never mailed (the domain has no MX, so the code would just vanish) and never sinked; the
+ *   caller reports "code not sent", so the test fails with that instead of waiting on an empty sink.
+ */
+export type SinkDecision = 'sink' | 'email' | 'unavailable';
+
+export async function sinkDecision(env: E2ESinkEnv, email: string): Promise<SinkDecision> {
+	if (!isE2EAddress(email) || !isNonProductionEnv(env)) return 'email';
+	const resolved = await resolveSecret(env.E2E_CODE_SINK_SECRET);
+	if (resolved.secret) return 'sink';
+	if (!resolved.bound) return 'email';
+	warnUnresolved(resolved, 'code not sent');
+	return 'unavailable';
 }
 
 export async function storeSinkCode(env: E2ESinkEnv, email: string, code: string): Promise<void> {
@@ -89,7 +127,7 @@ export function constantTimeEqual(a: string, b: string): boolean {
  * routes are not discoverable.
  */
 export async function isAuthorizedTestRequest(env: E2ESinkEnv, request: Request): Promise<boolean> {
-	const expected = await testSecret(env);
+	const expected = await testSecret(env, 'test route');
 	if (!expected) return false;
 	const provided = request.headers.get(E2E_SECRET_HEADER) ?? '';
 	return constantTimeEqual(provided, expected);
@@ -126,7 +164,7 @@ export interface RunUsersEnv extends E2ESinkEnv {
 export async function runUsersEnabled(env: Omit<RunUsersEnv, 'AUTH_STORAGE'>): Promise<boolean> {
 	if (env.E2E_RUN_USERS !== RUN_USERS_FLAG) return false;
 	if (typeof env.TEST_PROMOTE_SECRET !== 'string' || env.TEST_PROMOTE_SECRET.length < 16) return false;
-	return (await testSecret(env)) !== '';
+	return (await testSecret(env, 'run accounts')) !== '';
 }
 
 /** users.metadata key the provisioning path sets; only accounts carrying it can be deleted by the run routes. */
