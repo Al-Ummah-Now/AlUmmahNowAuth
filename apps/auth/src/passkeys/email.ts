@@ -9,7 +9,7 @@ import SendEmail from '../email';
 import { formatEmailDate, renderEmail, type EmailDoc, type EmailLocale } from '../email/layout';
 import { logger } from '../logger';
 import { requireSecret } from '../utils/secrets';
-import { shouldSinkCode, storeSinkCode, type E2ESinkEnv } from '../utils/e2e-sink';
+import { sinkDecision, storeSinkCode, type E2ESinkEnv } from '../utils/e2e-sink';
 import { BRAND, sentenceStart } from '../../../../packages/ui/src/brand/index.ts';
 
 const FROM = BRAND.email.from;
@@ -131,7 +131,10 @@ export interface PasskeyEmailEnv extends E2ESinkEnv {
  */
 export async function sendPasskeyEmail(env: PasskeyEmailEnv, to: string, email: PasskeyEmail, locale: EmailLocale): Promise<boolean> {
 	try {
-		if (email.kind === 'code' && (await shouldSinkCode(env, to))) {
+		const sink = await sinkDecision(env, to);
+		// An E2E address whose sink is unavailable (QA/stage, warned) is never mailed
+		if (sink === 'unavailable') return false;
+		if (email.kind === 'code' && sink === 'sink') {
 			await storeSinkCode(env, to, email.code);
 			return true;
 		}

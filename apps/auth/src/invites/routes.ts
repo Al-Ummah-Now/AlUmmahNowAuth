@@ -27,7 +27,7 @@ import { emitAuditEvent } from '../audit-emitter';
 import { AuditEventSeverity, AuditEventType } from '../audit-events';
 import { logger } from '../logger';
 import { isAllowedOrigin } from '../utils/cors';
-import { isE2EAddress, markRunUser, shouldSinkCode, SINK_TTL_SECONDS, type RunUsersEnv } from '../utils/e2e-sink';
+import { markRunUser, sinkDecision, SINK_TTL_SECONDS, type RunUsersEnv } from '../utils/e2e-sink';
 import { requireSecret } from '../utils/secrets';
 import { signInFallbackUrl } from '../utils/sign-in-restart';
 import SendEmail from '../email';
@@ -132,7 +132,10 @@ export async function deliverInvite(
 	link: string,
 	opts: { video?: unknown; emailCopy?: unknown; purpose?: 'invite' | 'sign-in' } = {}
 ): Promise<{ sent: boolean; via: 'email' | 'e2e_sink' | 'none'; error?: string }> {
-	if (isE2EAddress(invite.email) && (await shouldSinkCode(env, invite.email))) {
+	const sink = await sinkDecision(env, invite.email);
+	// An E2E address whose sink is unavailable (QA/stage, warned) is never mailed
+	if (sink === 'unavailable') return { sent: false, via: 'none', error: 'e2e_sink_unavailable' };
+	if (sink === 'sink') {
 		await env.AUTH_STORAGE.put(`test:invite:${invite.email}`, JSON.stringify({ link, at: Date.now(), purpose: opts.purpose ?? 'invite' }), { expirationTtl: SINK_TTL_SECONDS });
 		return { sent: true, via: 'e2e_sink' };
 	}
