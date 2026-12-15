@@ -83,21 +83,21 @@
   "packageManager": "pnpm@9.0.0",
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
-    "@cloudflare/vitest-plugin": "^1.10.3",
-    "@cloudflare/workers-types": "^5.20261203.1",
+    "@cloudflare/vitest-plugin": "^1.11.3",
+    "@cloudflare/workers-types": "^5.20261210.1",
     "@eslint/js": "^10.0.1",
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "^1.66.0",
     "@types/node": "^26.6.11",
     "dotenv": "^18.0.10",
-    "eslint": "^10.16.0",
+    "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
     "globals": "^17.15.0",
-    "playwright": "^1.65.2",
+    "playwright": "^1.66.0",
     "typescript": "6.0.3",
-    "typescript-eslint": "^8.74.0",
+    "typescript-eslint": "^8.75.0",
     "vitest": "^5.1.2",
-    "wrangler": "~4.171.0"
+    "wrangler": "~4.173.1"
   },
   "dependencies": {
     "@al-ummah-now/openauth": "1.5.1"
