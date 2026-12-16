@@ -142,6 +142,6 @@
   "Revoked": "أُلغي الوصول",
   "No such connected app, or agent access is off": "لا يوجد تطبيق متصل بهذا المعرّف، أو وصول المساعدين معطّل",
   "Maintenance: try again later": "صيانة: حاول لاحقًا",
-  "Digital Asset Links statements (delegate_permission/common.get_login_creds), one per Android app and its signing certificates. Password managers check this host before offering a passkey saved on it to an app.": "بيانات روابط الأصول الرقمية (delegate_permission/common.get_login_creds)، بيان لكل تطبيق أندرويد وشهادات توقيعه. يتحقق منها مدير كلمات المرور قبل أن يعرض على تطبيقٍ مفتاحَ مرور محفوظًا لهذا النطاق.",
+  "Digital Asset Links statements (delegate_permission/common.handle_all_urls and delegate_permission/common.get_login_creds), one per Android app and its signing certificates. Password managers check this host before offering a passkey saved on it to an app.": "بيانات روابط الأصول الرقمية (delegate_permission/common.handle_all_urls وdelegate_permission/common.get_login_creds)، بيان لكل تطبيق أندرويد وشهادات توقيعه. يتحقق منها مدير كلمات المرور قبل أن يعرض على تطبيقٍ مفتاحَ مرور محفوظًا لهذا النطاق.",
   "Digital Asset Links statements": "بيانات روابط الأصول الرقمية"
 }
