@@ -162,7 +162,7 @@
         "ACCOUNT_EVENTS": "off",
         "ENVIRONMENT": "production",
         "PASSKEY_PROMPT": "on",
-        "ANDROID_APP_CERTS": "{}",
+        "ANDROID_APP_CERTS": "{\"net.alummahnow.studio\": [\"63:C1:67:17:E0:CE:E2:F6:CD:26:CC:58:FB:5A:82:15:4F:02:EF:79:84:29:EC:E4:AB:34:B6:34:AA:CF:BA:60\"]}",
         "TURNSTILE_MODE": "monitor",
         "TURNSTILE_SITE_KEY": "0x4AAAAAAGYo3M-KEXkp9iCk",
         "AUDIT_SAMPLE": "",
