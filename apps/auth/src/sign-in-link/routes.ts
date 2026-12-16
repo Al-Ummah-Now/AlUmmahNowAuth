@@ -28,7 +28,7 @@
  * invite resend's limits).
  */
 import { html, raw } from 'hono/html';
-import { Layout } from '@al-ummah-now/openauth/ui/base';
+import { brandedLayout } from '../ui/branded-layout';
 import type { Theme } from '@al-ummah-now/openauth/ui/theme';
 import { Storage } from '@al-ummah-now/openauth/storage/storage';
 import type { StorageAdapter } from '@al-ummah-now/openauth/storage/storage';
@@ -154,7 +154,7 @@ const viewPath = (view: View, back: string, lang: Lang) =>
 	`${SIGN_IN_LINK_PATH}?${new URLSearchParams({ state: view, back, lang }).toString()}`;
 
 async function respond(lang: Lang, theme: Theme | undefined, status: number, body: ReturnType<typeof html>, self: string): Promise<Response> {
-	const page = Layout({ theme, locale: lang, children: html`<style>${raw(PAGE_STYLE)}</style>${body}` });
+	const page = brandedLayout({ theme, locale: lang, children: html`<style>${raw(PAGE_STYLE)}</style>${body}` });
 	return new Response(`<!DOCTYPE html>${await page.toString()}`, {
 		status,
 		headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Language': lang, 'Content-Location': self, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex' },

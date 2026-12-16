@@ -191,6 +191,23 @@ describe('single sign-on (worker)', () => {
 		expect(browser.jar.has('__session')).toBe(true);
 	});
 
+	it.each([
+		['en', 'ltr', 'Al Ummah Now'],
+		['ar', 'rtl', 'الأمة الآن'],
+	])('renders the sign-out confirmation with Auth branding in %s', async (lang, dir, title) => {
+		const res = await new Browser().fetch(`/logout?lang=${lang}`, {
+			headers: { 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Dest': 'document' },
+		});
+		expect(res.status).toBe(200);
+		expect(res.headers.get('Content-Language')).toBe(lang);
+		const page = await res.text();
+		expect(page).toContain(`<html lang="${lang}" dir="${dir}"`);
+		expect(page).toContain(`<title>${title}</title>`);
+		expect(page).toMatch(/data-component="logo"[^>]+data-mode="light"/);
+		expect(page).toMatch(/data-component="logo"[^>]+data-mode="dark"/);
+		expect(page).not.toMatch(/<title>OpenAuth|<svg[^>]+data-component="logo-default"|openauth\.js\.org\/favicon/i);
+	});
+
 	it('logout CSRF: another site cannot sign the browser out; it gets the "Sign out?" page', async () => {
 		const browser = new Browser();
 		await browser.signIn(PROFILE);
@@ -272,6 +289,7 @@ describe('single sign-on (worker)', () => {
 const STUDIO = { id: 'test-native-studio', redirect: 'alummahnow-studio://auth/callback', logout: 'alummahnow-studio://auth/logout' };
 /** Another native client: its app URIs are not Studio's. */
 const VIEWER = { id: 'test-native-viewer', logout: 'alummahnow://auth/logout' };
+const NATIVE_ADMIN = { id: 'test-native-admin', logout: 'alummahnow-admin://auth/logout' };
 
 async function registerNativeClient(id: string, redirects: string[], opts: { metadata?: object; secretHash?: string | null; enabled?: number } = {}) {
 	const now = Date.now();
@@ -309,6 +327,7 @@ describe('native app sign-out (#310)', () => {
 	beforeAll(async () => {
 		await registerNativeClient(STUDIO.id, [STUDIO.redirect, 'https://videos.example/app/studio/auth/callback']);
 		await registerNativeClient(VIEWER.id, ['alummahnow://auth/callback']);
+		await registerNativeClient(NATIVE_ADMIN.id, ['alummahnow-admin://auth/callback']);
 		await registerNativeClient('test-native-disabled', [STUDIO.redirect], { enabled: 0 });
 		await registerNativeClient('test-native-secret', [STUDIO.redirect], { secretHash: 'some-hash' });
 		await registerNativeClient('test-not-native', [STUDIO.redirect], { metadata: { type: 'web' } });
@@ -348,15 +367,20 @@ describe('native app sign-out (#310)', () => {
 		expect((await walkLogoutChain(browser, res)).location).toBe(STUDIO.redirect);
 	});
 
-	it('an Android Custom Tab (Referer android-app://) signs out at once even when marked cross-site', async () => {
+	it.each([
+		['net.alummahnow.studio', STUDIO],
+		['net.alummahnow.admin', NATIVE_ADMIN],
+		['net.alummahnow.app', VIEWER],
+	])('a Custom Tab from %s requires a registered native return to bypass confirmation', async (pkg, client) => {
 		const browser = new Browser();
 		await browser.signIn(PROFILE);
-		const res = await browser.fetch(nativeLogoutPath({ client_id: STUDIO.id, post_logout_redirect_uri: STUDIO.logout }), {
-			headers: { 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Dest': 'document', 'Sec-Fetch-Mode': 'navigate', Referer: 'android-app://net.alummahnow.studio/' },
-		});
+		const headers = { 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Dest': 'document', 'Sec-Fetch-Mode': 'navigate', Referer: `android-app://${pkg}/` };
+		expect((await browser.fetch('/logout', { headers })).status).toBe(200);
+		expect(browser.jar.has('__session')).toBe(true);
+		const res = await browser.fetch(nativeLogoutPath({ client_id: client.id, post_logout_redirect_uri: client.logout }), { headers });
 		expect(res.status).toBe(302);
 		expect(browser.jar.has('__session')).toBe(false);
-		expect((await walkLogoutChain(browser, res)).location).toBe(STUDIO.logout);
+		expect((await walkLogoutChain(browser, res)).location).toBe(client.logout);
 	});
 
 	it('logout CSRF: a website sending the browser to the native sign-out still gets the "Sign out?" page, which returns to the app', async () => {

@@ -44,6 +44,11 @@ import { D1SessionAdapter } from '../adapters/session-adapter';
 import { parseCookie, decryptSessionCookie } from '@al-ummah-now/openauth/session/cookie';
 import { clearSessionCookieHeader } from '@al-ummah-now/openauth/session/middleware';
 import { getLocaleFromRequest } from '@al-ummah-now/openauth/ui/i18n';
+import { openauthThemeFor } from '../../../../packages/ui/src/auth-theme/compile.ts';
+import { signInFavicon } from '../themes/favicon';
+import { requestedTheme } from '../themes/pages';
+import { assetBaseOf, resolveRequestTheme } from '../themes/runtime';
+import { ThemeStore } from '../themes/store';
 import { renderSignOutConfirmPage } from '../ui/sign-out-confirm-page';
 import { isSiteReturnUrl, type SiteRedirectEnv } from '../utils/site-redirects';
 import { MAX_LOGOUT_STATE, nativeLogoutReturn, withLogoutState } from '../security/native-logout-return';
@@ -183,7 +188,7 @@ async function revokeBrowserSession(request: Request, env: LogoutEnv): Promise<b
 
 export async function handleLogout(
 	request: Request,
-	env: LogoutEnv,
+	env: LogoutEnv & Pick<Env, 'AUTH_DB' | 'AUTH_THEMES' | 'OPENAUTH_ISSUER' | 'ENVIRONMENT'>,
 	ctx: LogoutContext,
 	requestId: string,
 	isProduction: boolean
@@ -213,7 +218,13 @@ export async function handleLogout(
 				nativeClient: target.clientId !== null,
 			});
 			ctx.waitUntil(logger.finalizeRequest());
-			const page = await renderSignOutConfirmPage(getLocaleFromRequest(request), target.returnTo, {
+			const { compiled } = await resolveRequestTheme(new ThemeStore(env.AUTH_DB, env.AUTH_THEMES), {
+				requested: requestedTheme(url),
+				clientId: target.clientId,
+				assetBase: assetBaseOf(env, url),
+			});
+			const theme = { ...openauthThemeFor(compiled), favicon: signInFavicon(compiled, env.ENVIRONMENT) };
+			const page = await renderSignOutConfirmPage(getLocaleFromRequest(request), target.returnTo, theme, {
 				clientId: target.clientId,
 				state: target.state,
 			});
