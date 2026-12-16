@@ -1,7 +1,7 @@
 /**
- * /.well-known/assetlinks.json on the Auth host (auth.alummahnow.net).
+ * /.well-known/assetlinks.json on the Auth host (auth.<apex>).
  *
- * The passkey RP id is the apex (alummahnow.net), whose file the www Worker serves. Password
+ * The passkey RP id is the apex, whose file the www Worker serves. Password
  * managers such as 1Password also save the page a passkey was created on (auth.<apex>) as the
  * item's website, and check that host's Digital Asset Links before offering the passkey to an
  * Android app. Without this file they refuse with "The associated URL for this passkey does not
