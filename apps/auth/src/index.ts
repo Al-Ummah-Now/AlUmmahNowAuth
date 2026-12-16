@@ -92,6 +92,7 @@ import { openauthThemeFor } from '../../../packages/ui/src/auth-theme/compile.ts
 import { compileBuiltin } from '../../../packages/ui/src/auth-theme/builtin.ts';
 import { BUILTIN_DEFAULT_THEME } from '../../../packages/ui/src/auth-theme/resolve.ts';
 import { serveIcon, signInFavicon } from './themes/favicon';
+import { serveAssetLinks } from './passkeys/asset-links';
 import { PASSWORD_COPY, SEND_CODE_UNAVAILABLE, sendCodeRateLimitMessage } from "./ui/copy";
 import { ThemeStore } from "./themes/store";
 import { assetBaseOf, resolveRequestTheme } from "./themes/runtime";
@@ -168,6 +169,10 @@ const worker = {
     // Tab and app icons: public, before any issuer work
     const icon = serveIcon(pathname, request.method);
     if (icon) return withRequestId(icon, requestId);
+
+    // Android apps allowed to use passkeys saved for this host (password managers check it): public, before any issuer work
+    const assetLinks = serveAssetLinks(pathname, request.method, env);
+    if (assetLinks) return withRequestId(assetLinks, requestId);
 
     // The audit emitter is shared by the isolate's requests: it gets the plain bindings
     setupAuditEmitter(env, ctx);
