@@ -39,6 +39,14 @@ updates:
         patterns:
           - "*"
     ignore:
+      # OpenAuth imports the AWS Lambda adapter subpath removed by Hono 5.
+      # Revisit after Al-Ummah-Now/openauth#82 releases Hono 5 support.
+      - dependency-name: "hono"
+        versions: [">=5.0.0 <6.0.0"]
+      # The admin build and release pipeline still use v1 Wrangler config.
+      # Revisit after the Cloudflare Vite plugin v2 migration (#624).
+      - dependency-name: "@cloudflare/vite-plugin"
+        versions: [">=2.0.0 <3.0.0"]
       # Our own openauth fork: each version is pinned on purpose when the fork releases.
       # GitHub Packages' "latest" tag lags the newest publish, so Dependabot proposed
       # 1.0.59 -> 1.0.58 (a downgrade) and 1.0.18 -> 1.0.58 for packages/ui (#458).
