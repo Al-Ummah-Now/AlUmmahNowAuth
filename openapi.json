@@ -176,6 +176,59 @@
         "security": []
       }
     },
+    "/.well-known/assetlinks.json": {
+      "get": {
+        "tags": [
+          "Discovery"
+        ],
+        "operationId": "getAssetLinks",
+        "summary": "Android apps allowed to use this host's passkeys",
+        "x-summary-ar": "تطبيقات أندرويد المسموح لها باستخدام مفاتيح مرور هذا النطاق",
+        "x-audience": "public",
+        "description": "Digital Asset Links statements (delegate_permission/common.get_login_creds), one per Android app and its signing certificates. Password managers check this host before offering a passkey saved on it to an app.",
+        "responses": {
+          "200": {
+            "description": "Digital Asset Links statements",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      },
+      "head": {
+        "tags": [
+          "Discovery"
+        ],
+        "operationId": "getAssetLinksHead",
+        "summary": "Android apps allowed to use this host's passkeys, without a body",
+        "x-summary-ar": "تطبيقات أندرويد المسموح لها باستخدام مفاتيح مرور هذا النطاق (بلا محتوى)",
+        "x-audience": "public",
+        "responses": {
+          "200": {
+            "description": "Digital Asset Links statements",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
     "/authorize": {
       "get": {
         "tags": [

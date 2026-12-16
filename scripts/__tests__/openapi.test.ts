@@ -148,6 +148,7 @@ const LITERALS: Record<string, Record<string, string[]>> = {
 	},
 	'deletions/routes.ts': { '/${opts.prefix}': DISPATCH },
 	'handlers/account-picker-signout.ts': { '/account-picker/remove': DISPATCH },
+	'passkeys/asset-links.ts': { '/.well-known/assetlinks.json': ops('GET /.well-known/assetlinks.json', 'HEAD /.well-known/assetlinks.json') },
 	// Guards in front of OpenAuth's POST /admin/clients and PATCH /admin/clients/{id} (both names required), not routes
 	'middleware/client-localized-name.ts': { '/^\\/clients\\/?$/': DISPATCH, '/^\\/clients\\/[^/]+\\/?$/': DISPATCH },
 	// Which paths' answers get the account headers, not a route
