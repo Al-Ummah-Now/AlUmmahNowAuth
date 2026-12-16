@@ -5,7 +5,7 @@
  * language (en/ar from `?lang=`). Never a raw error.
  */
 import { html } from 'hono/html';
-import { Layout } from '@al-ummah-now/openauth/ui/base';
+import { brandedLayout } from './branded-layout';
 import type { Theme } from '@al-ummah-now/openauth/ui/theme';
 import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
 
@@ -38,7 +38,7 @@ export async function renderAccountSuspendedPage(locale: string, homeUrl: string
 		<p data-component="description">${t.support} <a data-component="link" href="mailto:${SUPPORT_EMAIL}" dir="ltr">${SUPPORT_EMAIL}</a></p>
 		<a data-component="button" href="${homeUrl}" data-action="home">${t.back}</a>
 	</div>`;
-	const page = Layout({ theme, locale: lang, children: body });
+	const page = brandedLayout({ theme, locale: lang, children: body });
 	return new Response(`<!DOCTYPE html>${await page.toString()}`, {
 		status: 403,
 		headers: {

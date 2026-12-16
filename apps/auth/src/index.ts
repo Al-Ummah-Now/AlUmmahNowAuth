@@ -95,6 +95,7 @@ import { serveIcon, signInFavicon } from './themes/favicon';
 import { serveAssetLinks } from './passkeys/asset-links';
 import { PASSWORD_COPY, SEND_CODE_UNAVAILABLE, sendCodeRateLimitMessage } from "./ui/copy";
 import { ThemeStore } from "./themes/store";
+import { brandedPageTheme } from './ui/branded-layout';
 import { assetBaseOf, resolveRequestTheme } from "./themes/runtime";
 import { finishThemedResponse, requestedTheme, signInHeaderFor, wantsPage } from "./themes/pages";
 
@@ -582,7 +583,7 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
         }))).compiled
       : compileBuiltin(BUILTIN_DEFAULT_THEME, issuerOrigin)!;
 
-    const openauthTheme = { ...openauthThemeFor(theme), favicon: signInFavicon(theme, env.ENVIRONMENT) };
+    const openauthTheme = brandedPageTheme({ ...openauthThemeFor(theme), favicon: signInFavicon(theme, env.ENVIRONMENT) });
     // Scholar sites: the one exact callback of a live site's primary host (site-redirects.ts)
     const siteRedirect = await allowedSiteRedirect(env, request);
     let sendCodeRetryAfter: number | undefined;

@@ -9,7 +9,7 @@
  * language (en/ar from `?lang=` only). Never a browser prompt.
  */
 import { html } from 'hono/html';
-import { Layout } from '@al-ummah-now/openauth/ui/base';
+import { brandedLayout, type PageTheme } from './branded-layout';
 import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
 
 type Locale = 'en' | 'ar';
@@ -35,7 +35,7 @@ export interface SignOutNativeReturn {
 	state: string | null;
 }
 
-export async function renderSignOutConfirmPage(locale: string, returnTo: string, native?: SignOutNativeReturn): Promise<Response> {
+export async function renderSignOutConfirmPage(locale: string, returnTo: string, theme: PageTheme, native?: SignOutNativeReturn): Promise<Response> {
 	const lang: Locale = locale === 'ar' ? 'ar' : 'en';
 	const t = COPY[lang];
 	// hono/html escapes every interpolated value (returnTo included)
@@ -48,7 +48,7 @@ export async function renderSignOutConfirmPage(locale: string, returnTo: string,
 		<button data-component="button" type="submit" data-action="sign-out">${t.signOut}</button>
 		<a data-component="link" href="${returnTo}" data-action="stay">${t.stay}</a>
 	</form>`;
-	const page = Layout({ locale: lang, children: body });
+	const page = brandedLayout({ theme, locale: lang, children: body });
 	return new Response(`<!DOCTYPE html>${await page.toString()}`, {
 		status: 200,
 		headers: {

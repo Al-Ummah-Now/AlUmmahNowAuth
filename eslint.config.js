@@ -68,6 +68,19 @@ export default tseslint.config(
     },
   },
 
+  {
+    files: ['**/*.{js,mjs,cjs,ts,tsx}'],
+    ignores: ['apps/auth/src/ui/branded-layout.ts'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        paths: [{
+          name: '@al-ummah-now/openauth/ui/base',
+          message: 'Use brandedLayout so Auth pages always have the site theme.',
+        }],
+      }],
+    },
+  },
+
   // Cloudflare Workers apps (auth, audit-consumer, profile)
   {
     files: ['apps/auth/**/*.ts', 'apps/audit-consumer/**/*.ts', 'apps/profile/**/*.ts'],

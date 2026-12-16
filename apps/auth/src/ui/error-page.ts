@@ -8,7 +8,7 @@
  * English unless `?lang=ar`. Never a stack trace, a raw message or a timestamp; the reference to quote.
  */
 import { html, raw } from 'hono/html';
-import { Layout } from '@al-ummah-now/openauth/ui/base';
+import { brandedLayout } from './branded-layout';
 import { compileBuiltin } from '../../../../packages/ui/src/auth-theme/builtin.ts';
 import { openauthThemeFor } from '../../../../packages/ui/src/auth-theme/compile.ts';
 import { BUILTIN_DEFAULT_THEME } from '../../../../packages/ui/src/auth-theme/resolve.ts';
@@ -193,7 +193,7 @@ async function renderFamilyPage(o: RenderOptions): Promise<Response> {
 		</div>
 		<script>${raw(COPY_SCRIPT)}</script>`;
 	const theme = { ...openauthThemeFor(compiled), favicon: signInFavicon(compiled, o.env?.ENVIRONMENT) };
-	const page = Layout({ theme, locale, children: body });
+	const page = brandedLayout({ theme, locale, children: body });
 	// The tab says what happened; the sign-in card's branding (logo and wordmark h1) is not drawn here:
 	// the family card has its own heading and the header already carries the brand.
 	const doc = `<!DOCTYPE html>${(await page.toString())

@@ -13,7 +13,7 @@
  * issues the code. "Cancel" returns `access_denied` to the app.
  */
 import { html, raw } from 'hono/html';
-import { Layout } from '@al-ummah-now/openauth/ui/base';
+import { brandedLayout } from '../ui/branded-layout';
 import type { Theme } from '@al-ummah-now/openauth/ui/theme';
 import { signedInAccount } from '../passkeys/session';
 import { sessionCookieKey } from '../utils/session-secret';
@@ -223,7 +223,7 @@ export async function renderConsentPage(input: {
 			<button data-component="button" data-color="ghost" type="submit" name="decision" value="deny">${t('deny')}</button>
 		</form>
 	</div>`;
-	const page = Layout({ theme: input.theme, locale: lang, children: body });
+	const page = brandedLayout({ theme: input.theme, locale: lang, children: body });
 	return new Response(`<!DOCTYPE html>${await page.toString()}`, {
 		status: 200,
 		headers: {
@@ -246,7 +246,7 @@ export async function renderConsentExpired(lang: Lang, status: 400 | 403, theme?
 		<h1 data-component="title">${consentText(lang, 'expired')}</h1>
 	</div>`;
 	// The site's theme (logo, name, colours), never openauth's own default
-	const page = Layout({ theme, locale: lang, children: body });
+	const page = brandedLayout({ theme, locale: lang, children: body });
 	return new Response(`<!DOCTYPE html>${await page.toString()}`, {
 		status,
 		headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Language': lang, 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': "frame-ancestors 'none'" },

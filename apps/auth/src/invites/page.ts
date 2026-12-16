@@ -18,7 +18,7 @@
  * that matches the `invite_csrf` cookie set with the page.
  */
 import { html, raw } from 'hono/html';
-import { Layout } from '@al-ummah-now/openauth/ui/base';
+import { brandedLayout } from '../ui/branded-layout';
 import type { Theme } from '@al-ummah-now/openauth/ui/theme';
 import { BRAND, sentenceStart } from '../../../../packages/ui/src/brand/index.ts';
 
@@ -139,7 +139,7 @@ export interface PageOptions {
 }
 
 async function respond(body: ReturnType<typeof html>, lang: Locale, opts: PageOptions): Promise<Response> {
-	const page = Layout({ theme: opts.theme, locale: lang, children: html`<style>${raw(STYLE)}</style>${body}` });
+	const page = brandedLayout({ theme: opts.theme, locale: lang, children: html`<style>${raw(STYLE)}</style>${body}` });
 	const headers = new Headers({
 		'Content-Type': 'text/html; charset=utf-8',
 		'Content-Language': lang,

@@ -23,7 +23,7 @@ import { formatDate as formatShared, formatNumber } from '../../../../packages/u
 import { CODE_TTL_SECONDS } from '../security/password-attempts';
 import { MAX_PASSKEYS } from './store';
 import { html, raw } from 'hono/html';
-import { Layout } from '@al-ummah-now/openauth/ui/base';
+import { brandedLayout } from '../ui/branded-layout';
 import type { Theme } from '@al-ummah-now/openauth/ui/theme';
 import { passkeyClientScript } from '@al-ummah-now/openauth/passkey';
 
@@ -490,7 +490,7 @@ export async function renderAddPasskeyPage(p: AddPasskeyPage): Promise<Response>
 			${raw(STREET_RELAYOUT_SCRIPT)}
 			${raw(p.languageToken ? LANGUAGE_FORM_SCRIPT : '')}
 		</script>`;
-	const page = Layout({ theme: p.theme, locale: p.locale, children: body });
+	const page = brandedLayout({ theme: p.theme, locale: p.locale, children: body });
 	return new Response(`<!DOCTYPE html>${await page.toString()}`, {
 		status: 200,
 		headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Language': p.locale, 'Cache-Control': 'no-store' },
@@ -512,7 +512,7 @@ export async function renderPasskeyNotice(opts: {
 		${opts.action ? html`<a data-component="button" href="${opts.action.href}">${opts.action.label}</a>` : ''}
 		${opts.back ? html`<a data-component="link" href="${opts.back}">${t.back}</a>` : ''}
 	</div>`;
-	const page = Layout({ theme: opts.theme, locale: opts.locale, children: body });
+	const page = brandedLayout({ theme: opts.theme, locale: opts.locale, children: body });
 	return new Response(`<!DOCTYPE html>${await page.toString()}`, {
 		status: 200,
 		headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Language': opts.locale, 'Cache-Control': 'no-store' },
