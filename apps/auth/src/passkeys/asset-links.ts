@@ -27,7 +27,7 @@ function normaliseFingerprint(value: unknown): string | null {
 	return hex.match(/../g)!.join(':');
 }
 
-/** One get_login_creds statement per Android app with at least one valid fingerprint. */
+/** One statement per Android app (handle_all_urls + get_login_creds: password managers such as 1Password and Bitwarden check handle_all_urls before offering a passkey to an app; no app claims links on this host, so it opens no links) with at least one valid fingerprint. */
 export function assetLinks(env: { ANDROID_APP_CERTS?: string }): AssetStatement[] {
 	if (!env.ANDROID_APP_CERTS) return [];
 	let parsed: unknown;
@@ -44,7 +44,7 @@ export function assetLinks(env: { ANDROID_APP_CERTS?: string }): AssetStatement[
 		const fingerprints = [...new Set(list.map(normaliseFingerprint).filter((f): f is string => f !== null))];
 		if (fingerprints.length === 0) continue;
 		statements.push({
-			relation: ['delegate_permission/common.get_login_creds'],
+			relation: ['delegate_permission/common.handle_all_urls', 'delegate_permission/common.get_login_creds'],
 			target: { namespace: 'android_app', package_name: pkg, sha256_cert_fingerprints: fingerprints },
 		});
 	}

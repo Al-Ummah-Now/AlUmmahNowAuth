@@ -8,7 +8,7 @@ describe('Auth host assetlinks.json', () => {
 		const env = { ANDROID_APP_CERTS: JSON.stringify({ 'net.alummahnow.studio': [FP.toLowerCase().replace(/:/g, ''), FP, 'bad'] }) };
 		expect(assetLinks(env)).toEqual([
 			{
-				relation: ['delegate_permission/common.get_login_creds'],
+				relation: ['delegate_permission/common.handle_all_urls', 'delegate_permission/common.get_login_creds'],
 				target: { namespace: 'android_app', package_name: 'net.alummahnow.studio', sha256_cert_fingerprints: [FP] },
 			},
 		]);
