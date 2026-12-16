@@ -19,7 +19,7 @@
   },
   "dependencies": {
     "@al-ummah-now/openauth": "1.5.1",
-    "@types/node": "^26.6.11"
+    "@types/node": "^26.6.12"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.11.3",

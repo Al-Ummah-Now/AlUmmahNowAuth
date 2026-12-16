@@ -49,10 +49,10 @@
   },
   "dependencies": {
     "@al-ummah-now/openauth": "1.5.1",
-    "@types/node": "^26.6.11",
-    "jose": "^6.2.19",
-    "resend": "^6.41.0",
-    "valibot": "^1.4.2"
+    "@types/node": "^26.6.12",
+    "jose": "^6.3.1",
+    "resend": "^6.44.0",
+    "valibot": "^1.6.0"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.11.3",
