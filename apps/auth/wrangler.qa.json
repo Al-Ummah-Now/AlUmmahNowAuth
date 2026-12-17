@@ -69,7 +69,7 @@
     "ERRORS_INGEST_URL": "https://admin.api.qa.alummahnow.net/internal/errors",
     "ENVIRONMENT": "qa",
     "PASSKEY_PROMPT": "on",
-    "ANDROID_APP_CERTS": "{\"net.alummahnow.studio.qa\": [\"5A:1B:3D:2B:57:6E:9A:2D:F0:BF:1B:E3:F1:8C:40:20:13:F9:5C:09:EA:EE:7C:F7:31:10:C4:2F:B5:69:DD:C0\"]}",
+    "ANDROID_APP_CERTS": "{\"net.alummahnow.studio.qa\": [\"5A:1B:3D:2B:57:6E:9A:2D:F0:BF:1B:E3:F1:8C:40:20:13:F9:5C:09:EA:EE:7C:F7:31:10:C4:2F:B5:69:DD:C0\"], \"net.alummahnow.studio\": [\"2F:92:0B:B9:04:55:17:A8:12:13:9D:CB:E5:A7:63:81:7C:2C:5F:35:AC:A7:AC:F9:DA:9D:12:20:6C:E7:6A:FA\"]}",
     "TURNSTILE_MODE": "enforce",
     "TURNSTILE_SITE_KEY": "1x00000000000000000000AA",
     "AUDIT_SAMPLE": "auth.login.success=0.1,admin.item.*=0.1",

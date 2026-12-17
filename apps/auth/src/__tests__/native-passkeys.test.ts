@@ -523,6 +523,9 @@ describe('native passkey config', () => {
 		expect(apkKeyHash(FINGERPRINT.replace(/:/g, '').toLowerCase())).toBe('Whs9K1dumi3wvxvj8YxAIBP5XAnq7nz3MRDEL7Vp3cA');
 		expect(apkKeyHash('AB:CD')).toBeUndefined();
 		expect(androidOrigins({ ANDROID_APP_CERTS: JSON.stringify({ a: [FINGERPRINT, 'bad'], b: [FINGERPRINT] }) })).toEqual([APK_ORIGIN]);
+		expect(androidOrigins({
+			ANDROID_APP_CERTS: JSON.stringify({ 'net.alummahnow.studio': [FINGERPRINT, '2F:92:0B:B9:04:55:17:A8:12:13:9D:CB:E5:A7:63:81:7C:2C:5F:35:AC:A7:AC:F9:DA:9D:12:20:6C:E7:6A:FA'] }),
+		})).toEqual([APK_ORIGIN, 'android:apk-key-hash:L5ILuQRVF6gSE53L5adjgXwsXzWsp6z52p0SIGznavo']);
 		expect(androidOrigins({ ANDROID_APP_CERTS: 'not json' })).toEqual([]);
 		expect(androidOrigins({})).toEqual([]);
 	});
