@@ -14,6 +14,7 @@ import { D1UserService } from '../services/d1-user-service';
 import { revokeUser, type RevocationReason } from '../revocation/revocation-list';
 import { endAllSessions, endBrowserSignIns } from '../revocation/lifecycle';
 import { DeletionError, softDelete } from '../deletions/service';
+import { isLastSuperAdmin, LAST_SUPER_ADMIN } from '../security/role-changes';
 import type { ModerationAction } from './model';
 
 export type AutomaticAction = Exclude<ModerationAction, 'other'>;
@@ -54,6 +55,10 @@ export function createActionRunner(env: Env): ActionRunner {
 		try {
 			if (action === 'revoke_sessions') {
 				return { ok: true, result: await endAllSessions(env.AUTH_DB, env.TOKEN_REVOCATIONS, userId, env.APP_CONFIG, Date.now(), env.MODERATION_QUEUE) };
+			}
+			// The request may have waited since it was approved
+			if (action !== 'require_password_reset' && (await isLastSuperAdmin(env.AUTH_DB, userId))) {
+				return { ok: false, permanent: true, error: `${LAST_SUPER_ADMIN.error}: ${LAST_SUPER_ADMIN.message}` };
 			}
 			let result: unknown;
 			if (action === 'suspend_account') result = await userService.suspendUser(tenantId, userId);

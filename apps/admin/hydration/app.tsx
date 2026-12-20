@@ -170,6 +170,7 @@ export const FIXTURES: Record<string, unknown> = {
     allRoles: [{ id: "r-1", name: "Admin", is_system: true }, { id: "r-2", name: "Moderator", is_system: false }],
     user: ADMIN,
     authServerUrl: "",
+    rank: 2,
     systemAccounts: [{ id: "system-1", email: "notifications@mail.alummahnow.net", name: "Al Ummah Now notifications", status: "active", deleted_at: null, roles: [] }],
   },
   passkeys: {
@@ -278,7 +279,7 @@ Object.assign(FIXTURES, {
     ],
   },
   role: {
-    user: ADMIN, authServerUrl: "",
+    user: ADMIN, authServerUrl: "", givable: true,
     role: { id: "r-4", name: T("Translator", "مترجم"), description: T("Reviews translations", "مراجعة الترجمات"), is_system_role: false, created_at: sec(ago(20, 3)), updated_at: sec(ago(4, 7)), permissions: PERMS.slice(2, 4) },
     allPermissions: byResource(PERMS),
     usersWithRole: [

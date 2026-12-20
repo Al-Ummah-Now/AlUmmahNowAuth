@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { createRoutesStub } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cloudflareLoadContext } from "../lib/cloudflare-context";
+import { confirmCopy } from "../lib/confirm-copy";
 import { pagesCopy } from "../lib/pages-copy";
 import Users, { action, loader } from "./users._index";
 
@@ -50,8 +51,8 @@ const post = (fields: Array<[string, string]>) =>
     request: new Request(usersUrl, { method: "POST", body: new URLSearchParams(fields) }),
   });
 const edit = (...fields: Array<[string, string]>) => post([["intent", "editUser"], ["userId", alice.id], ...fields]);
-const show = (lang = "en", users = [alice], roles = allRoles, query = "") => {
-  const data = { users, allRoles: roles, user: admin, authServerUrl: "" };
+const show = (lang = "en", users = [alice], roles = allRoles, query = "", rank = 1) => {
+  const data = { users, allRoles: roles, user: admin, authServerUrl: "", rank };
   const Stub = createRoutesStub([{
     id: "users", path: "/users", Component: Users, loader: () => data,
     action: (args) => action({ ...args, context } as Parameters<typeof action>[0]),
@@ -93,6 +94,41 @@ describe("create user", () => {
       .toEqual({ success: true, userId: alice.id });
     expect(api.createUser).toHaveBeenCalledWith(expect.anything(), admin, { email: alice.email, sendInvite: false });
     expect(api.assignUserRole.mock.calls.map((call) => call[3])).toEqual(["member", "editor"]);
+  });
+});
+
+describe("what the signed-in admin may change", () => {
+  const top = [{ id: "role_admin", name: "Admin" }, { id: "role_super_admin", name: "Super Admin" }];
+  const person = (id: string, roles: typeof top) => ({ ...alice, id, email: `${id}@example.com`, roles });
+  const people = [person("member", []), person("peer", [top[0]!]), person("owner", [top[1]!])];
+  const offered = () => JSON.parse(screen.getByTestId("roles-list").dataset.availableRoles!).map((r: { name: string }) => r.name);
+
+  it("an Admin is offered the roles below theirs, and no change to a Super Admin", () => {
+    show("en", people, [...allRoles, ...top], "", 1);
+    expect(screen.queryByTitle("Edit owner@example.com")).toBeNull();
+    expect(screen.getAllByTitle("Edit peer@example.com").length).toBeGreaterThan(0);
+    expect(screen.queryByTitle("Delete peer@example.com")).toBeNull();
+    expect(screen.getAllByTitle("Delete member@example.com").length).toBeGreaterThan(0);
+    fireEvent.click(screen.getAllByTitle("Edit peer@example.com")[0]!);
+    const dialog = within(screen.getByRole("dialog"));
+    expect((dialog.getByRole("checkbox", { name: "Admin" }) as HTMLInputElement).disabled).toBe(true);
+    expect(dialog.queryByRole("checkbox", { name: "Super Admin" })).toBeNull();
+    expect((dialog.getByRole("checkbox", { name: "Viewer" }) as HTMLInputElement).disabled).toBe(false);
+  });
+
+  it.each([[1, false], [2, true]])("a new account's roles at rank %i", (rank, all) => {
+    show("en", [], [...allRoles, ...top], "", rank);
+    fireEvent.click(screen.getAllByRole("button", { name: pagesCopy("en").users.create })[0]!);
+    expect(offered().includes("Super Admin")).toBe(all);
+    expect(offered()).toContain("Viewer");
+  });
+
+  it("the role window saves through the users page", async () => {
+    show("en", people, [...allRoles, ...top], "", 2);
+    fireEvent.click(screen.getAllByTitle(pagesCopy("en").users.manageRoles("peer@example.com"))[0]!);
+    fireEvent.click(screen.getByRole("button", { name: pagesCopy("en").roleManager.remove("Admin") }));
+    fireEvent.click(screen.getByRole("button", { name: confirmCopy("en").removeRole.confirm }));
+    await waitFor(() => expect(api.removeUserRole).toHaveBeenCalledWith(expect.anything(), admin, "peer", "role_admin"));
   });
 });
 

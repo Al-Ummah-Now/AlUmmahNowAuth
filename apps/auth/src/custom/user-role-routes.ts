@@ -22,6 +22,8 @@ import {
   getActorId,
 } from '../auth-middleware';
 import { logger } from '../logger';
+import { anotherSuperAdminSql, isLastSuperAdmin, LAST_SUPER_ADMIN } from '../security/role-changes';
+import { roleRank } from '../../../../packages/ui/src/role-rank.ts';
 import { markAdminCountsStale } from '../services/admin-counts';
 import { emitAuditEvent } from '../audit-emitter';
 import {
@@ -243,11 +245,14 @@ export function userRoleRoutes(db: D1Database, kv: KVNamespace, issuer?: string)
       }
 
       // Remove role assignment
+      // Super Admin: the statement itself makes sure another one stays, whatever else runs at the same time
+      const keepsOne = roleRank(role) === 2 ? ` AND ${anotherSuperAdminSql('?1')}` : '';
       const result = await db.prepare(`
-        DELETE FROM rbac_user_roles WHERE user_id = ? AND role_id = ?
+        DELETE FROM rbac_user_roles WHERE user_id = ?1 AND role_id = ?2${keepsOne}
       `).bind(userId, roleId).run();
 
       if (!result.meta?.changes || result.meta.changes === 0) {
+        if (keepsOne && (await isLastSuperAdmin(db, userId))) return Response.json(LAST_SUPER_ADMIN, { status: 409 });
         return createAuthErrorResponse('Role not assigned to user', 404);
       }
 
