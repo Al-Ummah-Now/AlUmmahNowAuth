@@ -1,6 +1,6 @@
 /**
  * The tenants this deployment serves (wiki AUN-TENANTS). A tenant is one brand with its own people,
- * databases, secrets and settings. `default` is the deployment's own brand (Al Ummah Now) and the ID
+ * databases, secrets and settings. `default` is the deployment's own brand and the ID
  * every row and token already has for it.
  *
  * It is code because a new tenant needs new bindings, and so a release, anyway.
