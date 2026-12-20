@@ -1,5 +1,6 @@
 import { getUserSession } from './session';
 import { logger } from './logger';
+import { isRefusedAccountState, readAccountState } from './security/account-status';
 import { flagSystemAccountAttempt, isSystemUserId } from './security/system-accounts';
 import { extractBearerToken, RBACServiceImpl, RBACAdapter } from '@al-ummah-now/openauth';
 import { CloudflareStorage } from '@al-ummah-now/openauth/storage/cloudflare';
@@ -198,6 +199,11 @@ export async function verifyAdminAuth(
 ): Promise<AuthContext> {
   const authContext = await verifyAuth(request, env);
 
+  if (isRefusedAccountState(await readAccountState(env.AUTH_DB, authContext.user.id))) {
+    logger.warn('Admin access denied: account not active', { userId: authContext.user.id });
+    throw new Error('Admin access required');
+  }
+
   // Check RBAC admin roles first
   const userRoles = authContext.user.roles || [];
   if (userRoles.includes('admin') || userRoles.includes('super_admin')) {
@@ -298,6 +304,12 @@ export async function verifyAdminRequest(
       if (isSystemUserId(actingUserId)) {
         flagSystemAccountAttempt(env, undefined, { userId: actingUserId, attempt: 'acting_admin', detail: 'm2m', request, actorId: m2mAuth.clientId });
         throw new Error('System accounts cannot act as an admin');
+      }
+
+      // A suspended or deleted account never acts as an admin (security/account-status.ts)
+      if (isRefusedAccountState(await readAccountState(env.AUTH_DB, actingUserId))) {
+        logger.warn('M2M acting user is not active', { clientId: m2mAuth.clientId, actingUserId });
+        throw new Error('Acting user must be active');
       }
 
       // SECURITY: Fetch actual roles from database - never trust client-provided roles

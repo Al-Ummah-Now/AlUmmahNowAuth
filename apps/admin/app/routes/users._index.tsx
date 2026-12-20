@@ -52,6 +52,7 @@ import {
   type ActingUser,
   type Role,
 } from "../lib/admin-api.server";
+import { highestRank, mayChange, mayGive, rankOfNames, roleRank, type RoleLike, type RoleRank } from "../../../../packages/ui/src/role-rank.ts";
 import { getCloudflare } from "../lib/cloudflare-context";
 
 export const meta: MetaFunction = ({ location }) => [{ title: pageTitle("users", langOf(location.search)) }];
@@ -79,6 +80,8 @@ interface LoaderData {
   allRoles: Array<{ id: string; name: string; is_system: boolean; description?: string }>;
   user: { id: string; email: string } | null;
   authServerUrl: string;
+  /** Which roles and accounts the signed-in admin may change (role-rank.ts; Auth checks it again) */
+  rank: RoleRank;
   /** Set when users or roles could not be fetched, so the page never shows a failure as "no users". */
   loadError?: string;
   /** Super admins only: the system accounts the list leaves out (null for everyone else) */
@@ -149,6 +152,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
   };
 
   const authServerUrl = getAuthServerUrl(request, env);
+  const rank = rankOfNames(currentUser.roles);
 
   try {
     // Fetch users via M2M API
@@ -166,7 +170,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
 
     if (isErrorResponse(usersResponse)) {
       console.error("Error fetching users:", usersResponse.error);
-      return { users: [], allRoles: [], user: { id: currentUser.id, email: currentUser.email }, authServerUrl, loadError: usersResponse.error };
+      return { users: [], allRoles: [], user: { id: currentUser.id, email: currentUser.email }, authServerUrl, rank, loadError: usersResponse.error };
     }
 
     // Transform the API response to match component expectations
@@ -191,7 +195,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
 
     const { systemAccounts, systemError } = await loadSystemAccounts(env, actingUser, request);
     const loadError = [isErrorResponse(rolesResponse) ? `Roles: ${rolesResponse.error}` : undefined, systemError].filter(Boolean).join("; ") || undefined;
-    return { users, allRoles, nextCursor: usersResponse.pagination?.nextCursor, user: { id: currentUser.id, email: currentUser.email }, authServerUrl, loadError, systemAccounts };
+    return { users, allRoles, nextCursor: usersResponse.pagination?.nextCursor, user: { id: currentUser.id, email: currentUser.email }, authServerUrl, rank, loadError, systemAccounts };
   } catch (error) {
     console.error("Error loading users:", error);
     return {
@@ -199,6 +203,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
       allRoles: [],
       user: { id: currentUser.id, email: currentUser.email },
       authServerUrl,
+      rank,
       loadError: error instanceof Error ? error.message : "Request failed",
     };
   }
@@ -434,7 +439,7 @@ export async function action({ request, context }: LoaderFunctionArgs) {
 }
 
 export default function Users() {
-  const { users, allRoles, user, authServerUrl, loadError, systemAccounts, nextCursor } = useLoaderData<LoaderData>();
+  const { users, allRoles, user, authServerUrl, rank, loadError, systemAccounts, nextCursor } = useLoaderData<LoaderData>();
   const revalidator = useRevalidator();
   const fetcher = useFetcher();
   const editFetcher = useFetcher<EditUserResult>();
@@ -624,7 +629,9 @@ export default function Users() {
   };
 
   // Assigned roles remain visible if the role catalog could not be loaded.
-  const editRoleOptions = new Map([...allRoles, ...(editingUser?.roles ?? [])].map((role) => [role.id, role.name]));
+  const givable = (role: RoleLike) => mayGive(rank, roleRank(role));
+  const givableRoles = allRoles.filter(givable);
+  const editRoleOptions = new Map([...givableRoles, ...(editingUser?.roles ?? [])].map((role) => [role.id, role.name]));
 
   const handleConfirmDelete = ({ reason }: { reason: string }) => {
     if (!deletingUserId) return;
@@ -664,7 +671,7 @@ export default function Users() {
     ) : (
       u.roles.map((role) => <UserRoleBadge key={role.id} role={role.name} lang={lang} />)
     );
-  const actionsOf = (u: Row) => (
+  const actionsOf = (u: Row) => mayChange(rank, highestRank(u.roles)) && (
     <>
       <Button variant="ghost" size="sm" onClick={() => handleEditUser(u)} title={t.editOf(nameOf(u))}>
         <Pencil className="h-4 w-4 me-1" aria-hidden="true" />
@@ -679,10 +686,12 @@ export default function Users() {
           {t.passkeys}
         </a>
       </Button>
-      <Button variant="ghost" size="sm" onClick={() => handleDeleteUser(u.id)} title={t.deleteOf(nameOf(u))}>
-        <Trash2 className="h-4 w-4 me-1 text-[var(--color-destructive-text)]" aria-hidden="true" />
-        {t.delete}
-      </Button>
+      {mayGive(rank, highestRank(u.roles)) && (
+        <Button variant="ghost" size="sm" onClick={() => handleDeleteUser(u.id)} title={t.deleteOf(nameOf(u))}>
+          <Trash2 className="h-4 w-4 me-1 text-[var(--color-destructive-text)]" aria-hidden="true" />
+          {t.delete}
+        </Button>
+      )}
     </>
   );
 
@@ -775,8 +784,8 @@ export default function Users() {
                     )}
                     <div className="grid gap-2">
                       <Label htmlFor="roles">{t.initialRoles}</Label>
-                      <div className="space-y-2" data-testid="roles-list" data-available-roles={JSON.stringify(allRoles.map(r => ({ id: r.id, name: r.name })))}>
-                        {allRoles.map((role) => (
+                      <div className="space-y-2" data-testid="roles-list" data-available-roles={JSON.stringify(givableRoles.map(r => ({ id: r.id, name: r.name })))}>
+                        {givableRoles.map((role) => (
                           <label key={role.id} className="flex items-center gap-2 cursor-pointer">
                             <input
                               type="checkbox"
@@ -954,6 +963,7 @@ export default function Users() {
           userEmail={nameOf(u)}
           currentRoles={u.roles}
           allRoles={allRoles}
+          rank={rank}
         />
       ))}
 
@@ -988,6 +998,7 @@ export default function Users() {
                     <input
                       type="checkbox"
                       checked={editRoleIds.includes(id)}
+                      disabled={!givable({ id, name })}
                       onChange={(e) => {
                         const checked = e.target.checked;
                         setEditRoleIds((ids) => checked ? [...ids, id] : ids.filter((roleId) => roleId !== id));

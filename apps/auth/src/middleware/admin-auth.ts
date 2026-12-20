@@ -15,6 +15,7 @@ import { extractBearerToken, requireScope, requireAnyScope } from '@al-ummah-now
 import { logger } from '../logger';
 import { jwtVerify, decodeJwt } from 'jose';
 import { issuerKeySet } from '../utils/jwks-cache';
+import { accountStateOf, isRefusedAccountState } from '../security/account-status';
 import { flagSystemAccountAttempt, isSystemUser } from '../security/system-accounts';
 
 /** The execution context when there is one (unit tests call middleware without it). */
@@ -141,9 +142,9 @@ export function requireAdmin(_requiredScope?: string): MiddlewareHandler<{
 				}
 
 				// A system account never acts as an admin (security/system-accounts.ts)
-				const actingRow = await c.env.AUTH_DB.prepare(`SELECT email, metadata FROM users WHERE id = ?`)
+				const actingRow = await c.env.AUTH_DB.prepare(`SELECT id, email, metadata, status, deleted_at FROM users WHERE id = ?`)
 					.bind(actingUserId)
-					.first<{ email: string; metadata: string | null }>();
+					.first<{ id: string; email: string; metadata: string | null; status: string; deleted_at: number | null }>();
 				if (isSystemUser({ id: actingUserId, metadata: actingRow?.metadata })) {
 					flagSystemAccountAttempt(c.env, ctxOf(c), {
 						userId: actingUserId,
@@ -153,6 +154,13 @@ export function requireAdmin(_requiredScope?: string): MiddlewareHandler<{
 						actorId: String(payload.client_id),
 					});
 					return c.json({ error: 'Forbidden: system accounts cannot act as an admin' }, 403);
+				}
+
+				// A suspended or deleted account never acts as an admin (security/account-status.ts)
+				const actingState = accountStateOf(actingRow);
+				if (isRefusedAccountState(actingState)) {
+					logger.warn('[requireAdmin] Acting user is not active', { actingUserId, state: actingState });
+					return c.json({ error: 'Forbidden: the acting account is not active' }, 403);
 				}
 
 				// Fetch acting user's roles from DB (never trust client headers)
@@ -213,12 +221,12 @@ export function requireAdmin(_requiredScope?: string): MiddlewareHandler<{
 
 		// Get user with roles
 		const user = await c.env.AUTH_DB.prepare(`
-			SELECT u.id, u.email, u.metadata
+			SELECT u.id, u.email, u.metadata, u.status, u.deleted_at
 			FROM users u
 			WHERE u.id = ?
 		`)
 			.bind(activeAccount.userId)
-			.first<{ id: string; email: string; metadata: string | null }>();
+			.first<{ id: string; email: string; metadata: string | null; status: string; deleted_at: number | null }>();
 
 		// A system account never acts as an admin, even with a session (security/system-accounts.ts)
 		if (isSystemUser({ id: activeAccount.userId, metadata: user?.metadata })) {
@@ -228,6 +236,10 @@ export function requireAdmin(_requiredScope?: string): MiddlewareHandler<{
 
 		if (!user) {
 			return c.json({ error: 'User not found' }, 404);
+		}
+
+		if (isRefusedAccountState(accountStateOf(user))) {
+			return c.json({ error: 'Forbidden: the account is not active' }, 403);
 		}
 
 		// Get user roles

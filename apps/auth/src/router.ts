@@ -36,6 +36,7 @@ import { BrowserSessionService } from './services/browser-session.service';
 import { parseSessionCookie } from './utils/session-cookie';
 import { routePasskeys } from './passkeys/routes';
 import { requireAdmin } from './middleware/admin-auth';
+import { refuseRoleChange } from './security/role-changes';
 import { verifyAdminAuth } from './auth-middleware';
 import { routeModerationClient } from './moderation/client-routes';
 import { routeTokenRevocations, TOKEN_REVOCATION_PATH } from './revocation/install-routes';
@@ -103,7 +104,7 @@ function rewriteRequest(request: Request, originalPath: string, newPath: string)
 async function handleAdminRbacRoutes(rctx: RouterContext): Promise<RouteResult> {
 	const { url, request, env, ctx, adminRbacApp, isProduction } = rctx;
 
-	if (!url.pathname.startsWith('/admin/roles') && url.pathname !== '/admin/permissions') {
+	if (!(url.pathname === '/admin/roles' || url.pathname.startsWith('/admin/roles/')) && url.pathname !== '/admin/permissions') {
 		return null;
 	}
 
@@ -155,7 +156,7 @@ async function handleAdminUserRoutes(rctx: RouterContext): Promise<RouteResult> 
 		url.pathname === '/admin/users/tokens/revoke' ||
 		url.pathname.match(/^\/admin\/users\/[^/]+\/tokens$/);
 
-	if (!url.pathname.startsWith('/admin/users') || isTokenManagementPath) {
+	if (!(url.pathname === '/admin/users' || url.pathname.startsWith('/admin/users/')) || isTokenManagementPath) {
 		return null;
 	}
 
@@ -177,7 +178,7 @@ async function handleAdminUserRoutes(rctx: RouterContext): Promise<RouteResult> 
 async function handleAdminClientRoutes(rctx: RouterContext): Promise<RouteResult> {
 	const { url, request, env, ctx, adminClientApp, isProduction } = rctx;
 
-	if (!url.pathname.startsWith('/admin/clients')) {
+	if (!(url.pathname === '/admin/clients' || url.pathname.startsWith('/admin/clients/'))) {
 		return null;
 	}
 
@@ -513,9 +514,17 @@ function isAdminOnlyPath(pathname: string): boolean {
 	);
 }
 
-const adminGuardApp = new Hono<{ Bindings: Env }>();
+/** On a guard answer that refuses this change, not the sign-in: no other credential is tried. */
+const REFUSED_CHANGE = 'X-Refused-Change';
+
+const adminGuardApp = new Hono<{ Bindings: Env; Variables: { adminUser: { userId: string } | null } }>();
 adminGuardApp.use('*', requireAdmin());
-adminGuardApp.all('*', (c) => c.body(null, 204));
+adminGuardApp.all('*', async (c) => {
+	const refused = await refuseRoleChange(c.req.raw, c.env.AUTH_DB, c.get('adminUser')!.userId);
+	if (!refused) return c.body(null, 204);
+	refused.headers.set(REFUSED_CHANGE, '1');
+	return refused;
+});
 
 /**
  * Returns null when the request carries valid admin credentials
@@ -528,11 +537,16 @@ async function enforceAdmin(rctx: RouterContext): Promise<Response | null> {
 
 	const m2m = await adminGuardApp.fetch(request.clone(), env, ctx);
 	if (m2m.status === 204) return null;
+	if (m2m.headers.has(REFUSED_CHANGE)) {
+		m2m.headers.delete(REFUSED_CHANGE);
+		return addSecurityHeaders(m2m, rctx.isProduction);
+	}
 
 	if (request.headers.get('Authorization')) {
 		try {
-			await verifyAdminAuth(request.clone(), env);
-			return null;
+			const { user } = await verifyAdminAuth(request.clone(), env);
+			const refused = await refuseRoleChange(request, env.AUTH_DB, user.id);
+			return refused && addSecurityHeaders(refused, rctx.isProduction);
 		} catch {
 			// fall through to the M2M error response
 		}
@@ -768,11 +782,11 @@ async function routeAdminPaths(rctx: RouterContext): Promise<RouteResult> {
 	const { pathname } = rctx.url;
 
 	// Check specific patterns first
-	if (pathname.startsWith('/admin/roles') || pathname === '/admin/permissions') {
+	if (pathname === '/admin/roles' || pathname.startsWith('/admin/roles/') || pathname === '/admin/permissions') {
 		return await handleAdminRbacRoutes(rctx);
 	}
 
-	if (pathname.startsWith('/admin/users')) {
+	if (pathname === '/admin/users' || pathname.startsWith('/admin/users/')) {
 		// Token management goes to enterprise routes
 		if (pathname === '/admin/users/tokens/revoke' || pathname.match(/^\/admin\/users\/[^/]+\/tokens$/)) {
 			return await handleAdminEnterpriseRoutes(rctx);
@@ -785,7 +799,7 @@ async function routeAdminPaths(rctx: RouterContext): Promise<RouteResult> {
 		return await handleAdminUserRoutes(rctx);
 	}
 
-	if (pathname.startsWith('/admin/clients')) {
+	if (pathname === '/admin/clients' || pathname.startsWith('/admin/clients/')) {
 		return await handleAdminClientRoutes(rctx);
 	}
 
