@@ -15,6 +15,7 @@
  * api-videos orchestrates the full deletion (content first, then this call).
  */
 import { isOwnToken } from '../../../../packages/tenancy/src/index.ts';
+import { isLastSuperAdmin, LAST_SUPER_ADMIN } from '../security/role-changes';
 import { decodeProtectedHeader, jwtVerify, type JWTPayload } from 'jose';
 import { D1UserAdapter } from '@al-ummah-now/openauth';
 import { D1UserService } from '../services/d1-user-service';
@@ -202,6 +203,10 @@ export async function handleDeleteAccount(request: Request, env: Env, ctx: Execu
 		return json({ deleted: true, userId: row.id, deletedAt: row.deleted_at });
 	}
 
+	// Before anything changes: a brand keeps one Super Admin (Profile asks the same before it erases content)
+	if (await isLastSuperAdmin(env.AUTH_DB, row.id)) {
+		return json({ error: LAST_SUPER_ADMIN.error, error_description: LAST_SUPER_ADMIN.message }, 409);
+	}
 	const userAdapter = new D1UserAdapter({ db: env.AUTH_DB, usersTable: 'users' });
 	// The old KV user record and email index, when the account has them (never written since AU-3)
 	await new D1UserService({ db: env.AUTH_DB, adapter: userAdapter, legacy: storage }).removeLegacy(row.tenant_id, row.id, row.email.toLowerCase());

@@ -10,6 +10,9 @@ import schema from '../../schema.snapshot.sql?raw';
 import worker from '../index';
 import { createActionRunner } from '../moderation/actions';
 import { sqlStatements } from '../test-setup';
+import { isLastSuperAdmin } from '../security/role-changes';
+import { runInTenant } from '../../../../packages/tenancy/src/index.ts';
+import { TEST_TENANT } from '../../../../packages/tenancy/src/testing.ts';
 
 const ISSUER = 'https://auth.qa.alummahnow.net';
 const SECRET = 'machine-secret-for-tests';
@@ -333,5 +336,85 @@ describe('the old tenant list', () => {
 	it('is read-only, for everyone', async () => {
 		expect(await as(SUPER, 'POST', '/tenants/default/admins', { userId: MEMBER, role: 'owner' })).toMatchObject({ status: 403, error: 'read_only' });
 		expect(await as(ADMIN, 'DELETE', `/tenants/default/admins/${MEMBER}`)).toMatchObject({ status: 403, error: 'read_only' });
+	});
+});
+
+describe('apps and the staff passkey setting', () => {
+	it('only a Super Admin makes, changes, rotates, deletes, restores or purges an app', async () => {
+		const made = await call('/admin/clients', {
+			method: 'POST',
+			headers: { authorization: `Bearer ${machine}`, 'X-Acting-User-Id': SUPER, 'content-type': 'application/json' },
+			body: JSON.stringify({ name: `app-${now}`, grant_types: ['authorization_code'], redirect_uris: ['https://app.example/callback'], metadata: { name_ar: 'تطبيق' } }),
+		});
+		expect(made.status).toBe(201);
+		const id = ((await made.json()) as { id: string }).id;
+		const steps: [string, string, object?][] = [
+			['PATCH', `/clients/${id}`, { redirect_uris: ['https://elsewhere.example/callback'] }],
+			['POST', `/clients/${id}/rotate`, {}],
+			['DELETE', `/clients/${id}`],
+			['POST', `/deletions/client/${id}/restore`],
+		];
+		expect(await as(ADMIN, 'POST', '/clients', { name: 'x', redirect_uris: ['https://elsewhere.example/callback'] })).toMatchObject(REFUSED);
+		for (const [method, path, body] of steps) {
+			expect(await as(ADMIN, method, path, body), `${method} ${path}`).toMatchObject(REFUSED);
+			expect((await as(SUPER, method, path, body)).status, `${method} ${path}`).toBeLessThan(300);
+		}
+		const client = await db.prepare('SELECT redirect_uris FROM oauth_clients WHERE id = ?').bind(id).first<{ redirect_uris: string }>();
+		expect(JSON.parse(client!.redirect_uris)).toEqual(['https://elsewhere.example/callback']);
+		expect((await as(SUPER, 'DELETE', `/clients/${id}`)).status).toBe(200);
+		expect(await as(ADMIN, 'POST', `/deletions/client/${id}/purge`, { confirm: `app-${now}` })).toMatchObject(REFUSED);
+		// Reading stays open to every Admin
+		expect((await as(ADMIN, 'GET', '/clients')).status).toBe(200);
+	});
+	it('only a Super Admin turns the staff passkey rule on or off', async () => {
+		expect(await as(ADMIN, 'PUT', '/settings/staff-passkeys', { enforced: false })).toMatchObject(REFUSED);
+		expect((await as(SUPER, 'PUT', '/settings/staff-passkeys', { enforced: false })).status).toBe(200);
+		expect((await as(ADMIN, 'GET', '/settings/staff-passkeys')).status).toBe(200);
+	});
+});
+
+describe('permissions of a role', () => {
+	const NOT_HELD = { status: 403, error: 'permission_not_held' };
+	const has = async (role: string, permission: string) =>
+		!!(await db.prepare('SELECT 1 FROM rbac_role_permissions WHERE role_id = ? AND permission_id = ?').bind(role, permission).first());
+	beforeEach(async () => {
+		await run(`INSERT OR IGNORE INTO rbac_permissions (id, name, client_id, resource, action, created_at) VALUES ('perm_other', 'billing:manage', 'machine', 'billing', 'manage', 1)`);
+		await run('DELETE FROM rbac_role_permissions WHERE role_id = ?', CUSTOM);
+	});
+	it('an Admin gives a role only the permissions they hold', async () => {
+		expect((await as(ADMIN, 'POST', `/roles/${CUSTOM}/permissions`, { permissionId: 'perm_moderation' })).status).toBe(201);
+		expect(await as(ADMIN, 'POST', `/roles/${CUSTOM}/permissions`, { permissionId: 'perm_other' })).toMatchObject(NOT_HELD);
+		expect(await has(CUSTOM, 'perm_other')).toBe(false);
+		// A role of theirs that has ended gives nothing
+		await run(`INSERT OR IGNORE INTO rbac_role_permissions (role_id, permission_id, granted_at, granted_by) VALUES ('role_moderator', 'perm_other', 1, 'test')`);
+		await grant(ADMIN, 'role_moderator', now - 1000);
+		expect(await as(ADMIN, 'POST', `/roles/${CUSTOM}/permissions`, { permissionId: 'perm_other' })).toMatchObject(NOT_HELD);
+		await grant(ADMIN, 'role_moderator');
+		expect((await as(ADMIN, 'POST', `/roles/${CUSTOM}/permissions`, { permissionId: 'perm_other' })).status).toBe(201);
+		await run(`DELETE FROM rbac_role_permissions WHERE role_id = 'role_moderator' AND permission_id = 'perm_other'`);
+	});
+	it('a Super Admin gives any permission', async () => {
+		expect((await as(SUPER, 'POST', `/roles/${CUSTOM}/permissions`, { permissionId: 'perm_other' })).status).toBe(201);
+		expect(await has(CUSTOM, 'perm_other')).toBe(true);
+	});
+	it('a restored role brings its permissions back only for someone who holds them', async () => {
+		expect((await as(SUPER, 'POST', `/roles/${CUSTOM}/permissions`, { permissionId: 'perm_other' })).status).toBe(201);
+		expect((await as(SUPER, 'DELETE', `/roles/${CUSTOM}`)).status).toBe(200);
+		expect(await as(ADMIN, 'POST', `/deletions/role/${CUSTOM}/restore`)).toMatchObject(NOT_HELD);
+		expect((await as(SUPER, 'POST', `/deletions/role/${CUSTOM}/restore`)).status).toBe(200);
+		expect(await has(CUSTOM, 'perm_other')).toBe(true);
+	});
+});
+
+describe('per brand', () => {
+	it("the last Super Admin counts only the request's brand", async () => {
+		await run(`INSERT OR IGNORE INTO tenants (id, name, status, created_at, updated_at) VALUES ('testbrand', 'Test brand', 'active', 1, 1)`);
+		await run(`DELETE FROM rbac_user_roles WHERE user_id = ?`, SUPER_2);
+		// A second Super Admin, of another brand only
+		await run(`INSERT OR REPLACE INTO rbac_user_roles (user_id, role_id, tenant_id, assigned_at, assigned_by) VALUES (?, 'role_super_admin', 'testbrand', ?, 'test')`, SUPER_2, now);
+		expect(await isLastSuperAdmin(db, SUPER)).toBe(true);
+		// There SUPER holds nothing, so is no Super Admin at all
+		expect(await runInTenant(TEST_TENANT, () => isLastSuperAdmin(db, SUPER))).toBe(false);
+		expect(await runInTenant(TEST_TENANT, () => isLastSuperAdmin(db, SUPER_2))).toBe(true);
 	});
 });

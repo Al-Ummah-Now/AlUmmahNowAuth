@@ -16,6 +16,7 @@ import { translateEnabled, type TranslateEnv } from "../lib/translate.server";
 import { fieldTranslator } from "../lib/translate-client";
 import { pairErrors } from "../lib/localized-errors";
 import { formatNumber } from "../../../../packages/ui/src/format.ts";
+import { rankOfNames } from "../../../../packages/ui/src/role-rank.ts";
 import { hasLang, missingLabel, type Lang, type LocalizedPairValue } from "../../../../packages/ui/src/l10n/localized";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
 import { Button } from "../components/ui/button";
@@ -66,6 +67,8 @@ interface LoaderData {
   user: { id: string; email: string } | null;
   /** Translate buttons and "Translate missing" (off when the service isn't configured) */
   translate: boolean;
+  /** Apps are made and changed by a Super Admin only (Auth refuses anyone else); others see the list. */
+  canChange: boolean;
 }
 
 export async function loader({ request, context }: LoaderFunctionArgs) {
@@ -105,6 +108,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
   const authServerUrl = getAuthServerUrl(request, env);
   const user = { id: currentUser.id, email: currentUser.email };
   const translate = translateEnabled(env as TranslateEnv);
+  const canChange = rankOfNames(actingUser.roles) >= 2;
 
   try {
     // Fetch clients via M2M API
@@ -112,13 +116,13 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
 
     if (isErrorResponse(clientsResponse)) {
       logger.error("Error loading clients:", { error: clientsResponse.error });
-      return { clients: [], authServerUrl, user, translate };
+      return { clients: [], authServerUrl, user, translate, canChange };
     }
 
-    return { clients: clientsResponse.clients, authServerUrl, user, translate };
+    return { clients: clientsResponse.clients, authServerUrl, user, translate, canChange };
   } catch (error) {
     logger.error("Error loading clients:", { error });
-    return { clients: [], authServerUrl, user, translate };
+    return { clients: [], authServerUrl, user, translate, canChange };
   }
 }
 
@@ -319,7 +323,8 @@ interface FetcherData {
 }
 
 export default function ClientsPage() {
-  const { clients: allClients, user, authServerUrl, translate: canTranslate } = useLoaderData<LoaderData>();
+  const { clients: allClients, user, authServerUrl, translate, canChange } = useLoaderData<LoaderData>();
+  const canTranslate = translate && canChange;
   const fetcher = useFetcher<FetcherData>();
 
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
@@ -607,7 +612,7 @@ export default function ClientsPage() {
       {client.redirect_uris.length > 2 && <div className="text-xs text-muted-foreground">{t.more(client.redirect_uris.length - 2)}</div>}
     </>
   );
-  const clientActions = (client: OAuthClient) => (
+  const clientActions = (client: OAuthClient) => canChange && (
     <>
       <Button variant="ghost" size="sm" onClick={() => openEditDialog(client)} title={t.edit} aria-label={t.editOf(client.name)}>
         <Settings className="h-4 w-4" aria-hidden="true" />
@@ -641,10 +646,12 @@ export default function ClientsPage() {
             <h2 className="text-3xl font-bold text-[var(--color-foreground)] mb-2">{t.title}</h2>
             <p className="text-[var(--color-muted-foreground)]">{t.intro}</p>
           </div>
-          <Button onClick={openCreateDialog}>
-            <Plus className="me-2 h-4 w-4" aria-hidden="true" />
-            {t.add}
-          </Button>
+          {canChange && (
+            <Button onClick={openCreateDialog}>
+              <Plus className="me-2 h-4 w-4" aria-hidden="true" />
+              {t.add}
+            </Button>
+          )}
         </div>
       </div>
 

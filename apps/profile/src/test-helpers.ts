@@ -48,7 +48,7 @@ export async function fakeD1(): Promise<D1Database & { rows(): Record<string, un
   db.exec(authFile("migrations/0025_app_sessions.sql"));
   db.exec(authFile("migrations/0021_openauth_atomic.sql"));
   const snapshot = authFile("schema.snapshot.sql");
-  for (const table of ["users", "auth_settings"]) db.exec(new RegExp(`^CREATE TABLE ${table} .*;$`, "m").exec(snapshot)![0]);
+  for (const table of ["users", "auth_settings", "rbac_roles", "rbac_user_roles"]) db.exec(new RegExp(`^CREATE TABLE ${table} .*;$`, "m").exec(snapshot)![0]);
   const tick = () => new Promise<void>((r) => setTimeout(r, 0));
   const statement = (sql: string, params: unknown[] = []) => ({
     bind: (...values: unknown[]) => statement(sql, values),

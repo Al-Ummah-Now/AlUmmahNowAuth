@@ -943,6 +943,7 @@ export function deleteAccountScript({ locale, userId, startedBefore }: { locale:
               keepOpen: t.deleteAccountKeepOpen,
               restarted: t.deleteAccountRestarted,
               mismatch: t.deleteAccountMismatch,
+              lastSuperAdmin: t.deleteAccountLastSuperAdmin,
               nothing: t.deleteAccountErrorNothing,
               started: t.deleteAccountErrorStarted,
               unknown: t.deleteAccountErrorUnknown,
@@ -1150,6 +1151,10 @@ export function deleteAccountScript({ locale, userId, startedBefore }: { locale:
                     waiting = true;
                     stopWith(T.mismatch);
                     setTimeout(function () { window.location.reload(); }, 1500);
+                    return;
+                }
+                if (data.error === 'last_super_admin' && !data.started) {
+                    stopWith(T.lastSuperAdmin);
                     return;
                 }
                 /* The page says how far it got, also for someone signed out meanwhile */

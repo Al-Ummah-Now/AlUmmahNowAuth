@@ -92,6 +92,8 @@ export interface DeletionState {
   /** Only if exactly `expected` is stored; whether it was. */
   remove(expected: string): Promise<boolean>;
   accountDeleted(): Promise<boolean>;
+  /** Whether the account is the brand's only Super Admin, which Auth never deletes. */
+  lastSuperAdmin(): Promise<boolean>;
 }
 
 export type EraseAccountOutcome =
@@ -197,6 +199,13 @@ export async function orchestrateAccountDeletion(opts: {
   // Never delete the sign-in account alone when the brand runs a Videos service to erase first
   if (brand.services.videosErase && !opts.videosApiUrl) {
     return { ok: false, status: 503, error: "videos_api_unconfigured", started: saved !== null };
+  }
+
+  // Before the marker and any erase: Auth would refuse at the end, after the content was gone
+  try {
+    if (await state.lastSuperAdmin()) return { ok: false, status: 409, error: "last_super_admin", started: saved !== null };
+  } catch (error) {
+    return readFailed(error);
   }
 
   // The marker, before any call. An earlier or concurrent attempt's is taken over with all it holds
