@@ -102,6 +102,10 @@ else: to manage the default tenant's accounts a person also needs Admin. Opening
 (`pa_<user id>`) and session, recorded in both audit logs. The role is checked again at every sign-in and
 refresh there, so taking it away closes those tenants within the life of an access token.
 
+A platform admin's account is changed only by a platform admin, on every admin route that changes an
+account (`apps/auth/src/security/role-changes.ts`); their staff accounts in other tenants by nobody. Roles
+are read in the request's tenant. The old tenant list (`/admin/tenants`) is read-only.
+
 Only a platform admin can give or take the role, so the operator sets the first one in the default
 tenant's database:
 
