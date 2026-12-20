@@ -11,7 +11,7 @@ const PROFILE = 'https://profile.auth.test/';
 
 async function get(path: string, extra: Record<string, unknown>) {
 	const ctx = createExecutionContext();
-	const res = await worker.fetch(new Request(`https://auth.test${path}`, { redirect: 'manual' }), { ...(env as object), ...extra } as never, ctx);
+	const res = await worker.fetch(new Request(`https://auth.test${path}`, { redirect: 'manual' }), { ...(env as object), OPENAUTH_ISSUER: 'https://auth.test', ...extra } as never, ctx);
 	await waitOnExecutionContext(ctx);
 	return res;
 }

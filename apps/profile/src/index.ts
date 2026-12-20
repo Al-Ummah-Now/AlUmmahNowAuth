@@ -56,11 +56,12 @@ import { APP_ICONS as PROFILE_ICONS } from '../../../packages/ui/src/app-icons/p
 import { iconServer } from '../../../packages/ui/src/app-icons/serve.ts';
 import { NAV_FONTS } from '../../../packages/ui/src/nav/aun-nav-fonts.generated.ts';
 import { NAV_ICONS } from '../../../packages/ui/src/nav/aun-nav-icons.generated.ts';
-import { brandIconOverrides } from '../../../packages/ui/src/nav/brand-logo.ts';
+import { brandIcons } from '../../../packages/ui/src/nav/brand-logo.ts';
 import { applyLogLevel } from '../../../packages/ui/src/log-level.ts';
 import { readOAuthCallback } from '../../../packages/ui/src/oauth-callback.ts';
 import { protectDocument } from '../../../packages/ui/src/document-security.ts';
-import { BRAND } from '../../../packages/ui/src/brand/index.ts';
+import { BRAND, brandNow } from '../../../packages/ui/src/brand/index.ts';
+import { isOwnAccessToken, pausedTenantResponse, perTenant, runInTenant, tenantEnv, tenantForRequest, unknownHostResponse } from '../../../packages/tenancy/src/index.ts';
 import { logText, redactLogValue } from '../../../packages/ui/src/log-redaction.ts';
 import { noIndexWorker } from '../../../packages/ui/src/crawlers.ts';
 import { releaseCheckedWorker } from '../../../packages/ui/src/release-check.ts';
@@ -69,9 +70,8 @@ import { streetResponse } from '../../../packages/ui/src/fanous-street/index.ts'
 /** Account's tab and app icons (the owner's account lantern, cropped and downscaled by AlUmmahNow packages/app-icons). */
 // the account menu's app icons (every app's favicon, /aun-nav/icons/<id>.webp; never inlined in the CSS)
 // and the header controls' fonts (/aun-nav/fonts/<file>.woff2)
-const serveIcon = iconServer({ ...PROFILE_ICONS, ...NAV_ICONS, ...NAV_FONTS, ...brandIconOverrides() });
+const icons = perTenant(() => iconServer(brandIcons(brandNow(), { ...PROFILE_ICONS, ...NAV_ICONS }, NAV_FONTS)));
 
-const PROFILE_CLIENT_ID = BRAND.clients.profile;
 
 // Define subjects matching the auth server
 const subjects = createSubjects({
@@ -190,15 +190,15 @@ const doneProofOf = (p: DeleteProgress | null): DoneProof =>
 // inside itself, so a client per request fetched both on every verify.
 // Rebuilt every 10 minutes so a rotated signing key is picked up.
 const AUTH_CLIENT_TTL_MS = 10 * 60 * 1000;
-const authClients = new Map<string, { client: ReturnType<typeof createClient>; createdAt: number }>();
+const authClients = perTenant(() => new Map<string, { client: ReturnType<typeof createClient>; createdAt: number }>());
 
 function getAuthClient(authServerUrl: string) {
   const now = Date.now();
-  const hit = authClients.get(authServerUrl);
+  const hit = authClients().get(authServerUrl);
   if (hit && now - hit.createdAt < AUTH_CLIENT_TTL_MS && now >= hit.createdAt) return hit.client;
   // A key fetch another (finished) request started cannot settle here: drop it and verify again
-  const client = withCrossRequestRetry(createClient({ clientID: PROFILE_CLIENT_ID, issuer: authServerUrl }), clearClientCache);
-  authClients.set(authServerUrl, { client, createdAt: now });
+  const client = withCrossRequestRetry(createClient({ clientID: BRAND.clients.profile, issuer: authServerUrl }), clearClientCache);
+  authClients().set(authServerUrl, { client, createdAt: now });
   return client;
 }
 
@@ -269,7 +269,7 @@ const profile = {
     if (alias) return alias;
 
     // Tab and app icons: public, no session needed
-    const icon = serveIcon(new URL(request.url).pathname, request.method);
+    const icon = icons()(new URL(request.url).pathname, request.method);
     if (icon) return icon;
 
     // The Fanous lantern street's files (shared module), served from this origin
@@ -324,7 +324,7 @@ const profile = {
           body: new URLSearchParams({
             token: session.tokens.refresh,
             token_type_hint: 'refresh_token',
-            client_id: PROFILE_CLIENT_ID,
+            client_id: BRAND.clients.profile,
           }),
         });
 
@@ -545,7 +545,7 @@ const profile = {
       const wrongAccount = !done && !unavailable && !reauth && session !== null && deletionFor !== null && deletionFor !== '' && deletionFor !== accountHere;
       const html = renderDeleteAccountPage({
         environment: env.APP_ENV,
-        theme: await fetchAuthTheme(authServerUrl, PROFILE_CLIENT_ID, url.searchParams.get('theme')),
+        theme: await fetchAuthTheme(authServerUrl, BRAND.clients.profile, url.searchParams.get('theme')),
         locale,
         user: done ? null : (session?.user ?? null),
         authServerUrl,
@@ -605,7 +605,7 @@ const profile = {
       const authorizeUrl = buildAuthorizeUrl({
         codeChallenge: pkce.challenge,
         authServerUrl,
-        clientId: PROFILE_CLIENT_ID,
+        clientId: BRAND.clients.profile,
         redirectUri: `${getAppUrl(request, env)}/callback`,
         state,
         prompt: parsePrompt(url.searchParams.get('prompt')),
@@ -687,6 +687,7 @@ const profile = {
 
         const userInfo = verified.subject;
         const tokens = verified.tokens ?? result.tokens;
+        if (!isOwnAccessToken(tokens.access)) throw new Error('Token is not for this site');
 
         // A sign-in replaces any previous profile session in this browser
         // (switching account, or signing in again after an account was removed)
@@ -732,13 +733,13 @@ const profile = {
 
       const html = renderHomePage({
         environment: env.APP_ENV,
-        theme: await fetchAuthTheme(authServerUrl, PROFILE_CLIENT_ID, url.searchParams.get('theme')),
+        theme: await fetchAuthTheme(authServerUrl, BRAND.clients.profile, url.searchParams.get('theme')),
         locale,
         apps: appsForUser(roles, appEnv, locale),
         user: session?.user ?? null,
         authServerUrl,
         appUrl: getAppUrl(request, env),
-        clientId: PROFILE_CLIENT_ID,
+        clientId: BRAND.clients.profile,
         analyticsToken: env.CF_WEB_ANALYTICS_TOKEN,
         street: true,
         path: url.pathname + url.search,
@@ -759,12 +760,20 @@ const profile = {
   },
 };
 
+async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  applyLogLevel(env.LOG_LEVEL);
+  const response = await profile.fetch(request, env, ctx);
+  if (!/^text\/html\b/i.test(response.headers.get('Content-Type') ?? '')) return response;
+  return protectDocument(response, new URL(getAuthServerUrl(request, env)));
+}
+
+/** One Worker for every tenant: the host says whose request it is (packages/tenancy), and it runs with that tenant's bindings only. */
 const worker = {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    applyLogLevel(env.LOG_LEVEL);
-    const response = await profile.fetch(request, env, ctx);
-    if (!/^text\/html\b/i.test(response.headers.get('Content-Type') ?? '')) return response;
-    return protectDocument(response, new URL(getAuthServerUrl(request, env)));
+    const tenant = tenantForRequest(request, env.APP_URL);
+    if (!tenant) return unknownHostResponse();
+    if (tenant.status === 'paused') return pausedTenantResponse();
+    return runInTenant(tenant, () => serve(request, tenantEnv(env, tenant, 'profile'), ctx));
   },
 } satisfies ExportedHandler<Env>;
 

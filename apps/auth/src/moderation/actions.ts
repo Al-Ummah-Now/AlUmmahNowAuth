@@ -14,7 +14,9 @@ import { D1UserService } from '../services/d1-user-service';
 import { revokeUser, type RevocationReason } from '../revocation/revocation-list';
 import { endAllSessions, endBrowserSignIns } from '../revocation/lifecycle';
 import { DeletionError, softDelete } from '../deletions/service';
-import { isLastSuperAdmin, LAST_SUPER_ADMIN } from '../security/role-changes';
+import { highestRank } from '../../../../packages/ui/src/role-rank.ts';
+import { isPlatformAccountId } from '../platform/desk';
+import { isLastSuperAdmin, LAST_SUPER_ADMIN, rolesOf } from '../security/role-changes';
 import type { ModerationAction } from './model';
 
 export type AutomaticAction = Exclude<ModerationAction, 'other'>;
@@ -53,6 +55,11 @@ export function createActionRunner(env: Env): ActionRunner {
 	});
 	return async (action, userId, tenantId) => {
 		try {
+			// A platform admin's account is changed by platform admins only (security/role-changes.ts), and
+			// the role may have come after the approval
+			if (isPlatformAccountId(userId) || highestRank(await rolesOf(env.AUTH_DB, userId)) === 3) {
+				return { ok: false, permanent: true, error: 'platform_admin_only: A platform admin\'s account is managed by platform admins' };
+			}
 			if (action === 'revoke_sessions') {
 				return { ok: true, result: await endAllSessions(env.AUTH_DB, env.TOKEN_REVOCATIONS, userId, env.APP_CONFIG, Date.now(), env.MODERATION_QUEUE) };
 			}

@@ -20,11 +20,11 @@
 import { html, raw } from 'hono/html';
 import { brandedLayout } from '../ui/branded-layout';
 import type { Theme } from '@al-ummah-now/openauth/ui/theme';
-import { BRAND, sentenceStart } from '../../../../packages/ui/src/brand/index.ts';
+import { BRAND, sentenceStart, perBrand } from '../../../../packages/ui/src/brand/index.ts';
 
 export type Locale = 'en' | 'ar';
 
-const COPY = {
+const COPY = perBrand(() => ({
 	en: {
 		readyTitle: 'Your account is ready',
 		ready: (email: string) => `${sentenceStart(BRAND.nameWithArticle.en)} admin set up an account for ${email}, with everything ready for you.`,
@@ -103,7 +103,7 @@ const COPY = {
 		passkeyText: 'أضف مفتاح مرور لتسجيل الدخول ببصمة الوجه أو بصمة الإصبع أو قفل شاشة جهازك. لا كلمة مرور تحفظها.',
 		skip: 'تجاوز',
 	},
-} as const;
+} as const));
 
 export function inviteCopy(lang: Locale) {
 	return COPY[lang];

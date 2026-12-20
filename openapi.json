@@ -3705,6 +3705,135 @@
         "security": []
       }
     },
+    "/platform/open": {
+      "get": {
+        "tags": [
+          "Pages"
+        ],
+        "operationId": "openTenant",
+        "summary": "Open a brand as a platform admin: go to the platform's sign-in",
+        "x-audience": "page",
+        "parameters": [
+          {
+            "name": "return",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "To the platform's sign-in"
+          },
+          "404": {
+            "description": "The platform's own host"
+          }
+        },
+        "security": []
+      }
+    },
+    "/platform/ticket": {
+      "get": {
+        "tags": [
+          "Pages"
+        ],
+        "operationId": "platformTicket",
+        "summary": "Check the platform admin and go back to the brand",
+        "x-audience": "page",
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "nonce",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "To the brand"
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "text/html": {}
+            }
+          },
+          "403": {
+            "description": "Not a platform admin, or a passkey sign-in is needed",
+            "content": {
+              "text/html": {}
+            }
+          },
+          "404": {
+            "description": "No such brand"
+          }
+        },
+        "security": []
+      }
+    },
+    "/platform/enter": {
+      "get": {
+        "tags": [
+          "Pages"
+        ],
+        "operationId": "enterTenant",
+        "summary": "Start the platform admin's session on the brand",
+        "x-audience": "page",
+        "parameters": [
+          {
+            "name": "ticket",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Signed in"
+          },
+          "403": {
+            "description": "The ticket is spent or expired, or the role was removed",
+            "content": {
+              "text/html": {}
+            }
+          },
+          "404": {
+            "description": "The platform's own host"
+          }
+        },
+        "security": []
+      }
+    },
     "/passkeys/setup": {
       "get": {
         "tags": [

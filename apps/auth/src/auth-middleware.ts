@@ -1,3 +1,4 @@
+import { assertOwnToken, currentTenantId } from '../../../packages/tenancy/src/index.ts';
 import { getUserSession } from './session';
 import { logger } from './logger';
 import { isRefusedAccountState, readAccountState } from './security/account-status';
@@ -8,12 +9,10 @@ import { jwtVerify, decodeJwt } from 'jose';
 import { issuerKeySet } from './utils/jwks-cache';
 
 /**
- * Default client ID and tenant ID for RBAC operations
- * In a multi-tenant system, these would come from the request context
+ * Default client ID for RBAC operations. The tenant is the request's (packages/tenancy).
  * Note: OpenAuth RBAC uses 'clientId' not 'appId' in version 1.0.9
  */
 const DEFAULT_CLIENT_ID = 'default-app';
-const DEFAULT_TENANT_ID = 'default';
 
 /**
  * Get RBAC service instance
@@ -81,6 +80,9 @@ async function verifyM2MAuth(
   const { payload } = await jwtVerify(token, issuerKeySet(env), {
     issuer,
   });
+
+  // Another tenant's token is nobody's here
+  assertOwnToken(payload);
 
   // A client_credentials token (openauth signs those with mode "m2m"), never a user token
   if (payload.mode !== 'm2m') {
@@ -221,7 +223,7 @@ export async function verifyAdminAuth(
   const hasAdminPermission = await rbacService.checkPermission({
     userId: authContext.user.id,
     clientId: DEFAULT_CLIENT_ID,
-    tenantId: DEFAULT_TENANT_ID,
+    tenantId: currentTenantId(),
     permission: 'system:manage:all',
   });
 
@@ -230,7 +232,7 @@ export async function verifyAdminAuth(
     const hasRoleManagement = await rbacService.checkPermission({
       userId: authContext.user.id,
       clientId: DEFAULT_CLIENT_ID,
-      tenantId: DEFAULT_TENANT_ID,
+      tenantId: currentTenantId(),
       permission: 'roles:manage:all',
     });
 
@@ -378,10 +380,10 @@ async function fetchUserRolesFromDB(db: D1Database, userId: string): Promise<str
       SELECT r.name
       FROM rbac_user_roles ur
       JOIN rbac_roles r ON ur.role_id = r.id
-      WHERE ur.user_id = ?
+      WHERE ur.user_id = ? AND ur.tenant_id = ?
         AND (ur.expires_at IS NULL OR ur.expires_at > unixepoch() * 1000)
       ORDER BY r.name
-    `).bind(userId).all<{ name: string }>();
+    `).bind(userId, currentTenantId()).all<{ name: string }>();
 
     return result.results?.map(r => r.name) || [];
   } catch (error) {
@@ -455,7 +457,7 @@ export async function verifyPermission(
   const hasPermission = await rbacService.checkPermission({
     userId: authContext.user.id,
     clientId: DEFAULT_CLIENT_ID,
-    tenantId: DEFAULT_TENANT_ID,
+    tenantId: currentTenantId(),
     permission,
   });
 
@@ -477,7 +479,7 @@ export async function verifyPermission(
   const permissionNames = await rbacService.getUserPermissions({
     userId: authContext.user.id,
     clientId: DEFAULT_CLIENT_ID,
-    tenantId: DEFAULT_TENANT_ID,
+    tenantId: currentTenantId(),
   });
 
   return {
@@ -501,7 +503,7 @@ export async function verifyGranterPermission(
   const isSuperAdmin = await rbacService.checkPermission({
     userId: granterId,
     clientId: DEFAULT_CLIENT_ID,
-    tenantId: DEFAULT_TENANT_ID,
+    tenantId: currentTenantId(),
     permission: '*:*:*',
   });
 
@@ -517,7 +519,7 @@ export async function verifyGranterPermission(
   const hasPermission = await rbacService.checkPermission({
     userId: granterId,
     clientId: DEFAULT_CLIENT_ID,
-    tenantId: DEFAULT_TENANT_ID,
+    tenantId: currentTenantId(),
     permission: permissionToGrant,
   });
 
@@ -533,14 +535,14 @@ export async function verifyGranterPermission(
   const canManageRoles = await rbacService.checkPermission({
     userId: granterId,
     clientId: DEFAULT_CLIENT_ID,
-    tenantId: DEFAULT_TENANT_ID,
+    tenantId: currentTenantId(),
     permission: 'roles:manage:all',
   });
 
   const canManageUsers = await rbacService.checkPermission({
     userId: granterId,
     clientId: DEFAULT_CLIENT_ID,
-    tenantId: DEFAULT_TENANT_ID,
+    tenantId: currentTenantId(),
     permission: 'users:manage:all',
   });
 

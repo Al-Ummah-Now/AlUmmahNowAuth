@@ -6,4 +6,4 @@
  */
 
 export { D1SessionAdapter } from './session-adapter';
-export { D1TenantAdapter } from './tenant-adapter';
+export { D1TenantAdapter, RequestTenantService } from './tenant-adapter';

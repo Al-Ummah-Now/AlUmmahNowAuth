@@ -1,3 +1,4 @@
+import { perTenant } from '../../../../packages/tenancy/src/index.ts';
 import { getAuditEmitter } from '../audit-emitter';
 import { AuditEventSeverity, AuditEventType, createAuditEvent, createRateLimitExceededEvent, type AuditEvent } from '../audit-events';
 import { logger } from '../logger';
@@ -7,8 +8,7 @@ import { hashToken } from '../utils/crypto';
 
 const WINDOW_MS = RATE_LIMIT_PERIOD_SECONDS * 1000;
 const MAX_KEYS_PER_WINDOW = 4096;
-let currentWindow = -1;
-const seen = new Set<string>();
+const windows = perTenant(() => ({ current: -1, seen: new Set<string>() }));
 
 type AuditContext = {
 	request: Request;
@@ -19,8 +19,10 @@ type AuditContext = {
 
 function emitOnce(ctx: AuditContext['ctx'], key: string, event: () => AuditEvent): void {
 	const window = Math.floor(Date.now() / WINDOW_MS);
-	if (window !== currentWindow) {
-		currentWindow = window;
+	const state = windows();
+	const { seen } = state;
+	if (window !== state.current) {
+		state.current = window;
 		seen.clear();
 	}
 	// Claim synchronously before any I/O. Drop new keys when full so rotating keys

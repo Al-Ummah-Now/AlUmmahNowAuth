@@ -9,6 +9,7 @@
  * includes the lantern street's tokens (--fanous-street-*, read by the shared
  * street module) and the components' light-only styles (`lightStyle`).
  */
+import { BRAND } from '../brand/index.ts';
 import { BASE } from '../theme-packages/base.generated.ts';
 import { BRAND_NAMES, ELEVATION_NAMES, MATERIAL_VARS, RADIUS_NAMES, get } from '../theme-packages/components.ts';
 import { lightPath, resolvedColors } from '../theme-packages/compile.ts';
@@ -251,9 +252,7 @@ export function openauthThemeFor(compiled: CompiledTheme, pick: () => number = M
  */
 export function siteTitle(title: { en?: string; ar?: string }): { en: string; ar: string } {
 	return {
-		en: localizedOrUndefined(title, 'en') ?? PLATFORM_NAME.en,
-		ar: localizedOrUndefined(title, 'ar') ?? PLATFORM_NAME.ar,
+		en: localizedOrUndefined(title, 'en') ?? BRAND.name.en,
+		ar: localizedOrUndefined(title, 'ar') ?? BRAND.name.ar,
 	};
 }
-
-export const PLATFORM_NAME = { en: 'Al Ummah Now', ar: 'الأمة الآن' } as const;

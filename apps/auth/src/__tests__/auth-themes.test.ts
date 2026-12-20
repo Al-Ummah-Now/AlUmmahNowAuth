@@ -8,7 +8,7 @@ import vendoredSchema from '../../../../packages/ui/src/theme-packages/theme-pac
 import { BUILTIN_IDS, blobBytes, builtinBlob, builtinPackage, builtinStaticPath, compileBuiltin } from '../../../../packages/ui/src/auth-theme/builtin.ts';
 import { compileTheme, openauthThemeFor, siteTitle } from '../../../../packages/ui/src/auth-theme/compile.ts';
 import { carryThemeOnLocation, decorateHtml, forceScheme, pageKind } from '../../../../packages/ui/src/auth-theme/decorate.ts';
-import { BUILTIN_DEFAULT_THEME, chooseTheme } from '../../../../packages/ui/src/auth-theme/resolve.ts';
+import { builtinDefaultTheme, chooseTheme } from '../../../../packages/ui/src/auth-theme/resolve.ts';
 import { sanitizeSvg } from '../../../../packages/ui/src/auth-theme/svg.ts';
 import type { AuthThemeJson, StoredPackage } from '../../../../packages/ui/src/auth-theme/types.ts';
 import { referencedAssets, validateTheme } from '../../../../packages/ui/src/auth-theme/validate.ts';
@@ -34,7 +34,7 @@ const files = async (pkg: StoredPackage) =>
 describe('built-in packages', () => {
 	it('are the five Auth looks, Fawanees by default', () => {
 		expect(BUILTIN_IDS.sort()).toEqual(['classic', 'fawanees', 'lantern', 'nahas', 'zujaj']);
-		expect(BUILTIN_DEFAULT_THEME).toBe('fawanees');
+		expect(builtinDefaultTheme()).toBe('fawanees');
 	});
 
 	it.each(['classic', 'fawanees', 'lantern', 'nahas', 'zujaj'])('%s is a valid format v1 package with its files', async (id) => {

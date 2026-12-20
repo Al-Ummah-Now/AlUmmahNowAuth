@@ -108,7 +108,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
   const authServerUrl = getAuthServerUrl(request, env);
   const user = { id: currentUser.id, email: currentUser.email };
   const translate = translateEnabled(env as TranslateEnv);
-  const canChange = rankOfNames(actingUser.roles) === 2;
+  const canChange = rankOfNames(actingUser.roles) >= 2;
 
   try {
     // Fetch clients via M2M API

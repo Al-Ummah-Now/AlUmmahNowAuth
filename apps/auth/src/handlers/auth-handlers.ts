@@ -5,6 +5,7 @@
  * that is called after successful password verification.
  */
 
+import { currentTenantId } from '../../../../packages/tenancy/src/index.ts';
 import { logger } from '../logger';
 import { getClientIP, RATE_LIMIT_PERIOD_SECONDS } from '../rate-limit';
 import { getAuditEmitter } from '../audit-emitter';
@@ -27,6 +28,7 @@ import type { RequestTimer } from '../utils/request-timing';
 import { passkeyDeadline } from '../passkeys/policy';
 import { afterSignInCard } from '../passkeys/card';
 import { flagSystemAccountAttempt, isSystemUser, type SystemAccountEnv } from '../security/system-accounts';
+import { isPlatformAccountId, type PlatformDesk } from '../platform/desk';
 import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
 import { deliveryFailureOf, type DeliveryFailureReason } from '../email/delivery-failure';
 import { reportNeedsAction, type ErrorReportEnv } from '../errors/report';
@@ -67,6 +69,8 @@ export interface AuthHandlerContext {
 	/** Whether Auth can send email (utils/email-availability.ts); the passkey card needs it for staff */
 	emailAvailable?: boolean;
 	onPasswordSignInFailure?: (outcome: PasswordSignInFailure) => void;
+	/** Platform admins' accounts in this tenant (platform/desk.ts) */
+	platform?: Pick<PlatformDesk, 'accountAllowed'>;
 }
 
 /**
@@ -139,7 +143,7 @@ export function createOnSuccessHandler(
 	rbacService: RBACServiceImpl,
 	handlerCtx: AuthHandlerContext
 ) {
-	const { request, env, ctx, requestId, db, homeUrl, theme, timer, onPasswordSignInFailure } = handlerCtx;
+	const { request, env, ctx, requestId, db, homeUrl, theme, timer, onPasswordSignInFailure, platform } = handlerCtx;
 
 	/** D1 state of an existing account: the user service's row, else a direct D1 read. */
 	async function stateOf(user: { id: string; status?: string; deleted_at?: number | null; metadata?: unknown }): Promise<AccountState> {
@@ -217,7 +221,7 @@ export function createOnSuccessHandler(
 
 		try {
 			// Look up user via OpenAuth's UserService
-			const tenantId = _tenant?.id || 'default';
+			const tenantId = _tenant?.id || currentTenantId();
 			let existingUser = await staged(timer, 'onsuccess.user', () => userService.getUserByEmail(tenantId, email));
 
 			// Silent sign-on carries the session account's id: a deleted account (hidden
@@ -289,6 +293,14 @@ export function createOnSuccessHandler(
 				const state = await staged(timer, 'onsuccess.state', () => stateOf(known));
 				if (isRefusedAccountState(state)) {
 					return await refuse(email, existingUser.id, state, String(value.provider ?? ''));
+				}
+				// A platform admin's account here: only through the session /platform/enter started, and only while they are one
+				if (isPlatformAccountId(known.id) && (value.provider !== 'session' || !(await platform?.accountAllowed(known.id)))) {
+					return await refuse(email, known.id, 'suspended', String(value.provider ?? ''));
+				}
+				// A paused tenant: nobody else (platform/paused.ts)
+				if (!isPlatformAccountId(known.id) && platform && !(await platform.accountAllowed(known.id))) {
+					return await refuse(email, known.id, 'suspended', String(value.provider ?? ''));
 				}
 				// User exists - update last login timestamp. Informational only, so it
 				// finishes after the redirect instead of delaying it (#804)
@@ -515,7 +527,7 @@ export function createSendCodeHandler(
 		// the email was free) before writing them, and that miss is cached at the edge.
 		// A forgot-password right after signing up would then silently send nothing.
 		if (d1User) return true;
-		if (await userService.getUserByEmail('default', email)) return true;
+		if (await userService.getUserByEmail(currentTenantId(), email)) return true;
 		if (!passwordStorage) return false;
 		const passwordRecord = await Storage.get(passwordStorage, ['email', email, 'password']);
 		return passwordRecord !== undefined && passwordRecord !== null;

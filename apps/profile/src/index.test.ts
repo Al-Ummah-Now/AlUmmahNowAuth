@@ -5,6 +5,8 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeKV, NOW_MS, NOW_S, fakeD1, jwt } from "./test-helpers";
+import { registerTestTenant } from "../../../packages/tenancy/src/index.ts";
+import { TEST_TENANT } from "../../../packages/tenancy/src/testing.ts";
 import { LOGIN_COOKIE, PKCE_COOKIE } from "./sign-in";
 import { validatePKCE } from "@al-ummah-now/openauth/pkce";
 import { getSession, sessionId } from "./session-store";
@@ -418,5 +420,54 @@ describe("connected apps and agents in the hub (AUN-AGENTS §8.3)", () => {
     } finally {
       globalThis.fetch = realFetch;
     }
+  });
+});
+
+describe("tenants", () => {
+  const SECOND = "https://account.qa.testbrand.test";
+  let remove = () => {};
+  beforeEach(async () => {
+    kv = new FakeKV();
+    db = await fakeD1();
+    remove = registerTestTenant(TEST_TENANT);
+    return () => remove();
+  });
+  const ask = (url: string, bindings: object = {}, cookie = "") =>
+    worker.fetch(new Request(url, { headers: cookie ? { Cookie: cookie } : {}, redirect: "manual" }), { ...env(), ...bindings } as never, {} as ExecutionContext);
+
+  it("the host decides: the second tenant signs in at its own issuer with its own client", async () => {
+    const own = await fakeD1();
+    const at = new URL((await ask(`${SECOND}/login`, { AUTH_DB__TESTBRAND: own })).headers.get("location")!);
+    expect(at.origin).toBe("https://auth.qa.testbrand.test");
+    expect(at.searchParams.get("client_id")).toBe("testbrand-profile");
+    expect(at.searchParams.get("redirect_uri")).toBe(`${SECOND}/callback`);
+    expect((await ask("https://profile.example.com/")).status).toBe(404);
+  });
+
+  it("a session of one tenant is none at the other", async () => {
+    const cookie = await seedSession(jwt(NOW_S + 900));
+    expect((await ask(`${APP}/`, {}, cookie)).status).toBe(200);
+    const res = await ask(`${SECOND}/`, { AUTH_DB__TESTBRAND: await fakeD1() }, cookie);
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toContain("/login");
+  });
+
+  it("a token of another tenant starts no session", async () => {
+    const access = `h.${btoa(JSON.stringify({ exp: NOW_S + 900, tenant_id: "testbrand" }))}.s`;
+    client.exchange.mockResolvedValue({ err: false, tokens: { access, refresh: "r0" } });
+    client.verify.mockResolvedValue({ subject: { type: "user", properties: USER } });
+    const login = await get("/login");
+    const state = new URL(login.headers.get("location")!).searchParams.get("state")!;
+    const cookies = setCookies(login).map((c) => c.split(";")[0]).join("; ");
+    const res = await get(`/callback?code=c&state=${encodeURIComponent(state)}`, cookies);
+    expect(client.verify).toHaveBeenCalled();
+    expect(res.headers.get("location")).toBe("/?error=server_error");
+    expect(cookiePair(res, "profile_session")).toBeNull();
+  });
+
+  it("its pages don't name Al Ummah Now", async () => {
+    const html = (await (await ask(`${SECOND}/?error=server_error`, { AUTH_DB__TESTBRAND: await fakeD1() })).text()).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+    expect(html).toContain("Test Brand");
+    expect([...html.matchAll(/.{0,60}(al\s?ummah\s?now|الأمة الآن).{0,30}/gi)].map((m) => m[0])).toEqual([]);
   });
 });

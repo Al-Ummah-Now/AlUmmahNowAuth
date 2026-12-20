@@ -1,7 +1,7 @@
 import { formatNumber } from '../../../packages/ui/src/format.ts';
 import type { EmailTheme } from '../../../packages/ui/src/auth-theme/types.ts';
 import { renderEmail, type EmailDoc, type EmailLocale, type RenderedEmailParts } from './email/layout';
-import { BRAND } from '../../../packages/ui/src/brand/index.ts';
+import { BRAND, perBrand } from '../../../packages/ui/src/brand/index.ts';
 /**
  * The email-code email (src/email/layout.ts design), in the language of the
  * page the user clicked from (?lang=ar, else English; never Accept-Language).
@@ -29,7 +29,7 @@ export function codePurposeOf(pathname: string): CodePurpose {
 	return pathname.includes('/register') ? 'register' : 'reset';
 }
 
-const COPY = {
+const COPY = perBrand(() => ({
 	en: {
 		subject: { register: `Your ${BRAND.name.en} code to create your account`, reset: `Your ${BRAND.name.en} code to reset your password` },
 		preheader: (code: string, min: number) => `Your code is ${code}. It works for ${formatNumber(min, 'en')} minutes.`,
@@ -58,7 +58,7 @@ const COPY = {
 		notice: `لم تطلب هذا الرمز؟ يمكنك تجاهل هذه الرسالة، فلن يتغير شيء من دونه. لا تشارك الرمز مع أحد، حتى مع من يقول إنه من ${BRAND.name.ar}.`,
 		reason: { register: `وصلتك هذه الرسالة لأن أحدًا بدأ إنشاء حساب في ${BRAND.name.ar} بهذا العنوان.`, reset: `وصلتك هذه الرسالة لأن أحدًا طلب إعادة تعيين كلمة مرور حساب ${BRAND.name.ar} المرتبط بهذا العنوان.` },
 	},
-} as const;
+} as const));
 
 export function verificationCodeDoc(data: VerificationEmailData, theme?: EmailTheme): EmailDoc {
 	const locale: EmailLocale = data.locale === 'ar' ? 'ar' : 'en';

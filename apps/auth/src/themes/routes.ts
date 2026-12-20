@@ -7,7 +7,7 @@
  * and asset files; nothing private.
  */
 import { Hono, type Context } from 'hono';
-import { BUILTIN_IDS, builtinPackage } from '../../../../packages/ui/src/auth-theme/builtin.ts';
+import { builtinIds, builtinPackage } from '../../../../packages/ui/src/auth-theme/builtin.ts';
 import type { AuthThemeJson, StoredPackage } from '../../../../packages/ui/src/auth-theme/types.ts';
 import { formatIssues, validateTheme } from '../../../../packages/ui/src/auth-theme/validate.ts';
 import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
@@ -187,7 +187,7 @@ export async function handlePublicThemeList(env: Env): Promise<Response> {
 	const settings = await themeSettings(store);
 	const rows = Object.keys(settings.published).length ? await store.listRows().catch(() => []) : [];
 	const themes = [
-		...BUILTIN_IDS.map((id) => ({ id, name: builtinPackage(id)!.theme.name, version: builtinPackage(id)!.theme.version })),
+		...builtinIds().map((id) => ({ id, name: builtinPackage(id)!.theme.name, version: builtinPackage(id)!.theme.version })),
 		...rows.filter((r) => r.published_key).map((r) => ({ id: r.id, name: { en: r.name_en, ar: r.name_ar }, version: r.published_version })),
 	];
 	return new Response(JSON.stringify({ themes, default: settings.authDefault ?? 'fawanees' }), {

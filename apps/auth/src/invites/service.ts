@@ -26,6 +26,7 @@
  * (purgeRevokedInvites); "Delete permanently now" only queues it for the
  * cleanup's next run.
  */
+import { currentTenantId } from '../../../../packages/tenancy/src/index.ts';
 import { generateSecureToken, hashToken } from '../utils/crypto';
 import { emitAuditEvent } from '../audit-emitter';
 import { AuditEventSeverity, AuditEventType } from '../audit-events';
@@ -243,7 +244,7 @@ export class InviteService {
 	) {}
 
 	private get tenantId() {
-		return this.options.tenantId ?? 'default';
+		return this.options.tenantId ?? currentTenantId();
 	}
 	private now() {
 		return (this.options.now ?? Date.now)();

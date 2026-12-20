@@ -10,11 +10,11 @@
  */
 import { html } from 'hono/html';
 import { brandedLayout, type PageTheme } from './branded-layout';
-import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
+import { BRAND, perBrand } from '../../../../packages/ui/src/brand/index.ts';
 
 type Locale = 'en' | 'ar';
 
-const COPY: Record<Locale, { title: string; message: string; signOut: string; stay: string }> = {
+const COPY: Record<Locale, { title: string; message: string; signOut: string; stay: string }> = perBrand(() => ({
 	en: {
 		title: `Sign out of ${BRAND.name.en}?`,
 		message: `You will be signed out of every ${BRAND.name.en} app on this browser.`,
@@ -27,7 +27,7 @@ const COPY: Record<Locale, { title: string; message: string; signOut: string; st
 		signOut: 'تسجيل الخروج',
 		stay: 'البقاء مسجلاً',
 	},
-};
+}));
 
 /** A native app's sign-out (#310): the POST validates the app URI against this client again. */
 export interface SignOutNativeReturn {

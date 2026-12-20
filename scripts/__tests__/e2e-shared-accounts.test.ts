@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { resolve } from 'node:path';
 import { checkE2eDir, checkSource } from '../ci/e2e-shared-accounts';
 import { RUN_USER_EMAIL, runAccountEmail } from '../../e2e/utils/test-data';
-import { RUN_USER_EMAIL as AUTH_RUN_USER_EMAIL } from '../../apps/auth/src/utils/e2e-sink';
+import { runUserEmail as authRunUserEmail } from '../../apps/auth/src/utils/e2e-sink';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 
@@ -43,7 +43,7 @@ describe('E2E session-ending specs use their own accounts', () => {
 
 describe('per-run account addresses', () => {
 	it('match the auth server marker regex, whatever the prefix', () => {
-		expect(AUTH_RUN_USER_EMAIL.toString()).toBe(RUN_USER_EMAIL.toString());
+		expect(authRunUserEmail().toString()).toBe(RUN_USER_EMAIL.toString());
 		for (const prefix of ['sso', 'sso-journey-ar', 'Moderation Subject!', '', 'x'.repeat(200)]) {
 			expect(runAccountEmail(prefix, '19283746501', '3')).toMatch(RUN_USER_EMAIL);
 		}

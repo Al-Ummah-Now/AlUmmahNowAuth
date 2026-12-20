@@ -10,6 +10,7 @@
  * KV for refresh-token keys (`kvMayHoldRefreshTokens` is false). Nothing writes a
  * refresh token to KV any more, so the marker never goes stale.
  */
+import { perTenant } from '../../../../packages/tenancy/src/index.ts';
 import { joinKey, splitKey, type AtomicStorageAdapter } from '@al-ummah-now/openauth/storage/storage';
 
 export const REFRESH_PREFIX = 'oauth:refresh';
@@ -17,15 +18,11 @@ export const REFRESH_PREFIX = 'oauth:refresh';
 export const ADOPTED_MARKER = ['migrations', 'kv_refresh_adopted'];
 
 const RECHECK_MS = 10 * 60 * 1000;
-let adopted = false;
-let checkedAt = 0;
-let pending: Promise<boolean> | null = null;
+const states = perTenant(() => ({ adopted: false, checkedAt: 0, pending: null as Promise<boolean> | null }));
 
 /** Forget the isolate's answer (tests). */
 export function resetLegacyRefreshState(): void {
-	adopted = false;
-	checkedAt = 0;
-	pending = null;
+	states.clear();
 }
 
 /**
@@ -34,22 +31,23 @@ export function resetLegacyRefreshState(): void {
  * A failed read answers true, the old behaviour.
  */
 export async function kvMayHoldRefreshTokens(db: D1Database): Promise<boolean> {
-	if (adopted) return false;
-	if (Date.now() - checkedAt < RECHECK_MS) return true;
-	pending ??= db
+	const state = states();
+	if (state.adopted) return false;
+	if (Date.now() - state.checkedAt < RECHECK_MS) return true;
+	state.pending ??= db
 		.prepare('SELECT 1 AS found FROM openauth_atomic WHERE key = ?')
 		.bind(joinKey(ADOPTED_MARKER))
 		.first<{ found: number }>()
 		.then((row) => {
-			adopted = !!row;
-			checkedAt = Date.now();
-			return !adopted;
+			state.adopted = !!row;
+			state.checkedAt = Date.now();
+			return !state.adopted;
 		})
 		.catch(() => true)
 		.finally(() => {
-			pending = null;
+			state.pending = null;
 		});
-	return pending;
+	return state.pending;
 }
 
 export interface AdoptResult {
@@ -73,7 +71,7 @@ export async function adoptLegacyRefreshTokens(
 	const page = await kv.list({ prefix: joinKey([REFRESH_PREFIX, '']), limit });
 	if (page.keys.length === 0) {
 		await atomic.set(ADOPTED_MARKER, { at: Date.now() });
-		adopted = true;
+		states().adopted = true;
 		return { moved: 0, done: true };
 	}
 	let moved = 0;

@@ -3,9 +3,10 @@
  * default and Auth's default (all must be published), then compiled and
  * cached per isolate (a package key never changes, so neither does its build).
  */
+import { perTenant } from '../../../../packages/tenancy/src/index.ts';
 import { compileBuiltin } from '../../../../packages/ui/src/auth-theme/builtin.ts';
 import { compileTheme } from '../../../../packages/ui/src/auth-theme/compile.ts';
-import { chooseTheme, BUILTIN_DEFAULT_THEME, type ThemeSource } from '../../../../packages/ui/src/auth-theme/resolve.ts';
+import { chooseTheme, builtinDefaultTheme, type ThemeSource } from '../../../../packages/ui/src/auth-theme/resolve.ts';
 import type { CompiledTheme, StoredPackage } from '../../../../packages/ui/src/auth-theme/types.ts';
 import { logger } from '../logger';
 import { ThemeStore, type ThemeSettings } from './store';
@@ -13,20 +14,21 @@ import { ThemeStore, type ThemeSettings } from './store';
 // Every sign-in page needs the settings (51k D1 reads a day on QA at 5 s). An
 // admin change clears this isolate's copy at once; other isolates follow within the TTL.
 const SETTINGS_TTL_MS = 30_000;
-let settingsCache: { at: number; value: ThemeSettings } | null = null;
-const compiledCache = new Map<string, CompiledTheme>();
+const settingsCache = perTenant(() => ({ current: null as { at: number; value: ThemeSettings } | null }));
+const compiledThemes = perTenant(() => new Map<string, CompiledTheme>());
 const MAX_COMPILED = 50;
 
 /** Forget cached settings (after an admin change in this isolate). */
 export function invalidateThemeSettings(): void {
-	settingsCache = null;
+	settingsCache().current = null;
 }
 
 export async function themeSettings(store: ThemeStore): Promise<ThemeSettings> {
-	if (settingsCache && Date.now() - settingsCache.at < SETTINGS_TTL_MS) return settingsCache.value;
+	const cached = settingsCache().current;
+	if (cached && Date.now() - cached.at < SETTINGS_TTL_MS) return cached.value;
 	try {
 		const value = await store.settings();
-		settingsCache = { at: Date.now(), value };
+		settingsCache().current = { at: Date.now(), value };
 		return value;
 	} catch (error) {
 		// Before the migration has run (or D1 is unavailable) pages keep the built-in default
@@ -57,6 +59,7 @@ async function compiledById(store: ThemeStore, id: string, settings: ThemeSettin
 	const key = settings.published[id];
 	if (!key) return undefined;
 	const cacheKey = `${key}@${assetBase}`;
+	const compiledCache = compiledThemes();
 	const hit = compiledCache.get(cacheKey);
 	if (hit) return hit;
 	const pkg = await store.getPackage(key);
@@ -88,5 +91,5 @@ export async function resolveRequestTheme(
 	} catch (error) {
 		logger.error('Theme could not be built; using the built-in default', { theme: choice.id, error: error instanceof Error ? error.message : String(error) });
 	}
-	return { compiled: compileBuiltin(BUILTIN_DEFAULT_THEME, opts.assetBase)!, source: 'builtin' };
+	return { compiled: compileBuiltin(builtinDefaultTheme(), opts.assetBase)!, source: 'builtin' };
 }

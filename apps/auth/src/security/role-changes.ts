@@ -5,27 +5,35 @@
  * - deleting, restoring, suspending or unsuspending an account gives or takes all its roles;
  * - any other change to an account needs a role at least as high as the account's;
  * - Admin and Super Admin keep their names, and one lasting Super Admin always stays;
+ * - Platform Admin (platform/desk.ts) is given and taken on the default tenant only, and its holders'
+ *   accounts are changed by platform admins only. Their staff accounts in other tenants (`pa_…`) follow
+ *   the role and are changed by nobody; the role itself can't be changed, copied or deleted;
+ * - the old tenant list (/admin/tenants) is read-only;
  * - apps (OAuth clients), the staff passkey setting, signing keys and account-event deliveries are
- *   changed by a Super Admin only;
- * - a role gets only permissions its giver holds, unless a Super Admin gives them.
+ *   changed by a Super Admin or higher only;
+ * - a role gets only permissions its giver holds, unless a Super Admin or higher gives them.
+ * Roles are read in the request's tenant.
  */
 import { highestRank, mayChange, mayGive, roleRank, type RoleLike, type RoleRank } from '../../../../packages/ui/src/role-rank.ts';
+import { currentTenantId, DEFAULT_TENANT_ID } from '../../../../packages/tenancy/src/index.ts';
 import { logger } from '../logger';
-import { anotherSuperAdminSql, LAST_SUPER_ADMIN, ROLES_IN_FORCE_SQL } from '../../../../packages/ui/src/super-admins.ts';
+import { isPlatformAccountId } from '../platform/desk';
+import { anotherSuperAdminSql as anotherSuperAdminOf, LAST_SUPER_ADMIN, ROLES_IN_FORCE_SQL } from '../../../../packages/ui/src/super-admins.ts';
 
 /** The account's roles in force, from D1. */
 export async function rolesOf(db: D1Database, userId: string): Promise<RoleLike[]> {
-	const { results } = await db.prepare(ROLES_IN_FORCE_SQL).bind(userId, Date.now()).all<{ id: string; name: string | null }>();
+	const { results } = await db.prepare(ROLES_IN_FORCE_SQL).bind(userId, currentTenantId(), Date.now()).all<{ id: string; name: string | null }>();
 	return results ?? [];
 }
 
 const rankOfUser = async (db: D1Database, userId: string): Promise<RoleRank> => highestRank(await rolesOf(db, userId));
 
-export { anotherSuperAdminSql };
+/** True while someone other than the account in `userSql` is a Super Admin of the request's tenant for good, on a live account. */
+export const anotherSuperAdminSql = (userSql: string): string => anotherSuperAdminOf(userSql, currentTenantId());
 
 /** Whether the account is the only Super Admin left. */
 export async function isLastSuperAdmin(db: D1Database, userId: string): Promise<boolean> {
-	if ((await rankOfUser(db, userId)) < 2) return false;
+	if (!(await rolesOf(db, userId)).some((role) => roleRank(role) === 2)) return false;
 	const row = await db.prepare(`SELECT ${anotherSuperAdminSql('?1')} AS another`).bind(userId).first<{ another: number }>();
 	return !row?.another;
 }
@@ -34,6 +42,10 @@ export { LAST_SUPER_ADMIN };
 
 type Refusal = { status: 400 | 403 | 409; error: string; message: string };
 const roleNotAllowed: Refusal = { status: 403, error: 'role_not_allowed', message: 'Only a Super Admin can do this' };
+const platformOnly: Refusal = { status: 403, error: 'platform_admin_only', message: 'Only a platform admin can do this' };
+const staffAccount: Refusal = { status: 403, error: 'platform_admin_only', message: "A platform admin's account is managed on the main site" };
+const platformRole: Refusal = { status: 403, error: 'platform_admin_only', message: "The platform admin role can't be changed here" };
+const readOnly: Refusal = { status: 403, error: 'read_only', message: 'Brands are set up in code, not here' };
 const lastSuperAdmin: Refusal = { status: 409, ...LAST_SUPER_ADMIN };
 
 async function jsonBody(request: Request): Promise<Record<string, unknown>> {
@@ -52,7 +64,7 @@ type Change =
 	| { kind: 'role'; role: RoleLike; target?: string }
 	| { kind: 'rename'; role: RoleLike; name: string }
 	| { kind: 'account'; userId: string; change: 'roles' | 'other'; ends: boolean }
-	| { kind: 'tenant-admins' }
+	| { kind: 'read-only' }
 	| { kind: 'super-only' }
 	| { kind: 'permissions'; ids: string[] };
 
@@ -74,7 +86,7 @@ async function changesOf(request: Request, db: D1Database): Promise<Change[]> {
 			if (s[2] === 'tokens') return account(body.user_id, 'other');
 			if (s[3] === 'roles') {
 				const roles = s[4] ? [s[4]] : [text(body.roleId), text(body.role_id)].filter((id): id is string => !!id);
-				return Promise.all(roles.map(async (id) => ({ kind: 'role' as const, role: await roleById(id), ...(method === 'DELETE' ? { target: s[2] } : {}) })));
+				return Promise.all(roles.map(async (id) => ({ kind: 'role' as const, role: await roleById(id), target: s[2] })));
 			}
 			if (method === 'DELETE' && !s[3]) return account(s[2], 'roles', true);
 			if (s[3] === 'suspend') return account(s[2], 'roles', true);
@@ -133,20 +145,20 @@ async function changesOf(request: Request, db: D1Database): Promise<Change[]> {
 			return account(row?.subject_user_id, ends ? 'roles' : 'other', ends);
 		}
 		case 'tenants':
-			return s[3] === 'admins' ? [{ kind: 'tenant-admins' }] : [];
+			return [{ kind: 'read-only' }];
 		default:
 			return [];
 	}
 }
 
-/** Which of these permissions the account holds through its roles in force. */
+/** Which of these permissions the account holds through its roles in force in the request's tenant. */
 async function heldPermissions(db: D1Database, userId: string, ids: string[]): Promise<Set<string>> {
 	const { results } = await db
 		.prepare(
 			`SELECT DISTINCT rp.permission_id AS id FROM rbac_role_permissions rp JOIN rbac_user_roles ur ON ur.role_id = rp.role_id
-			 WHERE ur.user_id = ? AND (ur.expires_at IS NULL OR ur.expires_at > ?) AND rp.permission_id IN (${ids.map(() => '?').join(', ')})`
+			 WHERE ur.user_id = ? AND ur.tenant_id = ? AND (ur.expires_at IS NULL OR ur.expires_at > ?) AND rp.permission_id IN (${ids.map(() => '?').join(', ')})`
 		)
-		.bind(userId, Date.now(), ...ids)
+		.bind(userId, currentTenantId(), Date.now(), ...ids)
 		.all<{ id: string }>();
 	return new Set((results ?? []).map((r) => r.id));
 }
@@ -155,23 +167,31 @@ async function refusalOf(db: D1Database, actor: RoleRank, actorId: string, chang
 	switch (change.kind) {
 		case 'role': {
 			const rank = roleRank(change.role);
-			if (!mayGive(actor, rank)) return roleNotAllowed;
-			return rank === 2 && change.target && (await isLastSuperAdmin(db, change.target)) ? lastSuperAdmin : null;
+			if (rank === 3 && (!change.target || currentTenantId() !== DEFAULT_TENANT_ID)) return platformRole;
+			if (change.target && isPlatformAccountId(change.target)) return staffAccount;
+			if (!mayGive(actor, rank)) return rank === 3 ? platformOnly : roleNotAllowed;
+			if (!change.target) return null;
+			// Any role of a platform admin's account, as for the account itself
+			if (actor < 3 && (await rankOfUser(db, change.target)) === 3) return platformOnly;
+			return rank === 2 && (await isLastSuperAdmin(db, change.target)) ? lastSuperAdmin : null;
 		}
 		case 'rename':
+			if (roleRank(change.role) === 3 || roleRank({ name: change.name }) === 3) return platformRole;
 			return roleRank(change.role) > 0 && change.name !== change.role.name
 				? { status: 403, error: 'role_fixed', message: "Admin and Super Admin can't be renamed or deleted" }
 				: mayGive(actor, roleRank({ name: change.name })) ? null : roleNotAllowed;
 		case 'account': {
+			if (isPlatformAccountId(change.userId)) return staffAccount;
 			const rank = await rankOfUser(db, change.userId);
-			if (!(change.change === 'roles' ? mayGive(actor, rank) : mayChange(actor, rank))) return roleNotAllowed;
+			if (!(change.change === 'roles' ? mayGive(actor, rank) : mayChange(actor, rank))) return rank === 3 ? platformOnly : roleNotAllowed;
 			return change.ends && (await isLastSuperAdmin(db, change.userId)) ? lastSuperAdmin : null;
 		}
-		case 'tenant-admins':
+		case 'read-only':
+			return readOnly;
 		case 'super-only':
-			return actor === 2 ? null : roleNotAllowed;
+			return actor >= 2 ? null : roleNotAllowed;
 		case 'permissions': {
-			if (actor === 2) return null;
+			if (actor >= 2) return null;
 			const held = await heldPermissions(db, actorId, change.ids);
 			return change.ids.every((id) => held.has(id)) ? null : { status: 403, error: 'permission_not_held', message: 'You can only give permissions you have yourself' };
 		}

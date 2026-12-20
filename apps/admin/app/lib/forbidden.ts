@@ -6,14 +6,15 @@
  * put and offers explicit actions: sign out everywhere, use another account,
  * or go to the user's apps (profile).
  */
+import { BRAND, perBrand } from '../../../../packages/ui/src/brand/index.ts';
 
 export type ForbiddenLocale = "en" | "ar";
 
-export const FORBIDDEN_COPY = {
+export const FORBIDDEN_COPY = perBrand(() => ({
   en: {
     title: "Access denied",
     signedInAs: "Signed in as",
-    body: "This account does not have administrator access to the Al Ummah Now auth admin.",
+    body: `This account does not have administrator access to the ${BRAND.name.en} auth admin.`,
     hint: "Sign in with an administrator account, or ask a Super Admin for access.",
     switchAccount: "Use another account",
     signOut: "Sign out",
@@ -23,14 +24,14 @@ export const FORBIDDEN_COPY = {
   ar: {
     title: "تم رفض الوصول",
     signedInAs: "تم تسجيل الدخول باسم",
-    body: "لا يملك هذا الحساب صلاحية المسؤول للوصول إلى لوحة إدارة المصادقة في الأمة الآن.",
+    body: `لا يملك هذا الحساب صلاحية المسؤول للوصول إلى لوحة إدارة المصادقة في ${BRAND.name.ar}.`,
     hint: "سجّل الدخول بحساب مسؤول، أو اطلب الصلاحية من مسؤول أعلى.",
     switchAccount: "استخدام حساب آخر",
     signOut: "تسجيل الخروج",
     yourApps: "الانتقال إلى تطبيقاتك",
     otherLanguage: "English",
   },
-} as const satisfies Record<ForbiddenLocale, Record<string, string>>;
+} as const satisfies Record<ForbiddenLocale, Record<string, string>>));
 
 /**
  * English unless the link asks for Arabic with ?lang=ar, like the sign-in and

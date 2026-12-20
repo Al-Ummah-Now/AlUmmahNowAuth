@@ -67,6 +67,12 @@ describe('M2M token issuer pinning', () => {
     await expect(verifyAdminRequest(request, env, 'admin:*')).rejects.toThrow('M2M requests must include acting user ID');
   });
 
+  it('rejects a token of another tenant, even with this issuer and a valid signature', async () => {
+    const token = await m2mToken('http://localhost:3301', { tenant_id: 'testbrand' });
+    const request = new Request('http://localhost:3301/admin/users', { headers: { Authorization: `Bearer ${token}`, 'X-Acting-User-Id': 'admin' } });
+    await expect(verifyAdminRequest(request, env, 'admin:*')).rejects.toThrow('not issued for this site');
+  });
+
   describe('scope and token type (a forged or low-scope M2M token never acts for an admin)', () => {
     const request = (token: string) =>
       new Request('http://localhost:3301/admin/users', { headers: { Authorization: `Bearer ${token}`, 'X-Acting-User-Id': 'audit-admin' } });

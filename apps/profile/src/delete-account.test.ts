@@ -22,7 +22,10 @@ import {
   removeDeleteProgress,
   settleDeleteProgress,
   type DeleteProgress,
+  lastSuperAdmin,
 } from "./delete-progress";
+import { runInTenant } from "../../../packages/tenancy/src/index.ts";
+import { TEST_TENANT } from "../../../packages/tenancy/src/testing.ts";
 import { renderHomePage } from "./page";
 import { FakeKV, NOW_MS, NOW_S, fakeD1 } from "./test-helpers";
 import { getSession, sessionId } from "./session-store";
@@ -1199,5 +1202,24 @@ describe("profile worker: /delete-account and DELETE /api/account", () => {
     const loc = new URL(res.headers.get("Location")!);
     expect(loc.origin + loc.pathname).toBe(`${AUTH}/logout`);
     expect(loc.searchParams.get("return")).toBe(`${APP}/delete-account?lang=ar`);
+  });
+});
+
+describe("the last Super Admin, per brand", () => {
+  it("counts only the Super Admins of the request's brand", async () => {
+    const db = await fakeD1();
+    const at = (sql: string, ...values: unknown[]) => db.prepare(sql).bind(...values).run();
+    await at(`INSERT INTO rbac_roles (id, name, tenant_id, is_system_role, created_at, updated_at) VALUES ('role_super_admin', 'Super Admin', 'default', 1, 1, 1)`);
+    for (const [id, tenant] of [["u-a", "default"], ["u-b", "testbrand"], ["u-c", "testbrand"]]) {
+      await at(`INSERT INTO users (id, tenant_id, email, status, created_at, updated_at) VALUES (?1, ?2, ?3, 'active', 1, 1)`, id, tenant, `${id}@example.com`);
+      await at(`INSERT INTO rbac_user_roles (user_id, role_id, tenant_id, assigned_at, assigned_by) VALUES (?1, 'role_super_admin', ?2, 1, 't')`, id, tenant);
+    }
+    // The only one of the default brand, although the other brand has two
+    expect(await lastSuperAdmin(db, "u-a", NOW_MS)).toBe(true);
+    expect(await runInTenant(TEST_TENANT, () => lastSuperAdmin(db, "u-b", NOW_MS))).toBe(false);
+    // A grant of another brand makes nobody a Super Admin here
+    expect(await runInTenant(TEST_TENANT, () => lastSuperAdmin(db, "u-a", NOW_MS))).toBe(false);
+    await at(`DELETE FROM rbac_user_roles WHERE user_id = 'u-c'`);
+    expect(await runInTenant(TEST_TENANT, () => lastSuperAdmin(db, "u-b", NOW_MS))).toBe(true);
   });
 });

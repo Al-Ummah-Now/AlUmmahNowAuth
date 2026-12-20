@@ -66,14 +66,16 @@ export async function startInviteSession(
 	env: { AUTH_DB: D1Database; SESSION_SECRET?: string },
 	request: Request,
 	account: Pick<InviteAccount, 'id' | 'tenant_id' | 'email'>,
-	clientId: string
+	clientId: string,
+	/** How the person signed in (RFC 8176) */
+	amr: string[] = INVITE_AMR
 ): Promise<{ cookie: string; browserSessionId: string; joined: boolean }> {
 	const sessions = new D1SessionAdapter(env.AUTH_DB);
 	const params = {
 		userId: account.id,
 		subjectType: 'user',
 		// The identity silent sign-on hands to onSuccess; roles are re-read there for each app
-		subjectProperties: { id: account.id, email: account.email, tenantId: account.tenant_id, roles: [], permissions: [], amr: INVITE_AMR },
+		subjectProperties: { id: account.id, email: account.email, tenantId: account.tenant_id, roles: [], permissions: [], amr },
 		refreshToken: crypto.randomUUID(),
 		clientId,
 		ttl: DEFAULT_SESSION_CONFIG.sessionLifetimeSeconds,

@@ -1,6 +1,7 @@
 # White-label Auth
 
-Auth is white-label per deployment: one codebase, one brand per deployment. Al Ummah Now is the
+Auth is white-label: one codebase, and one brand per deployment or several as tenants of one
+deployment (below). Al Ummah Now is the
 default brand and its output does not change. A second deployment (Hamza Labs Auth at
 auth.hamzalabs.dev) ships its own brand and theme from a thin deployment repo that pins this
 code by version.
@@ -67,3 +68,48 @@ The baseline only shrinks. Each brand PR moves one area into the brand and lower
    before building/deploying, which validates the brand config, swaps `active.ts`, and compiles
    the brand's theme packages into `packages/ui/src/auth-theme/builtin.generated.ts`. `--reset`
    restores the Al Ummah Now default.
+
+## Several brands in one deployment (tenants)
+
+A tenant is one brand with its own people, databases, secrets and settings (wiki `AUN-TENANTS`).
+`default` is the deployment's own brand; every existing row, session and token is its own. Code:
+`packages/tenancy`.
+
+- **The host decides.** `tenantForRequest` reads the request's host only, never a header, a parameter
+  or a path. A host nobody owns gets a 404.
+- **Own bindings.** The rest of the code gets `tenantEnv(env, tenant)`: `AUTH_DB` is `AUTH_DB__<SUFFIX>`,
+  KV keys, rate-limit keys and queue messages carry the tenant, addresses come from the brand. A binding the
+  tenant needs and lacks throws. Every binding has a rule in `packages/tenancy/src/bindings.ts`;
+  `scripts/__tests__/tenant-bindings.test.ts` fails on a new one without.
+- **`BRAND` is the current tenant's.** Read it while work runs, never while a module loads
+  (`scripts/__tests__/brand-load-time.test.ts`); copy made from it goes through `perBrand`. Anything a
+  module keeps between requests goes through `perTenant`.
+- **Tokens name their tenant** (`tenant_id`). One without it, from before tenants, is the default tenant's.
+  Codes, refresh tokens, device codes, sessions and tokens of another tenant are refused.
+- **The same email at two brands is two accounts**, each with its own password, passkeys and roles.
+- **Queues and schedules:** a message names its tenant; a scheduled run happens once per active tenant.
+
+To add a tenant: an entry in `packages/tenancy/src/registry.ts`, its brand, its theme package (listed in
+`theme.ownThemeIds`; without one it gets its initial as a logo, never another brand's art), its bindings with
+the suffix, its hosts, and its own database from `d1-bootstrap.ts --tenant <id> --brand <brand.json>`. Use
+`packages/tenancy/src/testing.ts` in tests.
+
+### Platform admins
+
+The `Platform Admin` role exists on the default tenant only and may open every tenant. It gives nothing
+else: to manage the default tenant's accounts a person also needs Admin. Opening a tenant
+(`<tenant issuer>/platform/open?return=/authorize?…`) gives the person that tenant's own staff account
+(`pa_<user id>`) and session, recorded in both audit logs. The role is checked again at every sign-in and
+refresh there, so taking it away closes those tenants within the life of an access token.
+
+A platform admin's account is changed only by a platform admin, on every admin route that changes an
+account (`apps/auth/src/security/role-changes.ts`); their staff accounts in other tenants by nobody. Roles
+are read in the request's tenant. The old tenant list (`/admin/tenants`) is read-only.
+
+Only a platform admin can give or take the role, so the operator sets the first one in the default
+tenant's database:
+
+```sql
+INSERT INTO rbac_user_roles (user_id, role_id, tenant_id, assigned_at, assigned_by)
+VALUES ('<user id>', 'role_platform_admin', 'default', unixepoch() * 1000, 'user_system');
+```

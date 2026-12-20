@@ -5,7 +5,7 @@
  * signing keys from OpenAuth's KV storage or falls back to HTTP fetch.
  *
  * IMPORTANT: Cloudflare Workers isolates are ephemeral and per-request.
- * The module-level cache (`cachedJWKS`) provides caching within a single
+ * The module-level cache (`cache`) provides caching within a single
  * worker instance, but different requests may hit different instances.
  * The cache TTL (5 minutes) balances performance with key freshness.
  * For true cross-request caching in Workers, consider using KV storage
@@ -17,6 +17,7 @@
  * The stored format is a SerializedKeyPair with publicKey in SPKI format.
  */
 
+import { perTenant } from '../../../../packages/tenancy/src/index.ts';
 import { createLocalJWKSet, errors, importSPKI, exportJWK, type JWK, type JWTVerifyGetKey } from 'jose';
 import { logger } from '../logger';
 import { D1AtomicStorage } from '../storage/d1-atomic';
@@ -62,9 +63,9 @@ export interface SerializedKeyPair {
 
 /**
  * Cached JWKS structure with fetch timestamp for TTL checking.
- * Module-level variable for in-memory caching within a worker instance.
+ * One per tenant: each signs with its own keys.
  */
-let cachedJWKS: { keys: JWK[]; fetchedAt: number } | null = null;
+const cache = perTenant(() => ({ jwks: null as { keys: JWK[]; fetchedAt: number } | null, lastUnknownKidRefetch: 0 }));
 
 /**
  * Environment bindings required for JWKS retrieval.
@@ -102,8 +103,9 @@ interface JWKSEnv {
  */
 export async function getJWKS(env: JWKSEnv): Promise<{ keys: JWK[] }> {
 	// Check cache first
-	if (cachedJWKS && Date.now() - cachedJWKS.fetchedAt < JWKS_CACHE_TTL) {
-		return { keys: cachedJWKS.keys };
+	const cached = cache().jwks;
+	if (cached && Date.now() - cached.fetchedAt < JWKS_CACHE_TTL) {
+		return { keys: cached.keys };
 	}
 
 	// OpenAuth's keys: the original primary key in KV, plus every key in the
@@ -147,7 +149,7 @@ export async function getJWKS(env: JWKSEnv): Promise<{ keys: JWK[] }> {
 		}
 	}
 	if (keys.length) {
-		cachedJWKS = { keys, fetchedAt: Date.now() };
+		cache().jwks = { keys, fetchedAt: Date.now() };
 		logger.debug('Loaded JWKS from storage', { keyIds: [...seen] });
 		return { keys };
 	}
@@ -163,7 +165,7 @@ export async function getJWKS(env: JWKSEnv): Promise<{ keys: JWK[] }> {
 	}
 
 	const jwks = (await response.json()) as { keys: JWK[] };
-	cachedJWKS = {
+	cache().jwks = {
 		keys: jwks.keys,
 		fetchedAt: Date.now(),
 	};
@@ -176,8 +178,7 @@ export async function getJWKS(env: JWKSEnv): Promise<{ keys: JWK[] }> {
  * Useful for testing or when keys are known to have rotated.
  */
 export function clearJWKSCache(): void {
-	cachedJWKS = null;
-	lastUnknownKidRefetch = 0;
+	cache.clear();
 }
 
 /**
@@ -187,7 +188,6 @@ export function clearJWKSCache(): void {
  * request into a KV + D1 read (jose's remote key set uses the same 30 s).
  */
 export const UNKNOWN_KID_REFETCH_COOLDOWN = 30 * 1000;
-let lastUnknownKidRefetch = 0;
 
 /**
  * The issuer's keys as a jose key resolver for jwtVerify. A token signed with
@@ -201,9 +201,9 @@ export function issuerKeySet(env: JWKSEnv): JWTVerifyGetKey {
 		} catch (error) {
 			if (!(error instanceof errors.JWKSNoMatchingKey)) throw error;
 			const now = Date.now();
-			if (now - lastUnknownKidRefetch < UNKNOWN_KID_REFETCH_COOLDOWN) throw error;
-			lastUnknownKidRefetch = now;
-			cachedJWKS = null;
+			if (now - cache().lastUnknownKidRefetch < UNKNOWN_KID_REFETCH_COOLDOWN) throw error;
+			cache().lastUnknownKidRefetch = now;
+			cache().jwks = null;
 			logger.info('Reloading JWKS for an unknown kid', { kid: header.kid });
 			// Awaited so a second miss rejects here, not as a promise handed back
 			// unhandled for a tick

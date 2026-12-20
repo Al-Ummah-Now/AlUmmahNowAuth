@@ -13,6 +13,7 @@
  * of every fetch and scheduled invocation (see flushAuditEvents()).
  */
 
+import { currentTenantId, perTenant } from '../../../packages/tenancy/src/index.ts';
 import { AuditEvent, AuditEventSeverity } from './audit-events';
 
 /** Default upper bound for any sink's in-memory queue */
@@ -361,9 +362,9 @@ export class WebhookSink implements AuditEventSink {
         : 'audit.batch';
       await this.db.prepare(
         `INSERT INTO webhook_dlq
-           (webhook_url, event_type, payload, error_message, retry_count, max_retries, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-      ).bind(this.url, eventType, JSON.stringify(events), error, retryCount, this.maxRetries, now, now).run();
+           (webhook_url, event_type, payload, error_message, retry_count, max_retries, created_at, updated_at, tenant_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).bind(this.url, eventType, JSON.stringify(events), error, retryCount, this.maxRetries, now, now, currentTenantId()).run();
 
       this.deliveryMetrics.dlqWrites++;
 
@@ -402,6 +403,7 @@ export class WebhookSink implements AuditEventSink {
  */
 export class D1Sink implements AuditEventSink {
   name = 'd1';
+  private tenantId: string;
   private db: D1Database;
   private batchSize: number;
   private batchTimeout: number;
@@ -419,6 +421,7 @@ export class D1Sink implements AuditEventSink {
     maxQueueSize?: number;
   }) {
     this.db = db;
+    this.tenantId = currentTenantId();
     this.batchSize = options?.batchSize ?? 20;
     this.batchTimeout = options?.batchTimeout ?? 3000; // 3 seconds
     this.maxQueueSize = Math.max(options?.maxQueueSize ?? DEFAULT_MAX_QUEUE_SIZE, this.batchSize);
@@ -488,8 +491,8 @@ export class D1Sink implements AuditEventSink {
         this.db.prepare(
           `INSERT INTO audit_events (
             timestamp, event_type, severity, user_id, ip_address,
-            user_agent, request_id, metadata, success, error_message, id
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, lower(hex(randomblob(16)))))
+            user_agent, request_id, metadata, success, error_message, id, tenant_id
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, lower(hex(randomblob(16)))), ?)
           ON CONFLICT(id) DO NOTHING`
         ).bind(
           event.timestamp,
@@ -502,7 +505,8 @@ export class D1Sink implements AuditEventSink {
           JSON.stringify(event.metadata),
           event.success ? 1 : 0,
           event.errorMessage ?? null,
-          event.id ?? null
+          event.id ?? null,
+          this.tenantId
         )
       );
 
@@ -771,11 +775,10 @@ export interface AuditEmitterOptions {
 }
 
 /**
- * Global audit emitter instance
+ * The audit emitter, one per tenant: events buffered for one must never reach another's database.
  * This will be initialized in the worker's fetch/scheduled handlers
  */
-let globalAuditEmitter: AuditEmitter | null = null;
-let globalEmitterKey: string | null = null;
+const emitters = perTenant(() => ({ current: null as AuditEmitter | null, key: null as string | null }));
 let warnedUninitialized = false;
 
 function buildEmitter(options: AuditEmitterOptions): AuditEmitter {
@@ -816,9 +819,9 @@ function buildEmitter(options: AuditEmitterOptions): AuditEmitter {
  * Initialize (replace) the global audit emitter
  */
 export function initializeAuditEmitter(options: AuditEmitterOptions): AuditEmitter {
-  globalAuditEmitter = buildEmitter(options);
-  globalEmitterKey = null;
-  return globalAuditEmitter;
+  const emitter = buildEmitter(options);
+  Object.assign(emitters(), { current: emitter, key: null });
+  return emitter;
 }
 
 /**
@@ -835,34 +838,38 @@ export function ensureAuditEmitter(options: AuditEmitterOptions): AuditEmitter {
     db: !!options.db,
     sample: options.sample || null,
   });
-  if (!globalAuditEmitter || globalEmitterKey !== key) {
-    const previous = globalAuditEmitter;
-    globalAuditEmitter = buildEmitter({ ...options, ctx: undefined });
-    globalEmitterKey = key;
+  const state = emitters();
+  let emitter = state.current;
+  if (!emitter || state.key !== key) {
+    const previous = emitter;
+    emitter = buildEmitter({ ...options, ctx: undefined });
+    state.current = emitter;
+    state.key = key;
     if (previous?.hasPendingEvents() && options.ctx) {
       options.ctx.waitUntil(previous.flush());
     }
   }
   if (options.ctx) {
-    globalAuditEmitter.setContext(options.ctx);
+    emitter.setContext(options.ctx);
   }
-  return globalAuditEmitter;
+  return emitter;
 }
 
 /**
  * Get the global audit emitter
  */
 export function getAuditEmitter(): AuditEmitter {
-  if (!globalAuditEmitter) {
+  const state = emitters();
+  if (!state.current) {
     if (!warnedUninitialized) {
       warnedUninitialized = true;
       console.warn('[AuditEmitter] used before initialization; events go to stdout only');
     }
     // Lazy initialization with just stdout
-    globalAuditEmitter = new AuditEmitter();
-    globalAuditEmitter.addSink(new StdoutSink());
+    state.current = new AuditEmitter();
+    state.current.addSink(new StdoutSink());
   }
-  return globalAuditEmitter;
+  return state.current;
 }
 
 /**
@@ -878,9 +885,8 @@ export async function emitAuditEvent(event: AuditEvent): Promise<void> {
  * fetch/scheduled invocation.
  */
 export async function flushAuditEvents(): Promise<void> {
-  if (!globalAuditEmitter) return;
   try {
-    await globalAuditEmitter.flush();
+    await emitters().current?.flush();
   } catch (error) {
     console.error('[AuditEmitter] flush failed:', error);
   }

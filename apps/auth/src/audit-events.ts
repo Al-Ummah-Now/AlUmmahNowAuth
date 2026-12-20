@@ -64,6 +64,8 @@ export enum AuditEventType {
   TENANT_DELETED = 'tenant.deleted',
   TENANT_ADMIN_ADDED = 'tenant.admin.added',
   TENANT_ADMIN_REMOVED = 'tenant.admin.removed',
+  /** A platform admin opened another tenant (platform/routes.ts): recorded on both sides */
+  PLATFORM_TENANT_OPENED = 'platform.tenant_opened',
 
   // Security Events
   SECURITY_ALERT = 'security.alert',

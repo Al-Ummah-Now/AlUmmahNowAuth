@@ -66,10 +66,11 @@ describe('GET /health', () => {
 
   it('admin health stays behind the admin guard', async () => {
     const ctx = createExecutionContext();
-    const res = await worker.fetch(new Request('https://auth.test/admin/health'), env, ctx);
+    const res = await worker.fetch(new Request('https://auth.test/admin/health'), { ...env, OPENAUTH_ISSUER: 'https://auth.test' }, ctx);
     await waitOnExecutionContext(ctx);
     expect(res.status).toBeGreaterThanOrEqual(401);
     expect(res.status).toBeLessThan(500);
+    expect(res.status).not.toBe(404);
     expect(res.headers.get('X-Request-ID')).toBeTruthy();
   });
 });

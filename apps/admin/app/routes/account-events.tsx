@@ -17,7 +17,8 @@ import { getAuthServerUrl } from "../lib/config";
 import { dirOf, langOf } from "../lib/deletion-copy";
 import { logger } from "../lib/logger.server";
 import { userPageHref } from "../lib/moderation";
-import { actingOf, adminUserOf, isSuperAdmin, type AdminEnv } from "../lib/passkeys.server";
+import { actingOf, adminUserOf, type AdminEnv } from "../lib/passkeys.server";
+import { rankOfNames } from "../../../../packages/ui/src/role-rank.ts";
 import { userNames } from "../lib/user-names.server";
 
 export const meta: MetaFunction = ({ location }) => [{ title: pageTitle("accountEvents", langOf(location.search)) }];
@@ -39,7 +40,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
   // A hand-edited link shows the first page, not an error
   const client = /^[A-Za-z0-9._-]{1,128}$/.exec(query.get("client") ?? "")?.[0];
   const before = /^\d{1,16}_[0-9a-f-]{36}$/.exec(query.get("before") ?? "")?.[0];
-  const base = { user: { id: user.id, email: user.email }, authServerUrl: getAuthServerUrl(request, env), passkeyGraceUntil: user.passkeyGraceUntil, status, client, before, canResend: isSuperAdmin(user.roles) };
+  const base = { user: { id: user.id, email: user.email }, authServerUrl: getAuthServerUrl(request, env), passkeyGraceUntil: user.passkeyGraceUntil, status, client, before, canResend: rankOfNames(user.roles) >= 2 };
   const view = await getAccountEvents(env, actingOf(user), { status, client, before }, request);
   if (isErrorResponse(view)) {
     if (view.error === "feature_off") throw new Response("Not Found", { status: 404 });

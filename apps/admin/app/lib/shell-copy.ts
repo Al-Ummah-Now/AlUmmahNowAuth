@@ -4,6 +4,7 @@
  * follow the ones already in use: «إدارة الحسابات» (app-links), «عملاء OAuth» and
  * «سمات تسجيل الدخول» (deletion-copy).
  */
+import { BRAND, perBrand } from "../../../../packages/ui/src/brand/index.ts";
 import type { AdminLang } from "./deletion-copy";
 import { sameSitePath } from "../../../../packages/ui/src/nav/page-header.ts";
 
@@ -20,8 +21,8 @@ export interface ShellCopy {
   nav: Record<NavKey, string>;
 }
 
-const en: ShellCopy = {
-  brand: "Al Ummah Now",
+const en: ShellCopy = perBrand(() => ({
+  brand: BRAND.name.en,
   app: "Accounts admin",
   expand: "Expand sidebar",
   collapse: "Collapse sidebar",
@@ -44,10 +45,10 @@ const en: ShellCopy = {
     accountEvents: "Account events",
     releaseNotes: "Release notes",
   },
-};
+}));
 
-const ar: ShellCopy = {
-  brand: "الأمة الآن",
+const ar: ShellCopy = perBrand(() => ({
+  brand: BRAND.name.ar,
   app: "إدارة الحسابات",
   expand: "توسيع الشريط الجانبي",
   collapse: "طي الشريط الجانبي",
@@ -70,7 +71,7 @@ const ar: ShellCopy = {
     accountEvents: "أحداث الحسابات",
     releaseNotes: "ملاحظات الإصدارات",
   },
-};
+}));
 
 export const shellCopy = (lang: AdminLang): ShellCopy => (lang === "ar" ? ar : en);
 

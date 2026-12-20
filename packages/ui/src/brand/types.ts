@@ -135,7 +135,12 @@ export interface Brand {
 	/** The Arabic name after the preposition لـ ("صيانة لأمة الآن"). */
 	nameWithLam: { ar: string };
 	/** Public site: the email footer link and logo. */
-	site: { url: string; emailLogoUrl: string };
+	site: {
+		url: string;
+		emailLogoUrl: string;
+		/** The accounts admin's header logo, for a tenant that shares another brand's deployment. Absent: its initial. */
+		logoUrl?: string;
+	};
 	/** Hosts and host patterns: issuer, account hub, admin, owned domains and the brand's other services. */
 	hosts: BrandHosts;
 	/** First-party OAuth client ids and policy lists (PKCE, confidential, native, age band). */
@@ -150,6 +155,12 @@ export interface Brand {
 	theme: {
 		/** Built-in theme package the pages use when nothing else is chosen. */
 		defaultThemeId: string;
+		/**
+		 * Built-in theme packages made for this brand, with its own logo and art. Only a deployment that
+		 * serves several brands needs it: a brand there sees no other package, and a default theme that is
+		 * not listed is used for its colours only, without another brand's logo.
+		 */
+		ownThemeIds?: readonly string[];
 		/** Email palette: light and dark cards, the header band and its accent line. */
 		email: EmailPalette;
 	};

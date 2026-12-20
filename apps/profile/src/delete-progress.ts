@@ -13,7 +13,8 @@
  *
  * Auth's account purge removes the record with the account (apps/auth/src/deletions/kinds.ts).
  */
-import { highestRank } from "../../../packages/ui/src/role-rank.ts";
+import { currentTenantId, perTenant } from "../../../packages/tenancy/src/index.ts";
+import { roleRank } from "../../../packages/ui/src/role-rank.ts";
 import { anotherSuperAdminSql, ROLES_IN_FORCE_SQL } from "../../../packages/ui/src/super-admins.ts";
 
 /** What the Videos erase reported it could not remove. "channel": a channel it could not read; staff finish it. */
@@ -173,9 +174,10 @@ export async function accountDeleted(db: D1Database, userId: string): Promise<bo
 
 /** Whether the account is the only Super Admin left: Auth refuses to delete it (the same check as apps/auth role-changes.ts). */
 export async function lastSuperAdmin(db: D1Database, userId: string, nowMs = Date.now()): Promise<boolean> {
-  const { results } = await db.prepare(ROLES_IN_FORCE_SQL).bind(userId, nowMs).all<{ id: string; name: string | null }>();
-  if (highestRank(results ?? []) < 2) return false;
-  const row = await db.prepare(`SELECT ${anotherSuperAdminSql("?1")} AS another`).bind(userId).first<{ another: number }>();
+  const tenantId = currentTenantId();
+  const { results } = await db.prepare(ROLES_IN_FORCE_SQL).bind(userId, tenantId, nowMs).all<{ id: string; name: string | null }>();
+  if (!(results ?? []).some((role) => roleRank(role) === 2)) return false;
+  const row = await db.prepare(`SELECT ${anotherSuperAdminSql("?1", tenantId)} AS another`).bind(userId).first<{ another: number }>();
   return !row?.another;
 }
 
@@ -202,10 +204,11 @@ export async function takeDoneProof(db: D1Database, nonce: string, nowMs = Date.
  */
 export const ACCOUNT_DELETION_SETTING = "account_deletion";
 const SWITCH_CACHE_MS = 30_000;
-let switchCache: { at: number; on: boolean } | null = null;
+const switchCache = perTenant(() => ({ current: null as { at: number; on: boolean } | null }));
 
 export async function accountDeletionOn(db: D1Database, nowMs = Date.now()): Promise<boolean> {
-  if (switchCache && nowMs - switchCache.at >= 0 && nowMs - switchCache.at < SWITCH_CACHE_MS) return switchCache.on;
+  const cached = switchCache().current;
+  if (cached && nowMs - cached.at >= 0 && nowMs - cached.at < SWITCH_CACHE_MS) return cached.on;
   let on: boolean;
   try {
     const row = await db.prepare(`SELECT value FROM auth_settings WHERE key = ?1`).bind(ACCOUNT_DELETION_SETTING).first<{ value: string }>();
@@ -213,13 +216,13 @@ export async function accountDeletionOn(db: D1Database, nowMs = Date.now()): Pro
   } catch (error) {
     // Unreadable: the last answer, else off. Nothing is deleted while the switch cannot be read
     console.error("Account deletion switch could not be read", error instanceof Error ? error.message : String(error));
-    return switchCache?.on ?? false;
+    return cached?.on ?? false;
   }
-  switchCache = { at: nowMs, on };
+  switchCache().current = { at: nowMs, on };
   return on;
 }
 
 /** Tests only. */
 export function clearAccountDeletionSwitchCache(): void {
-  switchCache = null;
+  switchCache.clear();
 }

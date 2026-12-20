@@ -10,6 +10,7 @@
  * rounded («١٫٢ ألف»). Code (permission names, resource keys, CSS values, theme ids, event types)
  * stays as it is.
  */
+import { BRAND, perBrand } from "../../../../packages/ui/src/brand/index.ts";
 import { formatCompact, formatNumber } from "../../../../packages/ui/src/format.ts";
 import type { AdminLang } from "./deletion-copy";
 import { shellCopy, type NavKey } from "./shell-copy";
@@ -56,10 +57,10 @@ const num = (n: number, lang: AdminLang) => formatNumber(n, lang);
 
 export type TitleKey = NavKey | "moderationRequest" | "passkeys" | "passkeyNeeded";
 
-const TITLES = {
-  en: { moderationRequest: "Moderation request", passkeys: "Passkeys", passkeyNeeded: "Passkey needed", admin: "Al Ummah Now Admin" },
-  ar: { moderationRequest: "طلب إشراف", passkeys: "مفاتيح المرور", passkeyNeeded: "يلزم مفتاح مرور", admin: "إدارة حسابات الأمة الآن" },
-};
+const TITLES = perBrand(() => ({
+  en: { moderationRequest: "Moderation request", passkeys: "Passkeys", passkeyNeeded: "Passkey needed", admin: `${BRAND.name.en} Admin` },
+  ar: { moderationRequest: "طلب إشراف", passkeys: "مفاتيح المرور", passkeyNeeded: "يلزم مفتاح مرور", admin: `إدارة حسابات ${BRAND.name.ar}` },
+}));
 
 /** The browser tab title: "<page> - Al Ummah Now Admin", or before it a name (a role, a theme). */
 export function pageTitle(key: TitleKey, lang: AdminLang, name?: string): string {
@@ -123,10 +124,10 @@ const common = {
 
 // ---------------------------------------------------------------- dashboard
 
-const dashboard = {
+const dashboard = perBrand(() => ({
   en: {
     title: "Dashboard",
-    intro: "Welcome to the Al Ummah Now administration panel",
+    intro: `Welcome to the ${BRAND.name.en} administration panel`,
     totalUsers: "Total Users",
     registered: "Registered users",
     adminUsers: "Admin Users",
@@ -144,7 +145,7 @@ const dashboard = {
   },
   ar: {
     title: "لوحة المعلومات",
-    intro: "مرحبًا بك في لوحة إدارة حسابات الأمة الآن",
+    intro: `مرحبًا بك في لوحة إدارة حسابات ${BRAND.name.ar}`,
     totalUsers: "إجمالي المستخدمين",
     registered: "المستخدمون المسجَّلون",
     adminUsers: "المشرفون",
@@ -160,7 +161,7 @@ const dashboard = {
     usersByRoleIntro: "توزيع المستخدمين على الأدوار",
     users: (n: number) => countOf(n, "ar", ["user", "users"], AR_USERS),
   },
-};
+}));
 
 // ---------------------------------------------------------------- roles
 
@@ -632,7 +633,7 @@ export type ThemeTab = (typeof THEME_TABS)[number];
 /** The preview's pages, by the id Auth's preview takes. */
 export type PreviewPage = "sign-in" | "register" | "code" | "reset" | "consent" | "account-switcher" | "profile";
 
-const theme = {
+const theme = perBrand(() => ({
   en: {
     fallbackName: "Theme",
     back: "Sign-in themes",
@@ -673,7 +674,7 @@ const theme = {
     elevation: { low: "Low", medium: "Medium", high: "High" } as Record<string, string>,
     siteTitle: "Site title on sign-in pages",
     siteTitleLabel: "Site title",
-    siteTitleHint: "Optional. When set, both languages are needed; without it the pages show «Al Ummah Now» / «الأمة الآن».",
+    siteTitleHint: `Optional. When set, both languages are needed; without it the pages show «${BRAND.name.en}» / «${BRAND.name.ar}».`,
     descriptionHint: "Optional. When set, both languages are needed.",
     siteTitleEn: "Site title (English)",
     siteTitleAr: "Site title (Arabic)",
@@ -798,7 +799,7 @@ const theme = {
     elevation: { low: "منخفض", medium: "متوسط", high: "مرتفع" } as Record<string, string>,
     siteTitle: "اسم الموقع في صفحات تسجيل الدخول",
     siteTitleLabel: "اسم الموقع",
-    siteTitleHint: "اختياري. إذا ضُبط لزمت اللغتان، ومن دونه تعرض الصفحات «الأمة الآن» بالعربية و«Al Ummah Now» بالإنجليزية.",
+    siteTitleHint: `اختياري. إذا ضُبط لزمت اللغتان، ومن دونه تعرض الصفحات «${BRAND.name.ar}» بالعربية و«${BRAND.name.en}» بالإنجليزية.`,
     descriptionHint: "اختياري. إذا ضُبط لزمت اللغتان.",
     siteTitleEn: "اسم الموقع (بالإنجليزية)",
     siteTitleAr: "اسم الموقع (بالعربية)",
@@ -882,7 +883,7 @@ const theme = {
     uploaded: (path: string) => `رُفع ${path}.`,
     fileRemoved: "أُزيل الملف.",
   },
-};
+}));
 
 /**
  * The builder's section and slot names (packages/ui/src/auth-theme/catalog.ts) in Arabic, by
@@ -1027,14 +1028,14 @@ const security = {
 // ---------------------------------------------------------------- account menu (packages/ui AccountSwitcher)
 
 /** The shared account menu's words; Arabic as Profile's own menu says them (apps/profile/src/i18n.ts). */
-const accountMenu = {
+const accountMenu = perBrand(() => ({
   en: {
     accountMenu: "Account menu",
     moreAccounts: "More accounts",
     switchTo: (name: string) => `Switch to ${name}`,
     signOutOf: (name: string) => `Sign out of ${name}`,
     addAccount: "Sign in to another account",
-    apps: "Al Ummah Now apps",
+    apps: `${BRAND.name.en} apps`,
     signOut: "Sign out",
     signOutAll: "Sign out of all accounts",
   },
@@ -1044,11 +1045,11 @@ const accountMenu = {
     switchTo: (name: string) => `التبديل إلى ${name}`,
     signOutOf: (name: string) => `تسجيل الخروج من ${name}`,
     addAccount: "تسجيل الدخول بحساب آخر",
-    apps: "تطبيقات الأمة الآن",
+    apps: `تطبيقات ${BRAND.name.ar}`,
     signOut: "تسجيل الخروج",
     signOutAll: "تسجيل الخروج من كل الحسابات",
   },
-};
+}));
 
 // ---------------------------------------------------------------- sign-in screens (/login, /logout, /auth/callback)
 
@@ -1069,10 +1070,10 @@ const signIn = {
   },
 };
 
-const COPY = {
+const COPY = perBrand(() => ({
   en: { common: common.en, dashboard: dashboard.en, roles: roles.en, role: role.en, moderation: moderation.en, moderationLabels: moderationLabels.en, themes: themes.en, theme: theme.en, security: security.en, accountMenu: accountMenu.en, signIn: signIn.en },
   ar: { common: common.ar, dashboard: dashboard.ar, roles: roles.ar, role: role.ar, moderation: moderation.ar, moderationLabels: moderationLabels.ar, themes: themes.ar, theme: theme.ar, security: security.ar, accountMenu: accountMenu.ar, signIn: signIn.ar },
-};
+}));
 
 export type AdminCopy = (typeof COPY)["en"];
 

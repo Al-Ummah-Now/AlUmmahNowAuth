@@ -13,6 +13,7 @@
  * - Support for both session and M2M authentication
  */
 
+import { currentTenantId } from '../../../../packages/tenancy/src/index.ts';
 import { Hono } from 'hono';
 import * as v from 'valibot';
 import {
@@ -154,13 +155,13 @@ export function userRoleRoutes(db: D1Database, kv: KVNamespace, issuer?: string)
 
       const result = await db.prepare(`
         INSERT INTO rbac_user_roles (user_id, role_id, tenant_id, assigned_at, assigned_by, expires_at)
-        VALUES (?, ?, 'default', unixepoch() * 1000, ?, ?)
+        VALUES (?, ?, ?, unixepoch() * 1000, ?, ?)
         ON CONFLICT (user_id, role_id, tenant_id) DO UPDATE SET
           assigned_at = excluded.assigned_at,
           assigned_by = excluded.assigned_by,
           expires_at = excluded.expires_at
         WHERE rbac_user_roles.expires_at <= excluded.assigned_at
-      `).bind(userId, validated.roleId, actorId, expiresAt).run();
+      `).bind(userId, validated.roleId, currentTenantId(), actorId, expiresAt).run();
 
       if (!result.meta?.changes) {
         return createAuthErrorResponse('Role already assigned to user', 409);

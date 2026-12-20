@@ -10,6 +10,7 @@
  * client_id:client_secret, the same check /token uses: createClientAuthMiddleware)
  * and must hold the moderation:request scope. A client only ever sees its own requests.
  */
+import { currentTenantId } from '../../../../packages/tenancy/src/index.ts';
 import { MODERATION_CLIENT_SCOPE } from '../../../../packages/auth-contract/client-scopes';
 import { createClientAuthMiddleware, type OAuthClient } from '../middleware/clientAuth';
 import { withinRateLimit, RATE_LIMIT_PERIOD_SECONDS, getClientIP } from '../rate-limit';
@@ -143,7 +144,7 @@ export async function routeModerationClient(request: Request, env: Env, ctx: Exe
 		// System accounts are hidden from every admin flow (security/system-accounts.ts): as unknown
 		if (!subject || isSystemUser(subject)) return json({ error: 'subject_not_found', error_description: 'No auth user has this id' }, 404);
 
-		const created = await store.create({ clientId: client.id, tenantId: client.tenant_id || 'default', input, idempotencyKey: key, payloadHash: hash });
+		const created = await store.create({ clientId: client.id, tenantId: currentTenantId(), input, idempotencyKey: key, payloadHash: hash });
 		if (!created) {
 			// Lost a race with the same key
 			const raced = await store.findByIdempotencyKey(client.id, key);

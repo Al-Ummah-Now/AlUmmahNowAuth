@@ -17,6 +17,10 @@
 import type { AuditEventMessage } from "@al-ummah-now/openauth/services/audit";
 import type { ExportedHandler, MessageBatch as CloudflareMessageBatch, Message, D1Database } from "@cloudflare/workers-types";
 import { applyLogLevel } from "../../../packages/ui/src/log-level";
+// Only the tenancy files without node:async_hooks: this Worker has no nodejs_compat
+import { tenantEnv } from "../../../packages/tenancy/src/bindings.ts";
+import { splitBatch } from "../../../packages/tenancy/src/queue.ts";
+import { DEFAULT_TENANT_ID, findTenant } from "../../../packages/tenancy/src/registry.ts";
 
 /**
  * Application audit event published by apps/auth's QueueSink
@@ -59,11 +63,11 @@ export function isAppAuditMessage(body: unknown): body is AppAuditQueueMessage {
  *   ip_address, user_agent, created_at (epoch ms)
  * The lifecycle event (generated/refreshed/revoked/reused) is stored in token_type.
  */
-export function toTokenUsageRow(event: AuditEventMessage["event"]) {
+export function toTokenUsageRow(event: AuditEventMessage["event"], tenant: string = DEFAULT_TENANT_ID) {
   const subject = event.subject ?? "";
   const userId = subject.includes(":") ? subject.slice(subject.indexOf(":") + 1) : subject || null;
   const tenantId =
-    typeof event.metadata?.tenant_id === "string" && event.metadata.tenant_id ? event.metadata.tenant_id : "default";
+    typeof event.metadata?.tenant_id === "string" && event.metadata.tenant_id ? event.metadata.tenant_id : tenant;
   // Accept both seconds and milliseconds
   const ts = typeof event.timestamp === "number" && event.timestamp > 0 ? event.timestamp : Date.now();
   const createdAt = ts < 1e12 ? ts * 1000 : ts;
@@ -113,15 +117,16 @@ async function writeWithRetry<T>(
  */
 export async function handleAppAuditMessages(
   messages: readonly Message<AppAuditQueueMessage>[],
-  db: D1Database
+  db: D1Database,
+  tenant: string = DEFAULT_TENANT_ID
 ): Promise<void> {
   await writeWithRetry(messages, "app audit events", () => {
     const stmt = db.prepare(
       `INSERT INTO audit_events (
         timestamp, event_type, severity, user_id, ip_address,
-        user_agent, request_id, metadata, success, error_message, id
+        user_agent, request_id, metadata, success, error_message, id, tenant_id
       )
-      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?11, lower(hex(randomblob(16))))
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?11, lower(hex(randomblob(16)))), ?18
       WHERE ?11 IS NOT NULL OR NOT EXISTS (
         SELECT 1 FROM audit_events
         WHERE timestamp = ?12 AND event_type = ?13 AND user_id IS ?14
@@ -149,7 +154,8 @@ export async function handleAppAuditMessages(
           event.userId ?? null,
           event.ipAddress ?? null,
           event.requestId ?? null,
-          metadata
+          metadata,
+          tenant
         );
       })
     );
@@ -161,7 +167,8 @@ export async function handleAppAuditMessages(
  */
 export async function handleTokenUsageMessages(
   messages: readonly Message<AuditEventMessage>[],
-  db: D1Database
+  db: D1Database,
+  tenant: string = DEFAULT_TENANT_ID
 ): Promise<void> {
   await writeWithRetry(messages, "token usage events", () => {
     const stmt = db.prepare(
@@ -171,11 +178,21 @@ export async function handleTokenUsageMessages(
     );
     return db.batch(
       messages.map(({ body }) => {
-        const r = toTokenUsageRow(body.event);
+        const r = toTokenUsageRow(body.event, tenant);
         return stmt.bind(r.tenant_id, r.client_id, r.user_id, r.token_type, r.ip_address, r.user_agent, r.created_at);
       })
     );
   });
+}
+
+/** The tenant's own audit database, or null when it has none here. */
+function auditDb(env: Env, tenantId: string): D1Database | null {
+  const tenant = findTenant(tenantId);
+  try {
+    return tenant && ((tenantEnv(env, tenant).AUDIT_DB as unknown as D1Database) ?? null);
+  } catch {
+    return null;
+  }
 }
 
 export default {
@@ -192,14 +209,21 @@ export default {
       `AuditConsumer: Processing batch of ${messageCount} audit events`
     );
 
-    // Split application audit events (-> audit_events) from OpenAuth token usage events
-    const appMessages = batch.messages.filter((m) => isAppAuditMessage(m.body)) as Message<AppAuditQueueMessage>[];
-    const tokenMessages = batch.messages.filter((m) => !isAppAuditMessage(m.body));
-
     try {
-      await handleAppAuditMessages(appMessages, env.AUDIT_DB);
-
-      await handleTokenUsageMessages(tokenMessages as Message<AuditEventMessage>[], env.AUDIT_DB);
+      // The queue is shared: each tenant's events go to its own database
+      for (const part of splitBatch(batch as never) as unknown as { tenant: string; batch: CloudflareMessageBatch<QueueMessageBody> }[]) {
+        const db = auditDb(env, part.tenant);
+        if (!db) {
+          console.error("AuditConsumer: events of a tenant this Worker does not serve", part.tenant);
+          part.batch.messages.forEach((m) => m.retry({ delaySeconds: 300 }));
+          continue;
+        }
+        // Split application audit events (-> audit_events) from OpenAuth token usage events
+        const appMessages = part.batch.messages.filter((m) => isAppAuditMessage(m.body)) as Message<AppAuditQueueMessage>[];
+        const tokenMessages = part.batch.messages.filter((m) => !isAppAuditMessage(m.body)) as Message<AuditEventMessage>[];
+        await handleAppAuditMessages(appMessages, db, part.tenant);
+        await handleTokenUsageMessages(tokenMessages, db, part.tenant);
+      }
 
       const duration = Date.now() - startTime;
       console.info(

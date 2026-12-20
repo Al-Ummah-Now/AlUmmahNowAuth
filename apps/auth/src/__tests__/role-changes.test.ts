@@ -10,6 +10,9 @@ import schema from '../../schema.snapshot.sql?raw';
 import worker from '../index';
 import { createActionRunner } from '../moderation/actions';
 import { sqlStatements } from '../test-setup';
+import { isLastSuperAdmin } from '../security/role-changes';
+import { runInTenant } from '../../../../packages/tenancy/src/index.ts';
+import { TEST_TENANT } from '../../../../packages/tenancy/src/testing.ts';
 
 const ISSUER = 'https://auth.qa.alummahnow.net';
 const SECRET = 'machine-secret-for-tests';
@@ -329,11 +332,10 @@ describe('moderation requests', () => {
 	});
 });
 
-describe('tenant admins', () => {
-	it('are set by a Super Admin only', async () => {
-		expect(await as(ADMIN, 'POST', '/tenants/default/admins', { userId: MEMBER, role: 'owner' })).toMatchObject(REFUSED);
-		expect(await as(ADMIN, 'DELETE', `/tenants/default/admins/${MEMBER}`)).toMatchObject(REFUSED);
-		expect((await as(SUPER, 'POST', '/tenants/default/admins', { userId: MEMBER, role: 'owner' })).error).not.toBe('role_not_allowed');
+describe('the old tenant list', () => {
+	it('is read-only, for everyone', async () => {
+		expect(await as(SUPER, 'POST', '/tenants/default/admins', { userId: MEMBER, role: 'owner' })).toMatchObject({ status: 403, error: 'read_only' });
+		expect(await as(ADMIN, 'DELETE', `/tenants/default/admins/${MEMBER}`)).toMatchObject({ status: 403, error: 'read_only' });
 	});
 });
 
@@ -401,6 +403,19 @@ describe('permissions of a role', () => {
 		expect(await as(ADMIN, 'POST', `/deletions/role/${CUSTOM}/restore`)).toMatchObject(NOT_HELD);
 		expect((await as(SUPER, 'POST', `/deletions/role/${CUSTOM}/restore`)).status).toBe(200);
 		expect(await has(CUSTOM, 'perm_other')).toBe(true);
+	});
+});
+
+describe('per brand', () => {
+	it("the last Super Admin counts only the request's brand", async () => {
+		await run(`INSERT OR IGNORE INTO tenants (id, name, status, created_at, updated_at) VALUES ('testbrand', 'Test brand', 'active', 1, 1)`);
+		await run(`DELETE FROM rbac_user_roles WHERE user_id = ?`, SUPER_2);
+		// A second Super Admin, of another brand only
+		await run(`INSERT OR REPLACE INTO rbac_user_roles (user_id, role_id, tenant_id, assigned_at, assigned_by) VALUES (?, 'role_super_admin', 'testbrand', ?, 'test')`, SUPER_2, now);
+		expect(await isLastSuperAdmin(db, SUPER)).toBe(true);
+		// There SUPER holds nothing, so is no Super Admin at all
+		expect(await runInTenant(TEST_TENANT, () => isLastSuperAdmin(db, SUPER))).toBe(false);
+		expect(await runInTenant(TEST_TENANT, () => isLastSuperAdmin(db, SUPER_2))).toBe(true);
 	});
 });
 

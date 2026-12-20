@@ -9,6 +9,7 @@
  * worker-to-self HTTP call issues on Cloudflare Workers.
  */
 
+import { currentTenantId, isOwnToken } from '../../../../packages/tenancy/src/index.ts';
 import type { Context, MiddlewareHandler } from 'hono';
 import type { AccountSession } from '../types/sessions';
 import { extractBearerToken, requireScope, requireAnyScope } from '@al-ummah-now/openauth';
@@ -102,6 +103,9 @@ export function requireAdmin(_requiredScope?: string): MiddlewareHandler<{
 					issuer,
 				});
 
+				// Another tenant's token is nobody's here
+				if (!isOwnToken(payload)) return c.json({ error: 'M2M authentication failed' }, 401);
+
 				// A client_credentials token (openauth signs those with mode "m2m"), never a user token
 				if (payload.mode !== 'm2m') {
 					return c.json({ error: 'Invalid token: not an M2M token' }, 401);
@@ -124,7 +128,7 @@ export function requireAdmin(_requiredScope?: string): MiddlewareHandler<{
 					return c.json({ error: 'Forbidden: admin scope required' }, 403);
 				}
 
-				c.set('tenantId', (payload.tenant_id as string) || 'default');
+				c.set('tenantId', currentTenantId());
 				c.set('clientId', payload.client_id as string);
 				c.set('scopes', scopes);
 				c.set('token', payload);
@@ -168,10 +172,10 @@ export function requireAdmin(_requiredScope?: string): MiddlewareHandler<{
 					SELECT r.name
 					FROM rbac_user_roles ur
 					JOIN rbac_roles r ON ur.role_id = r.id
-					WHERE ur.user_id = ?
+					WHERE ur.user_id = ? AND ur.tenant_id = ?
 					  AND (ur.expires_at IS NULL OR ur.expires_at > unixepoch() * 1000)
 				`)
-					.bind(actingUserId)
+					.bind(actingUserId, currentTenantId())
 					.all<{ name: string }>();
 
 				const roles = rolesResult.results?.map((r) => r.name) || [];
@@ -247,10 +251,10 @@ export function requireAdmin(_requiredScope?: string): MiddlewareHandler<{
 			SELECT r.name
 			FROM rbac_user_roles ur
 			JOIN rbac_roles r ON ur.role_id = r.id
-			WHERE ur.user_id = ?
+			WHERE ur.user_id = ? AND ur.tenant_id = ?
 			  AND (ur.expires_at IS NULL OR ur.expires_at > unixepoch() * 1000)
 		`)
-			.bind(user.id)
+			.bind(user.id, currentTenantId())
 			.all<{ name: string }>();
 
 		const roles = rolesResult.results?.map((r) => r.name) || [];

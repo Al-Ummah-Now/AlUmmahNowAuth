@@ -1,10 +1,10 @@
-import { BRAND } from '../../../packages/ui/src/brand/index.ts';
+import { BRAND, perBrand } from '../../../packages/ui/src/brand/index.ts';
 // The migration runner sets this key in the existing APP_CONFIG namespace.
 export const WRITE_FREEZE_KEY = 'maintenance:write-freeze';
-export const writeFreezeMessage = {
+export const writeFreezeMessage = perBrand(() => ({
   en: `${BRAND.name.en} is undergoing maintenance. You can still browse. Please try again shortly.`,
   ar: `تجري أعمال صيانة ${BRAND.nameWithLam.ar}. يمكنك متابعة التصفح، ويرجى إعادة المحاولة بعد قليل.`,
-};
+}));
 
 export interface FreezeConfig {
   get(key: string): Promise<string | null>;
@@ -41,7 +41,7 @@ export async function writeFreezeResponse(request: Request, config?: FreezeConfi
   if (request.method === 'POST' && path === DEFERRED_TOKEN_REVOKE_PATH) return undefined;
   const probe = request.method === 'GET' && path === '/public/maintenance';
   const safeMethod = ['GET', 'HEAD', 'OPTIONS'].includes(request.method);
-  const mutatingRead = /^\/(?:authorize|logout|callback)(?:\/|$)|\/callback(?:\/|$)/.test(path)
+  const mutatingRead = /^\/(?:authorize|logout|callback|platform)(?:\/|$)|\/callback(?:\/|$)/.test(path)
     || (path.startsWith('/test/email/') && url.searchParams.get('consume') === '1');
   if (!probe && safeMethod && !mutatingRead) return undefined;
   const active = await writeFreezeActive(config);

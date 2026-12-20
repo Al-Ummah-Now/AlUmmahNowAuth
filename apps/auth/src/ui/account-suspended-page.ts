@@ -7,11 +7,11 @@
 import { html } from 'hono/html';
 import { brandedLayout } from './branded-layout';
 import type { Theme } from '@al-ummah-now/openauth/ui/theme';
-import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
+import { BRAND, perBrand } from '../../../../packages/ui/src/brand/index.ts';
 
 type Locale = 'en' | 'ar';
 
-const COPY: Record<Locale, { title: string; message: string; support: string; back: string }> = {
+const COPY: Record<Locale, { title: string; message: string; support: string; back: string }> = perBrand(() => ({
 	en: {
 		title: 'This account is suspended',
 		message: "You can't sign in to this account right now.",
@@ -24,9 +24,7 @@ const COPY: Record<Locale, { title: string; message: string; support: string; ba
 		support: 'إذا كنت تعتقد أن هذا خطأ، تواصل معنا على',
 		back: `العودة إلى ${BRAND.name.ar}`,
 	},
-};
-
-const SUPPORT_EMAIL = BRAND.email.support;
+}));
 
 export async function renderAccountSuspendedPage(locale: string, homeUrl: string, theme?: Theme): Promise<Response> {
 	const lang: Locale = locale === 'ar' ? 'ar' : 'en';
@@ -35,7 +33,7 @@ export async function renderAccountSuspendedPage(locale: string, homeUrl: string
 	const body = html`<div data-component="form" data-page="account-suspended" role="alert">
 		<h1 data-component="title">${t.title}</h1>
 		<p data-component="description">${t.message}</p>
-		<p data-component="description">${t.support} <a data-component="link" href="mailto:${SUPPORT_EMAIL}" dir="ltr">${SUPPORT_EMAIL}</a></p>
+		<p data-component="description">${t.support} <a data-component="link" href="mailto:${BRAND.email.support}" dir="ltr">${BRAND.email.support}</a></p>
 		<a data-component="button" href="${homeUrl}" data-action="home">${t.back}</a>
 	</div>`;
 	const page = brandedLayout({ theme, locale: lang, children: body });

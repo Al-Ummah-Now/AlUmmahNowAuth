@@ -9,6 +9,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { env } from 'cloudflare:workers';
 import worker, { toTokenUsageRow, type AppAuditQueueMessage } from './index';
+import { wrapMessage } from '../../../packages/tenancy/src/queue.ts';
+import { registerTestTenant } from '../../../packages/tenancy/src/registry.ts';
+import { TEST_TENANT } from '../../../packages/tenancy/src/testing.ts';
 import type { D1Database } from '@cloudflare/workers-types';
 
 type Bound = { sql: string; args: unknown[] };
@@ -175,6 +178,7 @@ describe('Audit Consumer Worker', () => {
         '203.0.113.1',
         'req-1',
         JSON.stringify({ tenantId: 't1' }),
+        'default',
       ]);
       expect(msg.ack).toHaveBeenCalledOnce();
     });
@@ -185,7 +189,7 @@ describe('Audit Consumer Worker', () => {
         id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
         timestamp TEXT NOT NULL, event_type TEXT NOT NULL, severity TEXT NOT NULL,
         user_id TEXT, ip_address TEXT, user_agent TEXT, request_id TEXT, metadata TEXT,
-        success INTEGER NOT NULL, error_message TEXT
+        success INTEGER NOT NULL, error_message TEXT, tenant_id TEXT NOT NULL DEFAULT 'default'
       )`).run();
       const sample = (id: string, rowId: string) => {
         const msg = appMessage(id);
@@ -201,6 +205,29 @@ describe('Audit Consumer Worker', () => {
       const { results } = await AUDIT_DB.prepare('SELECT request_id FROM audit_events ORDER BY request_id').all();
       expect(results).toEqual(['req-1', 'worker-1', 'worker-3'].map(request_id => ({ request_id })));
       expect(duplicate.ack).toHaveBeenCalledTimes(2);
+    });
+
+    it('writes each tenant\'s events to its own database, and keeps the events of one it cannot reach', async () => {
+      const remove = registerTestTenant(TEST_TENANT);
+      try {
+        const own = mockDb();
+        const second = mockDb();
+        const [mine, theirs] = [appMessage('a1'), appMessage('a2')];
+        const wrapped = { ...theirs, body: wrapMessage('testbrand', theirs.body) };
+        await worker.queue(batchOf([mine, wrapped as never]), { AUDIT_DB: own.db, AUDIT_DB__TESTBRAND: second.db } as never);
+        expect(own.bound.map((b) => b.args.at(-1))).toEqual(['default']);
+        expect(second.bound.map((b) => b.args.at(-1))).toEqual(['testbrand']);
+        expect(theirs.ack).toHaveBeenCalledOnce();
+
+        // No database for the tenant: retried, never written to the default one
+        const alone = mockDb();
+        const lost = appMessage('a3');
+        await worker.queue(batchOf([{ ...lost, body: wrapMessage('testbrand', lost.body) } as never]), { AUDIT_DB: alone.db } as never);
+        expect(alone.bound).toEqual([]);
+        expect(lost.retry).toHaveBeenCalledOnce();
+      } finally {
+        remove();
+      }
     });
 
     it('routes mixed batches to the right tables', async () => {

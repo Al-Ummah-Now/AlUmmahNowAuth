@@ -19,7 +19,7 @@
  * send: gone, private or hidden videos are not sent). Email cannot play video, so it is a picture card
  * linking to the watch page in the email's language.
  */
-import { BRAND, sentenceStart } from '../../../../packages/ui/src/brand/index.ts';
+import { BRAND, sentenceStart, perBrand } from '../../../../packages/ui/src/brand/index.ts';
 import { formatList } from '../../../../packages/ui/src/format.ts';
 import { formatEmailDate, renderEmail, type EmailDoc, type RenderedEmailParts } from '../email/layout';
 import type { InviteLocale } from './service';
@@ -99,7 +99,7 @@ export type InviteCopyField = (typeof INVITE_COPY_FIELDS)[number];
 export type InviteCopy = Record<InviteCopyField, string>;
 
 /** Emergency default only (see the header). How/expires follow the link-signs-you-in flow (#434); the admin template should say the same. */
-export const BUILT_IN_COPY: Record<InviteLocale, InviteCopy> = {
+export const BUILT_IN_COPY: Record<InviteLocale, InviteCopy> = perBrand(() => ({
 	en: {
 		subject: `You're invited to ${BRAND.name.en}`,
 		preheader: 'Your creator account is ready. Accept the invite to sign in.',
@@ -138,7 +138,7 @@ export const BUILT_IN_COPY: Record<InviteLocale, InviteCopy> = {
 		expires: 'يعمل هذا الرابط مرة واحدة حتى {expires}. إن انتهت صلاحيته أو استُخدم من قبل، فافتحه واطلب رابطًا جديدًا.',
 		reason: `وصلتك هذه الرسالة لأن أحد مشرفي ${BRAND.name.ar} دعا هذا العنوان إلى حساب صانع محتوى. إن لم تكن تتوقعها، فيمكنك تجاهلها.`,
 	},
-};
+}));
 
 export type CopyFallbackReason = 'missing' | 'invalid' | 'locale_mismatch';
 
@@ -222,7 +222,7 @@ export const inviteEmailText = (data: InviteEmailData): string => renderInviteEm
  * account with no password and no passkey gets the same single-use invite link, in its own short
  * email (not the admin's invite wording: the person asked to sign in, nobody invited them again).
  */
-export const SIGN_IN_LINK_COPY: Record<InviteLocale, { subject: string; preheader: string; greeting: string; text: string; button: string; expires: string; reason: string }> = {
+export const SIGN_IN_LINK_COPY: Record<InviteLocale, { subject: string; preheader: string; greeting: string; text: string; button: string; expires: string; reason: string }> = perBrand(() => ({
 	en: {
 		subject: `Your sign-in link for ${BRAND.name.en}`,
 		preheader: 'Open it to sign in. It works once.',
@@ -241,7 +241,7 @@ export const SIGN_IN_LINK_COPY: Record<InviteLocale, { subject: string; preheade
 		expires: 'يعمل هذا الرابط مرة واحدة حتى {expires}. بعد تسجيل الدخول يمكنك إضافة مفتاح مرور أو كلمة مرور.',
 		reason: `وصلتك هذه الرسالة لأن أحدهم طلب رابط تسجيل دخول لهذا العنوان من صفحة تسجيل الدخول في ${BRAND.name.ar}. إن لم تكن أنت، فيمكنك تجاهلها: لا يتغيّر شيء دون الرابط.`,
 	},
-};
+}));
 
 export function signInLinkEmailDoc(data: Pick<InviteEmailData, 'email' | 'link' | 'expiresAt' | 'locale'>): EmailDoc {
 	const locale: InviteLocale = data.locale === 'ar' ? 'ar' : 'en';

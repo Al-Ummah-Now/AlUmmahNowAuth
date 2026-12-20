@@ -1,4 +1,5 @@
-import { BRAND, isDefaultBrand, type Brand } from '../brand/index.ts';
+import { ACTIVE_BRAND } from '../brand/active.ts';
+import { BRAND, brandNow, isDefaultBrand, type Brand } from '../brand/index.ts';
 
 /**
  * Tab and app icons for the Workers that have no static assets (auth, profile). The sets are
@@ -54,6 +55,8 @@ export const TAB_PNG_SIZES = [16, 32, 48, 96] as const;
 
 /** rel="icon" links: the ICO, then the sized PNGs (production) or the dot SVG (QA, stage, dev). */
 export function tabIconLinks(environment: string | undefined): IconLink[] {
+	// Another tenant of the deployment has one icon (nav/brand-logo.ts)
+	if (brandNow() !== ACTIVE_BRAND) return [{ href: '/favicon.ico' }];
 	const svg = faviconSvgPath(environment);
 	return [
 		{ href: '/favicon.ico', sizes: '16x16 32x32 48x48' },

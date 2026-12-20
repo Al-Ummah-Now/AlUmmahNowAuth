@@ -1,3 +1,4 @@
+import { perTenant } from '../../../../packages/tenancy/src/index.ts';
 import { BRAND, hostUnder, type Brand } from '../../../../packages/ui/src/brand/index.ts';
 
 /**
@@ -23,7 +24,7 @@ export function isPlatformHost(host: string, brand: Brand = BRAND): boolean {
 	return hostUnder(host, [...brand.hosts.platformDomains, ...brand.hosts.shortLinkDomains]);
 }
 const FRESH_MS = 60_000;
-const memo = new Map<string, { at: number; live: boolean }>();
+const memo = perTenant(() => new Map<string, { at: number; live: boolean }>());
 
 export function resetSiteRedirectCache(): void {
 	memo.clear();
@@ -45,7 +46,7 @@ export async function isLiveSiteHost(env: SiteRedirectEnv, host: string, fetcher
 	if (!brand.services.sitesRegistry) return false;
 	const base = env.SITES_REGISTRY_URL?.replace(/\/+$/, '');
 	if (!base || isPlatformHost(host, brand)) return false;
-	const cached = memo.get(host);
+	const cached = memo().get(host);
 	if (cached && now - cached.at < FRESH_MS) return cached.live;
 	let live = false;
 	try {
@@ -57,7 +58,7 @@ export async function isLiveSiteHost(env: SiteRedirectEnv, host: string, fetcher
 	} catch {
 		return false; // not cached: try again on the next request
 	}
-	memo.set(host, { at: now, live });
+	memo().set(host, { at: now, live });
 	return live;
 }
 

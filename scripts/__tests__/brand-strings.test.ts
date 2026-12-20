@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { BRAND_PATTERN, readBaseline, scan } from '../brand/scan.ts';
 import { ALUMMAHNOW_BRAND } from '../../packages/ui/src/brand/default/brand.ts';
-import { BRAND } from '../../packages/ui/src/brand/index.ts';
+import { BRAND, brandNow } from '../../packages/ui/src/brand/index.ts';
 
 describe('brand strings', () => {
 	const now = scan();
@@ -26,7 +26,7 @@ describe('brand strings', () => {
 	});
 
 	it('Al Ummah Now is the default brand, unchanged', () => {
-		expect(BRAND).toBe(ALUMMAHNOW_BRAND);
+		expect(brandNow()).toBe(ALUMMAHNOW_BRAND);
 		expect(BRAND.email.from).toBe('Al Ummah Now <login@alummahnow.net>');
 		expect(BRAND.email.support).toBe('support@alummahnow.net');
 		expect(BRAND.fileSlug).toBe('alummahnow');
@@ -67,7 +67,7 @@ describe('brand strings', () => {
 		expect(BRAND.clients.adminNative).toHaveLength(10);
 		expect(BRAND.clients.nativePasskey).toHaveLength(12);
 		expect(BRAND.clients.ageBand).toHaveLength(12);
-		expect(BRAND.roles.staff).toHaveLength(9);
+		expect(BRAND.roles.staff).toHaveLength(10);
 		expect(BRAND.roles.labelsAr['super admin']).toBe('مشرف عام');
 		expect(BRAND.roles.descriptionsAr['Writes and edits Al Ummah Now']).toBe('يكتب ويحرّر محتوى الأمة الآن');
 	});

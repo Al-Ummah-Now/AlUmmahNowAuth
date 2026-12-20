@@ -4,6 +4,7 @@
  * leave out every item with a row here, restore removes the row, and the
  * hourly cleanup (purge.ts) hard-deletes the item and then the row.
  */
+import { currentTenantId } from '../../../../packages/tenancy/src/index.ts';
 
 export const DELETION_KINDS = ['user', 'client', 'role', 'theme', 'tenant'] as const;
 export type DeletionKind = (typeof DELETION_KINDS)[number];
@@ -101,7 +102,7 @@ export class DeletionStore {
 		return new Set((results ?? []).map((r) => r.item_id));
 	}
 
-	async list(kind?: DeletionKind, tenantId = 'default'): Promise<DeletionRow[]> {
+	async list(kind?: DeletionKind, tenantId = currentTenantId()): Promise<DeletionRow[]> {
 		const sql = kind
 			? 'SELECT * FROM admin_deletions WHERE tenant_id = ? AND kind = ? ORDER BY deleted_at DESC LIMIT 500'
 			: 'SELECT * FROM admin_deletions WHERE tenant_id = ? ORDER BY deleted_at DESC LIMIT 500';

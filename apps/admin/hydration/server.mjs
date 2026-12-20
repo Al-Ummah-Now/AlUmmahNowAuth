@@ -37,9 +37,9 @@ async function adminHead(origin, themeId) {
   const { NAV_CSS } = await vite.ssrLoadModule(resolve(adminRoot, "../../packages/ui/src/nav/aun-nav.generated.ts"));
   const { PAGE_HEADER_CSS } = await vite.ssrLoadModule(resolve(adminRoot, "../../packages/ui/src/nav/page-header.ts"));
   const { compileBuiltin } = await vite.ssrLoadModule(resolve(adminRoot, "../../packages/ui/src/auth-theme/builtin.ts"));
-  const { BUILTIN_DEFAULT_THEME } = await vite.ssrLoadModule(resolve(adminRoot, "../../packages/ui/src/auth-theme/resolve.ts"));
+  const { builtinDefaultTheme } = await vite.ssrLoadModule(resolve(adminRoot, "../../packages/ui/src/auth-theme/resolve.ts"));
   const { STREET_CSS_PATH, STREET_JS_PATH, streetOn } = await vite.ssrLoadModule(resolve(adminRoot, "../../packages/ui/src/fanous-street/index.ts"));
-  const compiled = compileBuiltin(themeId ?? BUILTIN_DEFAULT_THEME, origin) ?? compileBuiltin(BUILTIN_DEFAULT_THEME, origin);
+  const compiled = compileBuiltin(themeId ?? builtinDefaultTheme(), origin) ?? compileBuiltin(builtinDefaultTheme(), origin);
   const shellCss = shellThemeCss(compiled.tokensCss);
   // The street as root.tsx adds it: its CSS in the head, its script after hydration (here: once the page is up)
   const street = streetOn(shellCss)

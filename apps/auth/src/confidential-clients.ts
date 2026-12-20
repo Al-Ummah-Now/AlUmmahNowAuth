@@ -1,4 +1,4 @@
-import { BRAND } from '../../../packages/ui/src/brand/index.ts';
+import { BRAND, perBrand } from '../../../packages/ui/src/brand/index.ts';
 
 /**
  * Confidential clients that must authenticate with their client secret on the
@@ -13,4 +13,4 @@ import { BRAND } from '../../../packages/ui/src/brand/index.ts';
  * Values live in BRAND.clients.confidential. The Auth admin sends ADMIN_CLIENT_SECRET since #394; the MCP
  * gateway (aun-mcp-gateway) sends AGENT_MCP_CLIENT_SECRET on its token exchange and its /connect sign-in check.
  */
-export const CONFIDENTIAL_CLIENTS: readonly string[] = BRAND.clients.confidential;
+export const CONFIDENTIAL_CLIENTS: readonly string[] = perBrand(() => BRAND.clients.confidential, 'array');

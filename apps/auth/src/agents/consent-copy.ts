@@ -2,12 +2,12 @@
  * Consent screen copy (wiki AUN-AGENTS §7.2, en + ar). Arabic uses «مرئي / مرئيات»; numbers go
  * through packages/ui/src/format.ts (`fill`), never typed into the copy.
  */
-import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
+import { BRAND, perBrand } from '../../../../packages/ui/src/brand/index.ts';
 import { fill } from '../../../../packages/ui/src/format.ts';
 
 export type Lang = 'en' | 'ar';
 
-export const CONSENT_COPY = {
+export const CONSENT_COPY = perBrand(() => ({
 	en: {
 		title: 'Allow {clientName} to use your account?',
 		intro: `{clientName} is asking to act for you on ${BRAND.name.en}.`,
@@ -36,7 +36,7 @@ export const CONSENT_COPY = {
 		deny: 'إلغاء',
 		expired: 'انتهت صلاحية هذا الطلب. عُد إلى التطبيق وحاول مرة أخرى.',
 	},
-} as const satisfies Record<Lang, Record<string, string>>;
+} as const satisfies Record<Lang, Record<string, string>>));
 
 /** What each scope lets an agent do, in plain words (the consent list). */
 export const SCOPE_COPY: Record<string, Record<Lang, string>> = {

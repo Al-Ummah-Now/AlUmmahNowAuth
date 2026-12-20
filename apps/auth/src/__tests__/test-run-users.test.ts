@@ -10,7 +10,7 @@ import qaConfig from '../../wrangler.qa.json';
 import { setupDatabase } from '../test-setup';
 import { routeTestEndpoints } from '../routes/test-routes';
 import { isRunUserEmail, markRunUser, runUsersEnabled, RUN_USERS_FLAG } from '../utils/e2e-sink';
-import { CENSUS_SQL, STALE_SQL } from '../routes/test-run-users';
+import { CENSUS_SQL, staleSql } from '../routes/test-run-users';
 import { e2eAccountKind } from '../utils/e2e-accounts';
 import { fakeLimiter } from './helpers/fake-limiter';
 import { softDelete } from '../deletions/service';
@@ -318,7 +318,7 @@ describe('GET /test/run-users/census (dry run, #312)', () => {
 	});
 
 	it.each([
-		['stale', STALE_SQL, [1, 1], 'idx_users_email_lower'],
+		['stale', staleSql(), [1, 1], 'idx_users_email_lower'],
 		['census', CENSUS_SQL, ['', 1], 'sqlite_autoindex_users_1'],
 	])('the %s query searches an index, never the whole table', async (_name, sql, binds, index) => {
 		const { results } = await ENV.AUTH_DB.prepare(`EXPLAIN QUERY PLAN ${sql}`)

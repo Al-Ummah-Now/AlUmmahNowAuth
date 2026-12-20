@@ -10,6 +10,7 @@
  * The session ID is extracted by OpenAuth middleware and passed to these services.
  */
 
+import { currentTenantId } from '../../../../packages/tenancy/src/index.ts';
 import { parseUserAgent } from '../utils/user-agent';
 import { resolveUserDisplayName } from '../../../../packages/ui/src/display-name.ts';
 import type { BrowserSession, BrowserSessionWithAccounts, AccountSessionWithUser } from '../types/sessions';
@@ -36,7 +37,7 @@ export class BrowserSessionService {
 				`INSERT INTO browser_sessions (id, tenant_id, user_agent, ip_address, created_at, last_activity, version, active_user_id)
 				VALUES (?, ?, ?, ?, ?, ?, 1, NULL)`
 			)
-			.bind(params.id, params.tenantId || 'default', params.userAgent, params.ipAddress, now, now)
+			.bind(params.id, params.tenantId || currentTenantId(), params.userAgent, params.ipAddress, now, now)
 			.run();
 
 		const session = await this.getBrowserSessionById(params.id);

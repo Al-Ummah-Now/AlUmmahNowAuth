@@ -1,9 +1,12 @@
 import type { Locale } from "./apps";
 import { ROLE_NAMES_AR } from "../../../packages/ui/src/role-names.ts";
-import { BRAND } from '../../../packages/ui/src/brand/index.ts';
+import { BRAND, perBrand } from '../../../packages/ui/src/brand/index.ts';
+
+/** A name that never breaks across two lines. */
+const unbroken = (name: string): string => name.replace(/ /g, "\u00A0");
 
 export const LOCALES: readonly Locale[] = ["en", "ar"];
-const en = {
+const en = perBrand(() => ({
   pageTitle: `${BRAND.name.en} - User Profile`,
   appsButton: `${BRAND.name.en} apps`,
   appsHeading: "Your apps",
@@ -88,8 +91,8 @@ const en = {
   deleteAccountPageTitle: `Delete Account - ${BRAND.name.en}`,
   deleteAccountCardIntro: `Permanently delete your ${BRAND.name.en} account and your Videos data.`,
   deleteAccountOpenPage: "Delete account",
-  deleteAccountHeroTitle: "Delete your Al\u00A0Ummah\u00A0Now account",
-  deleteAccountHeroBody: "Permanently delete your account for Al\u00A0Ummah\u00A0Now and Al\u00A0Ummah\u00A0Now Studio, without the app.",
+  deleteAccountHeroTitle: `Delete your ${unbroken(BRAND.name.en)} account`,
+  deleteAccountHeroBody: `Permanently delete your account for ${unbroken(BRAND.name.en)} and ${unbroken(BRAND.name.en)} Studio, without the app.`,
   deleteAccountWhatHeading: "What is deleted",
   deleteAccountWhatAuth: "Your sign-in account: your email and password, your passkeys, and your sign-in in every app.",
   deleteAccountWhatVideos: "Your Videos profile, your channels and everything on them (videos, Shorts, playlists and posts), your watch history, subscriptions and likes.",
@@ -141,11 +144,11 @@ const en = {
   deleteAccountDoneBodyOther: `Your ${BRAND.name.en} account was deleted and your Videos content was erased, except for some records we could not remove automatically.`,
   deleteAccountDonePurge: "The deleted sign-in record is purged after {days} days. Stored copies of video and image files can remain.",
   footer: `© {year} ${BRAND.name.en}.`,
-};
+}));
 
 export type Messages = typeof en;
 
-const ar: Messages = {
+const ar: Messages = perBrand(() => ({
   pageTitle: `${BRAND.name.ar} - الملف الشخصي`,
   appsButton: `تطبيقات ${BRAND.name.ar}`,
   appsHeading: "تطبيقاتك",
@@ -229,8 +232,8 @@ const ar: Messages = {
   deleteAccountPageTitle: `حذف الحساب - ${BRAND.name.ar}`,
   deleteAccountCardIntro: `احذف حسابك في ${BRAND.name.ar} وبياناتك في المرئيات نهائيًا.`,
   deleteAccountOpenPage: "حذف الحساب",
-  deleteAccountHeroTitle: "حذف حسابك في الأمة\u00A0الآن",
-  deleteAccountHeroBody: "احذف حسابك في الأمة\u00A0الآن واستوديو الأمة\u00A0الآن نهائيًا دون الحاجة إلى التطبيق.",
+  deleteAccountHeroTitle: `حذف حسابك في ${unbroken(BRAND.name.ar)}`,
+  deleteAccountHeroBody: `احذف حسابك في ${unbroken(BRAND.name.ar)} واستوديو ${unbroken(BRAND.name.ar)} نهائيًا دون الحاجة إلى التطبيق.`,
   deleteAccountWhatHeading: "ما الذي سيُحذف",
   deleteAccountWhatAuth: "حساب تسجيل الدخول: بريدك الإلكتروني وكلمة المرور ومفاتيح المرور وتسجيل دخولك في كل التطبيقات.",
   deleteAccountWhatVideos: "ملفك الشخصي في المرئيات وقنواتك وكل ما عليها (المرئيات والمقاطع القصيرة وقوائم التشغيل والمنشورات) وسجل المشاهدة والاشتراكات والإعجابات.",
@@ -282,7 +285,7 @@ const ar: Messages = {
   deleteAccountDoneBodyOther: `حُذف حسابك في ${BRAND.name.ar} ومُحي محتواك في المرئيات، ما عدا بعض السجلات التي لم نتمكن من إزالتها تلقائيًا.`,
   deleteAccountDonePurge: "يُزال سجل تسجيل الدخول المحذوف نهائيًا بعد {days} يومًا، وقد تبقى نسخ مخزّنة من ملفات المرئيات والصور.",
   footer: `© {year} ${BRAND.name.ar}.`,
-};
+}));
 
 export const MESSAGES: Record<Locale, Messages> = { en, ar };
 

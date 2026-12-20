@@ -29,6 +29,7 @@
  * (see revocation-list.ts); they expire within ACCESS_TOKEN_TTL. Always 200,
  * as the RFC asks, so tokens can't be probed.
  */
+import { isOwnToken } from '../../../../packages/tenancy/src/index.ts';
 import { joinKey, type StorageAdapter } from '@al-ummah-now/openauth/storage/storage';
 import { loadRefreshToken, refreshKey, removeRefreshToken } from '@al-ummah-now/openauth/refresh-token';
 import { logger } from '../logger';
@@ -129,6 +130,8 @@ export function guardIssuerStorage(storage: StorageAdapter, guard: IssuerStorage
 	/** Refused (revoked sign-in) -> undefined; else the value with the TTL cap. */
 	async function check(key: string[], value: TokenRecord | undefined, remove: () => Promise<void>) {
 		if (!value || !GUARDED.has(key[0] ?? '')) return value;
+		// Another tenant's code or sign-in: not there, and left alone
+		if (!isOwnToken(value)) return undefined;
 		if (key[0] === 'oauth:refresh' && (guard.revocations || guard.revocationsDb)) {
 			const userId = value.properties?.id;
 			const { global: entry, scoped } = await readRefreshRevocations(
@@ -187,7 +190,7 @@ export function guardIssuerStorage(storage: StorageAdapter, guard: IssuerStorage
 						async take(key: string[]) {
 							const value = (await atomic.take(key)) as DeviceRecord | undefined;
 							if (key[0] !== 'oauth:device' || value?.status !== 'approved') return value;
-							if (!(await accountRefused(value.grant?.properties?.id))) return value;
+							if (value.grant && isOwnToken(value.grant) && !(await accountRefused(value.grant?.properties?.id))) return value;
 							logger.info('[revocation] Refused a device grant of a suspended or deleted account', {
 								userId: value.grant?.properties?.id,
 							});

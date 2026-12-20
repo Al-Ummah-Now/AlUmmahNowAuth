@@ -3,6 +3,7 @@
  * renderers and the same decoration as sign-in, for a theme that may be an
  * unsaved draft. Forms are inert (the admin shows them in a sandboxed frame).
  */
+import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
 import { PasswordUI } from '@al-ummah-now/openauth/ui/password';
 import { DevicePage } from '@al-ummah-now/openauth/ui/device';
 import { decorateHtml, forceScheme, type AuthPage } from '../../../../packages/ui/src/auth-theme/decorate.ts';
@@ -56,7 +57,7 @@ export async function renderPreview(compiled: CompiledTheme, opts: PreviewOption
 				{ userId: 'usr_2', email: 'yusuf@example.com', name: 'Yusuf', lastUsed: new Date().toISOString(), isActive: false },
 			] as never,
 			clientId: 'preview',
-			clientName: 'Al Ummah Now',
+			clientName: BRAND.name.en,
 			redirectUri: `${opts.profileUrl}/callback`,
 			allowAddAccount: true,
 			locale: lang,
@@ -81,7 +82,7 @@ export async function renderPreview(compiled: CompiledTheme, opts: PreviewOption
 			kind = 'reset';
 			break;
 		case 'consent':
-			response = DevicePage(lang, { page: 'confirm', userCode: 'ABCDEFGH', appName: 'Al Ummah Now TV', csrf: 'preview' }, { theme });
+			response = DevicePage(lang, { page: 'confirm', userCode: 'ABCDEFGH', appName: `${BRAND.name.en} TV`, csrf: 'preview' }, { theme });
 			kind = 'consent';
 			break;
 		default:
