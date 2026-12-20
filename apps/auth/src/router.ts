@@ -83,9 +83,6 @@ export interface RouterContext {
  */
 type RouteResult = Response | null;
 
-/** `base` itself or a path below it, not another name that starts the same. */
-const isUnder = (pathname: string, base: string): boolean => pathname === base || pathname.startsWith(`${base}/`);
-
 /**
  * Rewrite a request path for sub-app routing
  */
@@ -107,7 +104,7 @@ function rewriteRequest(request: Request, originalPath: string, newPath: string)
 async function handleAdminRbacRoutes(rctx: RouterContext): Promise<RouteResult> {
 	const { url, request, env, ctx, adminRbacApp, isProduction } = rctx;
 
-	if (!isUnder(url.pathname, '/admin/roles') && url.pathname !== '/admin/permissions') {
+	if (!(url.pathname === '/admin/roles' || url.pathname.startsWith('/admin/roles/')) && url.pathname !== '/admin/permissions') {
 		return null;
 	}
 
@@ -159,7 +156,7 @@ async function handleAdminUserRoutes(rctx: RouterContext): Promise<RouteResult> 
 		url.pathname === '/admin/users/tokens/revoke' ||
 		url.pathname.match(/^\/admin\/users\/[^/]+\/tokens$/);
 
-	if (!isUnder(url.pathname, '/admin/users') || isTokenManagementPath) {
+	if (!(url.pathname === '/admin/users' || url.pathname.startsWith('/admin/users/')) || isTokenManagementPath) {
 		return null;
 	}
 
@@ -181,7 +178,7 @@ async function handleAdminUserRoutes(rctx: RouterContext): Promise<RouteResult> 
 async function handleAdminClientRoutes(rctx: RouterContext): Promise<RouteResult> {
 	const { url, request, env, ctx, adminClientApp, isProduction } = rctx;
 
-	if (!isUnder(url.pathname, '/admin/clients')) {
+	if (!(url.pathname === '/admin/clients' || url.pathname.startsWith('/admin/clients/'))) {
 		return null;
 	}
 
@@ -785,11 +782,11 @@ async function routeAdminPaths(rctx: RouterContext): Promise<RouteResult> {
 	const { pathname } = rctx.url;
 
 	// Check specific patterns first
-	if (isUnder(pathname, '/admin/roles') || pathname === '/admin/permissions') {
+	if (pathname === '/admin/roles' || pathname.startsWith('/admin/roles/') || pathname === '/admin/permissions') {
 		return await handleAdminRbacRoutes(rctx);
 	}
 
-	if (isUnder(pathname, '/admin/users')) {
+	if (pathname === '/admin/users' || pathname.startsWith('/admin/users/')) {
 		// Token management goes to enterprise routes
 		if (pathname === '/admin/users/tokens/revoke' || pathname.match(/^\/admin\/users\/[^/]+\/tokens$/)) {
 			return await handleAdminEnterpriseRoutes(rctx);
@@ -802,7 +799,7 @@ async function routeAdminPaths(rctx: RouterContext): Promise<RouteResult> {
 		return await handleAdminUserRoutes(rctx);
 	}
 
-	if (isUnder(pathname, '/admin/clients')) {
+	if (pathname === '/admin/clients' || pathname.startsWith('/admin/clients/')) {
 		return await handleAdminClientRoutes(rctx);
 	}
 
