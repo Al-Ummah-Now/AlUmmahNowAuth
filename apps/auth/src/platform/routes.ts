@@ -109,7 +109,7 @@ async function open(url: URL, tenant: Tenant, desk: PlatformDesk): Promise<Respo
 async function ticket(request: Request, url: URL, env: Env, requestId: string, desk: PlatformDesk, theme: Theme): Promise<Response> {
 	const target = findTenant(url.searchParams.get('tenant') ?? '');
 	const nonceHash = url.searchParams.get('nonce') ?? '';
-	const issuer = target && target.id !== DEFAULT_TENANT_ID && target.status === 'active' ? desk.issuerOf(target) : null;
+	const issuer = target && target.id !== DEFAULT_TENANT_ID ? desk.issuerOf(target) : null;
 	if (!target || !issuer || !/^[0-9a-f]{64}$/.test(nonceHash)) return new Response('Not found', { status: 404 });
 
 	const account = await signedInAccount(request, env);

@@ -298,6 +298,10 @@ export function createOnSuccessHandler(
 				if (isPlatformAccountId(known.id) && (value.provider !== 'session' || !(await platform?.accountAllowed(known.id)))) {
 					return await refuse(email, known.id, 'suspended', String(value.provider ?? ''));
 				}
+				// A paused tenant: nobody else (platform/paused.ts)
+				if (!isPlatformAccountId(known.id) && platform && !(await platform.accountAllowed(known.id))) {
+					return await refuse(email, known.id, 'suspended', String(value.provider ?? ''));
+				}
 				// User exists - update last login timestamp. Informational only, so it
 				// finishes after the redirect instead of delaying it (#804)
 				ctx.waitUntil(

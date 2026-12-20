@@ -4,6 +4,7 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { decodeJwt } from 'jose';
+import { getTenant } from '../../../../packages/tenancy/src/index.ts';
 import { clearPolicyCache, writeStaffPasskeySetting } from '../passkeys/policy';
 import { PLATFORM_ADMIN_ROLE_ID } from '../platform/desk';
 import { ownPath } from '../platform/routes';
@@ -152,6 +153,55 @@ describe('losing the role', () => {
 		const email = `${userId(AUN, 'owner')}@platform-admin.invalid`.toLowerCase();
 		await Storage.set(storageOf(SECOND), ['email', email, 'password'], await ScryptHasher().hash(PASSWORD[SECOND]));
 		expect((await new Browser().password(SECOND, email)).code).toBeNull();
+	});
+});
+
+describe('a paused brand', () => {
+	const pause = (status: 'active' | 'paused') => {
+		(getTenant('testbrand') as { status: string }).status = status;
+	};
+	afterAll(() => pause('active'));
+
+	it('lets a platform admin in, to sign in to its admin and renew the tokens', async () => {
+		const before = await appToken(await ownerBrowser().then(async (b) => (await open(b), b)));
+		pause('paused');
+		try {
+			const browser = await ownerBrowser();
+			const { entered } = await open(browser);
+			expect(entered!.status).toBe(302);
+			const tokens = await appToken(browser);
+			expect((decodeJwt(tokens.access_token) as { tenant_id: string }).tenant_id).toBe('testbrand');
+			expect((await token(SECOND, { grant_type: 'refresh_token', refresh_token: tokens.refresh_token })).status).toBe(200);
+			expect((await token(SECOND, { grant_type: 'refresh_token', refresh_token: before.refresh_token })).status).toBe(200);
+			// Apps of the brand still read its keys to check those tokens
+			expect((await call(`${SECOND}/.well-known/jwks.json`)).status).toBe(200);
+		} finally {
+			pause('active');
+		}
+	});
+
+	it('answers 503 to everyone else, and refuses the sign-ins they had', async () => {
+		const member = new Browser();
+		const { refresh_token } = await member.signIn(SECOND);
+		pause('paused');
+		try {
+			for (const path of ['/', '/password/authorize', '/admin/users', '/account/export', '/sign-in/method', `/platform/ticket?tenant=testbrand&nonce=${'a'.repeat(64)}`]) {
+				expect((await call(`${SECOND}${path}`)).status, path).toBe(503);
+			}
+			// A sign-in started while paused gets no further than /authorize
+			expect((await member.authorize(SECOND)).res.status).toBe(503);
+			expect((await new Browser().authorize(SECOND)).res.status).toBe(503);
+			// Their refresh token no longer works, and no machine token is issued
+			expect((await token(SECOND, { grant_type: 'refresh_token', refresh_token })).status).toBe(400);
+			const machine = await token(SECOND, { grant_type: 'client_credentials', client_id: MACHINE.id, client_secret: MACHINE.secret, scope: 'admin:users' });
+			expect(machine.status).toBe(503);
+			// Al Ummah Now is not paused
+			expect((await new Browser().password(AUN)).code).toBeTruthy();
+		} finally {
+			pause('active');
+		}
+		// Open again: the brand's people sign in as before
+		expect((await new Browser().password(SECOND)).code).toBeTruthy();
 	});
 });
 

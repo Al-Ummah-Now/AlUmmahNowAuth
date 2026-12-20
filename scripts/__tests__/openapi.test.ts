@@ -201,6 +201,8 @@ const LITERALS: Record<string, Record<string, string[]>> = {
 		'/passkeys/register/verify': ops('POST /passkeys/register/verify'),
 		'/passkeys/setup': ops('GET /passkeys/setup'),
 	},
+	// What a paused tenant still lets through for platform admins (served by the issuer and platform/routes.ts)
+	'platform/paused.ts': { '/.well-known/': DISPATCH, '/authorize': DISPATCH, '/token': DISPATCH },
 	'platform/routes.ts': {
 		// ownPath: a return path that starts with two slashes is another site
 		'//': DISPATCH,

@@ -70,6 +70,7 @@ import { noIndexWorker } from '../../../packages/ui/src/crawlers.ts';
 import { releaseCheckedWorker } from '../../../packages/ui/src/release-check.ts';
 import { resolveUserDisplayName } from "../../../packages/ui/src/display-name.ts";
 import { PlatformDesk } from './platform/desk';
+import { pausedWayIn } from './platform/paused';
 import { tenantCustomDomains } from "./utils/tenant-domains";
 import { BRAND } from "../../../packages/ui/src/brand/index.ts";
 import { guardIssuerStorage, handleTokenRevoke, parseAccessTtl, parseRefreshTtl } from "./revocation/token-gate";
@@ -299,8 +300,12 @@ const worker = {
     // Health is the deployment's, whatever address a probe used
     const tenant = tenantForRequest(request, env.OPENAUTH_ISSUER) ?? (isHealth ? getTenant(DEFAULT_TENANT_ID) : null);
     if (!tenant) return withRequestId(unknownHostResponse(), resolveRequestId(request));
-    if (tenant.status === 'paused' && !isHealth) return pausedTenantResponse();
     const own = readyEnv(env, tenant);
+    if (tenant.status === 'paused' && !isHealth) {
+      // Closed, except the platform admin's way to its admin (platform/paused.ts)
+      const desk = new PlatformDesk(env);
+      if (!own || !(await runInTenant(tenant, () => pausedWayIn(request, own, desk)))) return pausedTenantResponse();
+    }
     if (!own) return new Response('Server misconfigured', { status: 503 });
     return runInTenant(tenant, () => tenantWork.fetch(request, own, ctx, new PlatformDesk(env)));
   },

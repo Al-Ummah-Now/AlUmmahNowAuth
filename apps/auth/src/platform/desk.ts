@@ -9,7 +9,7 @@
  * The desk is the only way another tenant's request reaches the default tenant's database, and it
  * can ask two things: is this person a platform admin now, and what does this ticket say.
  */
-import { DEFAULT_TENANT_ID, findTenant, tenantEnv, type Tenant } from '../../../../packages/tenancy/src/index.ts';
+import { currentTenant, DEFAULT_TENANT_ID, findTenant, tenantEnv, type Tenant } from '../../../../packages/tenancy/src/index.ts';
 import { D1AtomicStorage } from '../storage/d1-atomic';
 import { sha256Hex } from '../passkeys/store';
 
@@ -70,9 +70,13 @@ export class PlatformDesk {
 		return row !== null;
 	}
 
-	/** Whether a tenant account may still be used: always for the tenant's own people, for a platform admin only while they are one. */
+	/**
+	 * Whether a tenant account may sign in or refresh now: a platform admin's while they are one, the
+	 * tenant's own people unless the tenant is paused (paused.ts).
+	 */
 	async accountAllowed(accountId: string): Promise<boolean> {
-		return !isPlatformAccountId(accountId) || this.isPlatformAdmin(accountId.slice(PREFIX.length));
+		if (isPlatformAccountId(accountId)) return this.isPlatformAdmin(accountId.slice(PREFIX.length));
+		return currentTenant().status !== 'paused';
 	}
 
 	async mintTicket(ticket: PlatformTicket): Promise<string> {
