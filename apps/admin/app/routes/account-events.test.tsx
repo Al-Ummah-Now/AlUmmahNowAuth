@@ -56,6 +56,8 @@ describe("loader and action", () => {
     const data = await loader(args(`?status=delivered&client=videos&before=${cursor}`));
     expect(api.getAccountEvents.mock.calls[1]![2]).toEqual({ status: "delivered", client: "videos", before: cursor });
     expect(data.names).toEqual({ usr_1: "Yusuf Rahman" });
+    // An Admin below Super Admin is not offered "Send again"
+    expect(data.canResend).toBe(false);
   });
   it("sends one delivery again, by its id", async () => {
     expect(await action(args("", post(JTI)))).toEqual({ ok: true, error: null });
@@ -75,7 +77,7 @@ describe("the page", () => {
     render(<Stub initialEntries={[url]} hydrationData={{ loaderData: { page: base(data) } }} />);
     return onSubmit;
   };
-  const base = (data: object) => ({ user: { id: "adm", email: "adm@example.com" }, authServerUrl: "", status: "failed", view: view(), names: { usr_1: "Yusuf Rahman" }, ...data });
+  const base = (data: object) => ({ user: { id: "adm", email: "adm@example.com" }, authServerUrl: "", status: "failed", view: view(), names: { usr_1: "Yusuf Rahman" }, canResend: true, ...data });
   const table = () => within(screen.getByTestId("account-events-deliveries"));
 
   it("the app's counts lead to its deliveries; past the limit the count says so", () => {
@@ -125,6 +127,12 @@ describe("the page", () => {
     show({ view: view({ clients: [], deliveries: [] }) });
     expect(screen.getByText("No app receives account events yet.")).toBeTruthy();
     expect(screen.getByTestId("account-events-empty").textContent).toBe("Nothing failed.");
+  });
+  it("below Super Admin: the failed deliveries without Send again", () => {
+    const t = accountEventsCopy("en");
+    show({ canResend: false });
+    expect(table().getByText("Yusuf Rahman")).toBeTruthy();
+    expect(screen.queryAllByRole("button", { name: new RegExp(t.sendAgain) })).toEqual([]);
   });
 });
 
