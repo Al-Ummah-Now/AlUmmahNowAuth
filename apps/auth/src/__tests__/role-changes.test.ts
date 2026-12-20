@@ -418,3 +418,16 @@ describe('per brand', () => {
 		expect(await runInTenant(TEST_TENANT, () => isLastSuperAdmin(db, SUPER_2))).toBe(true);
 	});
 });
+
+describe('signing keys and account events', () => {
+	it('only a Super Admin rotates the signing key or sends an account event again', async () => {
+		const resend = { action: 'resend', jti: '0f6f4f0e-5b0b-4d1c-9a51-000000000001' };
+		expect(await as(ADMIN, 'POST', '/settings/signing-keys', { action: 'rotate' })).toMatchObject(REFUSED);
+		expect(await as(ADMIN, 'POST', '/settings/account-events', resend)).toMatchObject(REFUSED);
+		// A Super Admin gets past this check, to the route itself
+		expect((await as(SUPER, 'POST', '/settings/signing-keys', { action: 'rotate' })).error).not.toBe('role_not_allowed');
+		expect((await as(SUPER, 'POST', '/settings/account-events', resend)).error).not.toBe('role_not_allowed');
+		// Reading stays open to every Admin
+		for (const path of ['/settings/signing-keys', '/settings/account-events']) expect((await as(ADMIN, 'GET', path)).error, path).not.toBe('role_not_allowed');
+	});
+});

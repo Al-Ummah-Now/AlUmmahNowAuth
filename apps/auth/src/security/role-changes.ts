@@ -9,7 +9,8 @@
  *   accounts are changed by platform admins only. Their staff accounts in other tenants (`pa_…`) follow
  *   the role and are changed by nobody; the role itself can't be changed, copied or deleted;
  * - the old tenant list (/admin/tenants) is read-only;
- * - apps (OAuth clients) and the staff passkey setting are changed by a Super Admin or higher only;
+ * - apps (OAuth clients), the staff passkey setting, signing keys and account-event deliveries are
+ *   changed by a Super Admin or higher only;
  * - a role gets only permissions its giver holds, unless a Super Admin or higher gives them.
  * Roles are read in the request's tenant.
  */
@@ -122,7 +123,8 @@ async function changesOf(request: Request, db: D1Database): Promise<Change[]> {
 		case 'clients':
 			return [{ kind: 'super-only' }];
 		case 'settings':
-			return s[2] === 'staff-passkeys' ? [{ kind: 'super-only' }] : [];
+			// The staff passkey rule, a signing-key rotation, and sending an account event again
+			return s[2] === 'staff-passkeys' || s[2] === 'signing-keys' || s[2] === 'account-events' ? [{ kind: 'super-only' }] : [];
 		case 'sessions': {
 			const session = text(body.sessionId);
 			const owner = session ? await db.prepare('SELECT user_id FROM account_sessions WHERE id = ?').bind(session).first<{ user_id: string }>() : null;
