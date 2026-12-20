@@ -12,6 +12,7 @@
  * enforcedAt, already past). QA and stage also allow provisioned E2E run
  * accounts to keep using their password-based fixtures.
  */
+import { currentTenantId, perTenant } from '../../../../packages/tenancy/src/index.ts';
 import { isRunUserEmail, RUN_USER_MARKER, runUsersEnabled, type RunUsersEnv } from '../utils/e2e-sink';
 import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
 import { getSetting, putSetting } from './store';
@@ -32,11 +33,12 @@ export interface StaffPasskeySetting {
 
 export const SETTING_OFF: StaffPasskeySetting = { enforced: false, enforcedAt: null, graceDays: DEFAULT_GRACE_DAYS };
 
-let cached: { at: number; value: StaffPasskeySetting } | null = null;
+const cache = perTenant(() => ({ current: null as { at: number; value: StaffPasskeySetting } | null }));
 const CACHE_MS = 30_000;
 
 /** The setting (cached 30 s per isolate; every refresh reads it). */
 export async function readStaffPasskeySetting(db: D1Database, now = Date.now()): Promise<StaffPasskeySetting> {
+	const cached = cache().current;
 	if (cached && now - cached.at < CACHE_MS) return cached.value;
 	const raw = await getSetting<Partial<StaffPasskeySetting>>(db, STAFF_PASSKEYS_SETTING);
 	const value: StaffPasskeySetting = raw
@@ -46,25 +48,25 @@ export async function readStaffPasskeySetting(db: D1Database, now = Date.now()):
 				graceDays: typeof raw.graceDays === 'number' && raw.graceDays >= 0 && raw.graceDays <= 30 ? raw.graceDays : DEFAULT_GRACE_DAYS,
 			}
 		: SETTING_OFF;
-	cached = { at: now, value };
+	cache().current = { at: now, value };
 	return value;
 }
 
 export async function writeStaffPasskeySetting(db: D1Database, value: StaffPasskeySetting, updatedBy: string): Promise<void> {
 	await putSetting(db, STAFF_PASSKEYS_SETTING, value, updatedBy);
-	cached = null;
+	cache().current = null;
 }
 
 /** Tests only. */
 export function clearPolicyCache(): void {
-	cached = null;
+	cache.clear();
 }
 
 /** The user's current role names, by user id (indexed). */
 export async function userRoleNames(db: D1Database, userId: string): Promise<string[]> {
 	const { results } = await db
-		.prepare(`SELECT r.name AS name FROM rbac_user_roles ur JOIN rbac_roles r ON r.id = ur.role_id WHERE ur.user_id = ?1`)
-		.bind(userId)
+		.prepare(`SELECT r.name AS name FROM rbac_user_roles ur JOIN rbac_roles r ON r.id = ur.role_id WHERE ur.user_id = ?1 AND ur.tenant_id = ?2`)
+		.bind(userId, currentTenantId())
 		.all<{ name: string }>();
 	return (results ?? []).map((r) => r.name);
 }
@@ -75,9 +77,9 @@ export async function staffRoleAssignedAt(db: D1Database, userId: string): Promi
 		.prepare(
 			`SELECT r.name AS name, ur.assigned_at AS assigned_at
 			 FROM rbac_user_roles ur JOIN rbac_roles r ON r.id = ur.role_id
-			 WHERE ur.user_id = ?1`
+			 WHERE ur.user_id = ?1 AND ur.tenant_id = ?2`
 		)
-		.bind(userId)
+		.bind(userId, currentTenantId())
 		.all<{ name: string; assigned_at: number }>();
 	let earliest: number | null = null;
 	for (const row of results ?? []) {

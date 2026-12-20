@@ -11,6 +11,7 @@
  * sent at most once every 10 s; repeats are counted into the next report, so a
  * failing dependency cannot flood the ingest.
  */
+import { perTenant } from '../../../../packages/tenancy/src/index.ts';
 import { BRAND, type Brand } from '../../../../packages/ui/src/brand/index.ts';
 import { getSecret } from '../utils/secrets';
 import { logger } from '../logger';
@@ -18,7 +19,7 @@ import { requestOrigin, type AuthRequestOrigin } from './origin';
 
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const DEDUPE_MS = 10_000;
-const recent = new Map<string, { at: number; suppressed: number }>();
+const recentErrors = perTenant(() => new Map<string, { at: number; suppressed: number }>());
 /** Warned once per isolate that reporting is off (never silent: an unreported 500 is invisible). */
 let warnedDisabled = false;
 
@@ -82,7 +83,7 @@ export function newErrorRef(): string {
 
 /** Exposed for tests. */
 export function resetErrorReporter(): void {
-	recent.clear();
+	recentErrors.clear();
 	warnedDisabled = false;
 }
 
@@ -137,6 +138,7 @@ export function reportAuthError(
 		}
 		const fp = `${event.kind}|${event.name}|${event.message.replace(/\d+/g, '#').slice(0, 200)}|${event.route}`;
 		const now = Date.now();
+		const recent = recentErrors();
 		const seen = recent.get(fp);
 		if (seen && now - seen.at < DEDUPE_MS) {
 			seen.suppressed += 1;
@@ -255,6 +257,7 @@ export function reportNeedsAction(
 		}
 		const fp = `action|${details.key}`;
 		const now = Date.now();
+		const recent = recentErrors();
 		const seen = recent.get(fp);
 		if (seen && now - seen.at < DEDUPE_MS) {
 			seen.suppressed += 1;

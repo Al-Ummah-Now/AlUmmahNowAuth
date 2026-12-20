@@ -1,4 +1,4 @@
-import { BRAND } from '../../../packages/ui/src/brand/index.ts';
+import { BRAND, perBrand } from '../../../packages/ui/src/brand/index.ts';
 
 /**
  * Clients whose authorization codes are only redeemed with PKCE (or client
@@ -8,4 +8,4 @@ import { BRAND } from '../../../packages/ui/src/brand/index.ts';
  *
  * Values live in BRAND.clients.pkceRequired.
  */
-export const PKCE_REQUIRED_CLIENTS: readonly string[] = BRAND.clients.pkceRequired;
+export const PKCE_REQUIRED_CLIENTS: readonly string[] = perBrand(() => BRAND.clients.pkceRequired, 'array');

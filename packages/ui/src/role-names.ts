@@ -1,10 +1,10 @@
-import { BRAND, type Brand } from './brand/index.ts';
+import { BRAND, perBrand, type Brand } from './brand/index.ts';
 
 /**
  * Role names in Arabic, by the lower-cased name with spaces ("super admin"). Shared by Profile and the
  * Auth admin so a role reads the same everywhere; a role not listed shows its own name.
  */
-export const ROLE_NAMES_AR: Record<string, string> = BRAND.roles.labelsAr;
+export const ROLE_NAMES_AR: Record<string, string> = perBrand(() => BRAND.roles.labelsAr);
 
 /**
  * A role's name in the page language: "super_admin" → «مشرف عام» in Arabic and "Super admin" in English
@@ -21,7 +21,7 @@ export function roleLabel(role: string, lang: string, brand: Brand = BRAND): str
  * The built-in roles' descriptions in Arabic, by the English text the migrations seed
  * (apps/auth/migrations). A description an admin has changed is shown as written.
  */
-export const ROLE_DESCRIPTIONS_AR: Record<string, string> = BRAND.roles.descriptionsAr;
+export const ROLE_DESCRIPTIONS_AR: Record<string, string> = perBrand(() => BRAND.roles.descriptionsAr);
 
 /** A role's description in the page language: a built-in role's seeded text in Arabic, anything else as written. */
 export function roleDescription(description: string | null | undefined, lang: string, brand: Brand = BRAND): string {

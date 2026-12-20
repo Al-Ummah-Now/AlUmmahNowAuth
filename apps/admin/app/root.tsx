@@ -1,3 +1,4 @@
+import { pageBrand } from "./lib/page-brand";
 import { useEffect } from "react";
 import type { LinksFunction, LoaderFunctionArgs, ShouldRevalidateFunction } from "react-router";
 import {
@@ -19,6 +20,7 @@ import { NAV_CSS } from "../../../packages/ui/src/nav/aun-nav.generated";
 import { NAV_FONTS_CSS } from "../../../packages/ui/src/nav/aun-nav-fonts.generated";
 import { PAGE_HEADER_CSS } from "../../../packages/ui/src/nav/page-header.ts";
 import { STREET_CSS_PATH, STREET_JS_PATH, STREET_VARIANT_ATTR, pickStreetVariant, streetOn } from "../../../packages/ui/src/fanous-street/index.ts";
+import { headerLogoSrc } from "../../../packages/ui/src/nav/letter-mark.ts";
 import { environmentOfHost, tabIconLinks } from "../../../packages/ui/src/app-icons/serve";
 
 import "./tailwind.css";
@@ -27,8 +29,8 @@ import { getCloudflare } from "./lib/cloudflare-context";
 export const links: LinksFunction = () => [
   // The owner's accounts-admin art (lantern in a double gold octagon), cropped and downscaled by AlUmmahNow
   // packages/app-icons into public/. The rel="icon" links depend on the host, so Layout renders them.
-  { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
-  { rel: "manifest", href: "/site.webmanifest" },
+  // The deployment brand's files: another tenant's pages link their own logo (Layout)
+  ...(pageBrand() ? [] : [{ rel: "apple-touch-icon", href: "/apple-touch-icon.png" }, { rel: "manifest", href: "/site.webmanifest" }]),
   { rel: "preconnect", href: "https://fonts.googleapis.com" },
   {
     rel: "preconnect",
@@ -51,7 +53,9 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     themeId: shell.id,
     // QA and stage tabs get a corner dot (SVG) and the header a QA / STAGE badge; production the
     // ICO and exact-size PNGs. One build serves stage and production, so read the host
-    tabIcons: tabIconLinks(environmentOfHost(new URL(request.url).hostname)),
+    tabIcons: pageBrand() ? [{ href: headerLogoSrc() }] : tabIconLinks(environmentOfHost(new URL(request.url).hostname)),
+    // Another tenant's brand, for the browser (lib/page-brand.ts)
+    brand: pageBrand(),
     environment: environmentOfHost(new URL(request.url).hostname),
     accountEvents: env?.ACCOUNT_EVENTS === "on",
     // The lantern street's tile variant, picked per response (the aun_street_variant cookie pins it)
@@ -86,6 +90,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         {(data?.tabIcons ?? tabIconLinks("production")).map((l) => (
           <link key={l.href} rel="icon" href={l.href} type={l.type} sizes={l.sizes} />
         ))}
+        {data?.brand ? <meta name="brand" content={data.brand} /> : null}
         <meta name="theme-color" content="#09273a" />
         {/* The shared header, its account button and menus (AlUmmahNow docs/design/NAV.md "Header"), and the
             faces of its control fonts (served from public/aun-nav/fonts) */}

@@ -11,6 +11,7 @@
  * an ERROR audit event; the auth admin queue lists it under "Needs attention" and
  * the admin can run it again (re-enqueue) or close it by hand.
  */
+import { currentTenantId } from '../../../../packages/tenancy/src/index.ts';
 import { emitAuditEvent } from '../audit-emitter';
 import { AuditEventSeverity, AuditEventType } from '../audit-events';
 import { logger } from '../logger';
@@ -75,7 +76,7 @@ export async function runQueuedAction(store: ModerationStore, run: ActionRunner,
 	// Rejected, already done or closed by hand since it was queued: nothing to do
 	if (!row || row.status !== 'approved' || row.action === 'other') return 'skipped';
 	await store.setExecution(row.id, attempt > 1 ? 'retrying' : 'queued', { attempts: attempt });
-	const outcome = await run(row.action as AutomaticAction, row.subject_user_id, row.tenant_id || 'default');
+	const outcome = await run(row.action as AutomaticAction, row.subject_user_id, row.tenant_id || currentTenantId());
 	if (outcome.ok) {
 		const done = await store.transition(row.id, 'execute', 'actioned', { actioned: true, action_result: outcome.result ?? null, action_error: null });
 		if (!done) return 'skipped';

@@ -8,7 +8,7 @@ import consentsSql from '../../migrations/0057_agent_consents.sql?raw';
 import { sqlStatements } from '../test-setup';
 import { compileBuiltin } from '../../../../packages/ui/src/auth-theme/builtin.ts';
 import { openauthThemeFor } from '../../../../packages/ui/src/auth-theme/compile.ts';
-import { BUILTIN_DEFAULT_THEME } from '../../../../packages/ui/src/auth-theme/resolve.ts';
+import { builtinDefaultTheme } from '../../../../packages/ui/src/auth-theme/resolve.ts';
 import {
 	fetchMetadataClient,
 	isIpLiteral,
@@ -340,7 +340,7 @@ describe('consent store and form token', () => {
 	it('answers an unusable Allow or Cancel with a page in the form’s language, never a code', async () => {
 		const e = { AUTH_DB: env.AUTH_DB, SESSION_SECRET: SECRET };
 		const post = (fields: Record<string, string>) => new Request(`${ISSUER}/agents/consent`, { method: 'POST', body: new URLSearchParams(fields) });
-		const theme = openauthThemeFor(compileBuiltin(BUILTIN_DEFAULT_THEME, ISSUER)!);
+		const theme = openauthThemeFor(compileBuiltin(builtinDefaultTheme(), ISSUER)!);
 		const expired = await handleConsentPost(post({ consent: 'not-a-token', decision: 'allow', lang: 'ar' }), e, ISSUER, { theme });
 		expect(expired.status).toBe(400);
 		expect(expired.headers.get('content-type')).toContain('text/html');

@@ -14,6 +14,7 @@
  *    - Provides backward compatibility during migration
  */
 
+import { currentTenantId } from '../../../../packages/tenancy/src/index.ts';
 import type { Context, Next } from 'hono';
 import { logger } from '../logger';
 
@@ -41,9 +42,9 @@ export async function adminContextMiddleware(c: Context, next: Next): Promise<vo
 	// Check if tenantId is already set by tenant middleware
 	let tenantId = c.get('tenantId');
 
-	// If not set, use default tenant
+	// If not set, the request's tenant
 	if (!tenantId) {
-		tenantId = 'default';
+		tenantId = currentTenantId();
 		c.set('tenantId', tenantId);
 	}
 

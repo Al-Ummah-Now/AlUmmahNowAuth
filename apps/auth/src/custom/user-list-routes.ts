@@ -15,6 +15,7 @@
  *   exactly those accounts, with every role row and status ("can't sign in").
  */
 
+import { currentTenantId } from '../../../../packages/tenancy/src/index.ts';
 import { countLiveUsers, countRoles, type RoleCounts } from '../services/admin-counts';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
@@ -125,7 +126,7 @@ export function userListRoutes(db: D1Database) {
    */
   app.get('/role-counts', async (c) => {
     try {
-      return c.json(await countRoles(db, c.get('tenantId') || 'default'));
+      return c.json(await countRoles(db, c.get('tenantId') || currentTenantId()));
     } catch (error) {
       console.error('Failed to count users by role:', error instanceof Error ? error.message : String(error));
       return c.json({ error: 'server_error', error_description: 'Failed to count users by role' }, 500);
@@ -138,7 +139,7 @@ export function userListRoutes(db: D1Database) {
   app.get('/', async (c) => {
     try {
       // Get tenant from context (set by adminContextMiddleware)
-      const tenantId = c.get('tenantId') || 'default';
+      const tenantId = c.get('tenantId') || currentTenantId();
 
       // Parse query parameters
       const url = new URL(c.req.url);

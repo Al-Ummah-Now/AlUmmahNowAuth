@@ -1,5 +1,5 @@
 import { formatDate } from '../../../../packages/ui/src/format.ts';
-import { BRAND as PRODUCT } from '../../../../packages/ui/src/brand/index.ts';
+import { BRAND as PRODUCT, perBrand } from '../../../../packages/ui/src/brand/index.ts';
 /**
  * The Al Ummah Now email design: one layout for every email the platform sends.
  *
@@ -80,22 +80,22 @@ export interface EmailThemeOverrides {
 }
 
 /** The brand's logo, shown at 64 px, and its public site (packages/ui/src/brand). */
-export const EMAIL_LOGO_URL = PRODUCT.site.emailLogoUrl;
-export const SITE_URL = PRODUCT.site.url;
+export const emailLogoUrl = (): string => PRODUCT.site.emailLogoUrl;
+export const siteUrl = (): string => PRODUCT.site.url;
 
 /** The brand's email palette (packages/ui/src/brand: theme.email), as email-safe hex. */
-export const EMAIL_COLORS = PRODUCT.theme.email;
+export const EMAIL_COLORS = perBrand(() => PRODUCT.theme.email);
 
 const FONT = {
 	en: "system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif",
 	ar: "'Noto Naskh Arabic','Geeza Pro','Segoe UI',Tahoma,Arial,sans-serif",
 } as const;
 
-const BRAND = PRODUCT.name;
-const FOOTER = {
+const BRAND = perBrand(() => PRODUCT.name);
+const FOOTER = perBrand(() => ({
 	en: { visit: `Visit ${PRODUCT.name.en}`, auto: 'This is an automated message.' },
 	ar: { visit: `زيارة ${PRODUCT.name.ar}`, auto: 'هذه رسالة آلية.' },
-} as const;
+} as const));
 
 export function escapeHtml(value: string): string {
 	return value.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
@@ -250,8 +250,8 @@ export function renderEmailHtml(doc: EmailDoc): string {
 	const page = safeValue(doc.theme?.background) ?? EMAIL_COLORS.light.page;
 	const c: Palette = { ...EMAIL_COLORS.light, page, text: safeValue(doc.theme?.text) ?? EMAIL_COLORS.light.text };
 	const font = FONT[locale];
-	const logo = doc.theme?.headerImage && /^https:\/\/[^\s"'<>]+$/.test(doc.theme.headerImage) ? doc.theme.headerImage : EMAIL_LOGO_URL;
-	const site = safeUrl(doc.siteUrl ?? SITE_URL);
+	const logo = doc.theme?.headerImage && /^https:\/\/[^\s"'<>]+$/.test(doc.theme.headerImage) ? doc.theme.headerImage : emailLogoUrl();
+	const site = safeUrl(doc.siteUrl ?? siteUrl());
 	const siteHome = `${site.replace(/\/$/, '')}/${locale}`;
 	const f = FOOTER[locale];
 	const body = doc.blocks.map((b) => blockHtml(b, locale, c)).join('\n');
@@ -323,7 +323,7 @@ ${doc.signoff ? `<p class="t" style="margin:8px 0 16px;font-size:15px;line-heigh
 
 /** The plain-text part: the same blocks, in the same order. */
 export function renderEmailText(doc: EmailDoc): string {
-	const site = `${(doc.siteUrl ?? SITE_URL).replace(/\/$/, '')}/${doc.locale}`;
+	const site = `${(doc.siteUrl ?? siteUrl()).replace(/\/$/, '')}/${doc.locale}`;
 	const parts = [
 		doc.heading ?? '',
 		doc.greeting ?? '',

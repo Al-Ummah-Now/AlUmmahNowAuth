@@ -8,7 +8,7 @@
  *                                        time. Reads only, returns no address
  *   POST /test/run-users/disposable      QA's cleanup of old test accounts (test-disposable-users.ts)
  *
- * Every CI E2E run registers its own accounts, e2e+<run id>-<attempt>-<name>@<E2E_EMAIL_DOMAIN>,
+ * Every CI E2E run registers its own accounts, e2e+<run id>-<attempt>-<name>@<e2eEmailDomain()>,
  * and deletes them when it ends. Registration of such an address on a deployment
  * with run-account support sets the provisioning marker (utils/e2e-sink.ts
  * markRunUser); only marked accounts are ever deleted here. A delete goes through
@@ -22,7 +22,7 @@
  *   production: release check + test), a non-production ENVIRONMENT and issuer,
  *   and both secrets bound. Without it these routes do not exist (404);
  * - X-Test-Secret must equal TEST_PROMOTE_SECRET (constant-time compare);
- * - the address must match RUN_USER_EMAIL and the account must carry the marker;
+ * - the address must match runUserEmail() and the account must carry the marker;
  *   anything else is refused, whatever secret is sent;
  * - stale and census exist on QA only (isQa): never on stage, production or a local worker;
  * - ADMIN_LIMITER counts the calls per client IP.
@@ -36,7 +36,7 @@ import { purgeItem } from '../deletions/purge';
 import { DeletionError, requestPurge, softDelete, type DeletionActor } from '../deletions/service';
 import { disposableUsers } from './test-disposable-users';
 import { e2eAccountKind, type E2EAccountKind } from '../utils/e2e-accounts';
-import { constantTimeEqual, E2E_EMAIL_DOMAIN, isRunUserEmail, RUN_USER_MARKER, runUsersEnabled, type RunUsersEnv } from '../utils/e2e-sink';
+import { constantTimeEqual, e2eEmailDomain, isRunUserEmail, RUN_USER_MARKER, runUsersEnabled, type RunUsersEnv } from '../utils/e2e-sink';
 import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
 
 export { isRunUserEmail };
@@ -152,14 +152,14 @@ async function remove(email: string, request: Request, ip: string, env: RunUserR
  * The run accounts, through idx_users_email_lower: every address from "e2e+" up to "e2e," (the next
  * character). The LIKE it replaces read the whole users table, every hour, on QA.
  */
-export const STALE_SQL = `SELECT email FROM users WHERE lower(email) >= 'e2e+' AND lower(email) < 'e2e,'
-	AND lower(email) LIKE '%@${E2E_EMAIL_DOMAIN}' AND ${MARKED} AND created_at < ? ORDER BY created_at LIMIT ?`;
+export const staleSql = (): string => `SELECT email FROM users WHERE lower(email) >= 'e2e+' AND lower(email) < 'e2e,'
+	AND lower(email) LIKE '%@${e2eEmailDomain()}' AND ${MARKED} AND created_at < ? ORDER BY created_at LIMIT ?`;
 
 async function stale(url: URL, env: RunUserRoutesEnv): Promise<Response> {
 	const hours = Number(url.searchParams.get('hours') ?? '24');
 	if (!Number.isFinite(hours) || hours < 1) return json({ error: 'hours must be a number >= 1' }, 400);
 	const before = Date.now() - hours * 60 * 60 * 1000;
-	const { results } = await env.AUTH_DB.prepare(STALE_SQL).bind(before, STALE_LIMIT).all<{ email: string }>();
+	const { results } = await env.AUTH_DB.prepare(staleSql()).bind(before, STALE_LIMIT).all<{ email: string }>();
 	const emails = (results ?? []).map((r) => r.email.toLowerCase()).filter(isRunUserEmail);
 	return json({ emails, limit: STALE_LIMIT }, 200);
 }

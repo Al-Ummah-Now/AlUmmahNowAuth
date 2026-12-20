@@ -229,7 +229,8 @@ export async function setupDatabase() {
       metadata TEXT NOT NULL DEFAULT '{}',
       success INTEGER NOT NULL CHECK(success IN (0, 1)),
       error_message TEXT,
-      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      tenant_id TEXT NOT NULL DEFAULT 'default'
     )
   `).run();
   await env.AUTH_DB.prepare(`CREATE INDEX IF NOT EXISTS idx_audit_events_timestamp ON audit_events(timestamp)`).run();

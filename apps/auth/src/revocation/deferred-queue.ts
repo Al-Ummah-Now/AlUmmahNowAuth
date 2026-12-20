@@ -1,3 +1,4 @@
+import { isOwnToken } from '../../../../packages/tenancy/src/index.ts';
 import { decodeProtectedHeader, jwtVerify, type JWTPayload } from 'jose';
 import type { StorageAdapter } from '@al-ummah-now/openauth/storage/storage';
 import { reportNeedsAction } from '../errors/report';
@@ -59,7 +60,7 @@ async function defaultVerifyAccessToken(token: string, env: Env): Promise<Access
 			clockTolerance: DEFER_CLOCK_TOLERANCE_S,
 		});
 		// A user's access token (M2M tokens are mode "m2m"; user tokens carry client_id since openauth 1.3)
-		if (payload.mode !== 'access' || payload.type !== 'user' || !payload.properties?.id) {
+		if (!isOwnToken(payload) || payload.mode !== 'access' || payload.type !== 'user' || !payload.properties?.id) {
 			return null;
 		}
 		return payload;

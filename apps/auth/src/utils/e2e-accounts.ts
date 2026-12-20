@@ -6,9 +6,9 @@
  * Anything not recognised is kept. The kept addresses were collected from the specs, seeds and
  * scripts of every repository on 2026-11-23.
  */
-import { E2E_EMAIL_DOMAIN, isRunUserEmail } from './e2e-sink';
+import { e2eEmailDomain, isRunUserEmail } from './e2e-sink';
 
-export const E2E_DOMAIN = `@${E2E_EMAIL_DOMAIN}`;
+export const e2eDomain = (): string => `@${e2eEmailDomain()}`;
 
 /** Seeded or shared accounts, by the part before the @. */
 const KEPT_NAMES: ReadonlySet<string> = new Set([
@@ -37,9 +37,9 @@ export type E2EAccountKind = 'run' | 'kept' | 'disposable' | 'other' | 'outside'
 
 export function e2eAccountKind(email: string): E2EAccountKind {
 	const e = email.trim().toLowerCase();
-	if (!e.endsWith(E2E_DOMAIN)) return 'outside';
+	if (!e.endsWith(e2eDomain())) return 'outside';
 	if (isRunUserEmail(e)) return 'run';
-	const name = e.slice(0, -E2E_DOMAIN.length);
+	const name = e.slice(0, -e2eDomain().length);
 	if (KEPT_NAMES.has(name) || PINNED.test(name)) return 'kept';
 	if (DISPOSABLE.test(name) || DISPOSABLE_USER.test(name)) return 'disposable';
 	return 'other';

@@ -3,7 +3,8 @@
  * upload assets, publish, defaults, delete, import/export. Every change is
  * audit-logged with the acting admin.
  */
-import { BUILTIN_IDS, builtinPackage } from '../../../../packages/ui/src/auth-theme/builtin.ts';
+import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
+import { builtinIds, builtinPackage } from '../../../../packages/ui/src/auth-theme/builtin.ts';
 import { sanitizeSvg } from '../../../../packages/ui/src/auth-theme/svg.ts';
 import type { AuthThemeJson, Localized, StoredPackage } from '../../../../packages/ui/src/auth-theme/types.ts';
 import {
@@ -15,7 +16,7 @@ import {
 	validateTheme,
 	type Issue,
 } from '../../../../packages/ui/src/auth-theme/validate.ts';
-import { BUILTIN_DEFAULT_THEME } from '../../../../packages/ui/src/auth-theme/resolve.ts';
+import { builtinDefaultTheme } from '../../../../packages/ui/src/auth-theme/resolve.ts';
 import { duplicatePackage, nextVersion } from '../../../../packages/ui/src/theme-packages/edit.ts';
 import { SCHEMA } from '../../../../packages/ui/src/theme-packages/schema.generated.ts';
 import { sniff, svgProblem } from '../../../../packages/ui/src/theme-packages/validate.ts';
@@ -58,7 +59,6 @@ export interface ThemeSummary {
 }
 
 const ID = /^[a-z][a-z0-9-]{1,39}$/;
-const AUTHOR = 'Al Ummah Now';
 const SNIFFED: Record<string, string> = { 'image/svg+xml': 'svg', 'image/png': 'png', 'image/jpeg': 'jpeg', 'image/webp': 'webp', 'image/x-icon': 'ico', 'font/woff2': 'woff2' };
 
 const semver = (v: string) => v.split('.').map(Number) as [number, number, number];
@@ -123,9 +123,9 @@ export class ThemeService {
 
 	async list(): Promise<{ themes: ThemeSummary[]; authDefault: string; clientDefaults: Record<string, string> }> {
 		const [rows, settings] = await Promise.all([this.store.listRows(), this.store.settings()]);
-		const authDefault = settings.authDefault ?? BUILTIN_DEFAULT_THEME;
+		const authDefault = settings.authDefault ?? builtinDefaultTheme();
 		const clientsOf = (id: string) => Object.entries(settings.clientDefaults).filter(([, t]) => t === id).map(([c]) => c);
-		const builtins: ThemeSummary[] = BUILTIN_IDS.map((id) => {
+		const builtins: ThemeSummary[] = builtinIds().map((id) => {
 			const t = builtinPackage(id)!.theme;
 			return {
 				id, name: t.name, kind: 'builtin', status: 'published', version: t.version, draftVersion: null, basedOn: t.basedOn ?? null,
@@ -163,7 +163,7 @@ export class ThemeService {
 	async duplicate(actor: Actor, sourceId: string, newId: string, name: Localized): Promise<ThemeSummary> {
 		await this.assertNewId(newId);
 		const source = await this.packageOf(sourceId);
-		const theme = duplicatePackage(source.theme, newId, name, AUTHOR) as AuthThemeJson;
+		const theme = duplicatePackage(source.theme, newId, name, BRAND.name.en) as AuthThemeJson;
 		const key = await this.store.putPackage({ theme: this.validate(theme, source.assets, 'draft').theme, assets: source.assets });
 		await this.store.insertRow({ id: newId, name_en: name.en, name_ar: name.ar, draft_key: key, draft_version: theme.version }, actor.userId);
 		await audit(actor, AuditEventType.THEME_CREATED, { theme_id: newId, duplicated_from: sourceId });
@@ -249,7 +249,7 @@ export class ThemeService {
 
 	async setAuthDefault(actor: Actor, id: string): Promise<void> {
 		await this.assertPublished(id);
-		const previous = (await this.store.settings()).authDefault ?? BUILTIN_DEFAULT_THEME;
+		const previous = (await this.store.settings()).authDefault ?? builtinDefaultTheme();
 		await this.store.setAuthDefault(id, actor.userId);
 		invalidateThemeSettings();
 		await audit(actor, AuditEventType.THEME_DEFAULT_SET, { theme_id: id, previous }, AuditEventSeverity.WARNING);
@@ -271,7 +271,7 @@ export class ThemeService {
 	async assertRemovable(id: string): Promise<ThemeRow> {
 		const row = await this.customRow(id);
 		const settings = await this.store.settings();
-		if ((settings.authDefault ?? BUILTIN_DEFAULT_THEME) === id) throw new ThemeError(409, 'in_use', 'This theme is the Auth default; choose another default first');
+		if ((settings.authDefault ?? builtinDefaultTheme()) === id) throw new ThemeError(409, 'in_use', 'This theme is the Auth default; choose another default first');
 		const clients = Object.entries(settings.clientDefaults).filter(([, t]) => t === id).map(([c]) => c);
 		if (clients.length) throw new ThemeError(409, 'in_use', `This theme is the default for ${clients.length} app(s); change those first`);
 		return row;

@@ -103,6 +103,17 @@ describe("auth admin sign-in routes", () => {
     expect(client.exchange).toHaveBeenLastCalledWith("c", `${APP}/auth/callback`, undefined);
   });
 
+  it("callback starts no session with another tenant's token", async () => {
+    const access = `h.${btoa(JSON.stringify({ exp: NOW_S + 900, tenant_id: "testbrand" }))}.s`;
+    client.exchange.mockResolvedValue({ err: false, tokens: { access, refresh: "r0" } });
+    client.verify.mockResolvedValue({ subject: { type: "user", properties: ADMIN } });
+    const res = await settle(callback.loader(args("/auth/callback?code=c&state=st-1", `${LOGIN_COOKIE}=st-1.%2F; ${PKCE_COOKIE}=st-1.ver-1`)));
+    expect(client.verify).toHaveBeenCalled();
+    expect(setCookies(res).some((c) => /^admin_session=[^;]/.test(c))).toBe(false);
+    const rows = await db.prepare("SELECT COUNT(*) AS n FROM app_sessions").first<{ n: number }>();
+    expect(rows?.n).toBe(0);
+  });
+
   it("/login passes prompt=none and prompt=login only", async () => {
     const prompt = async (p: string) =>
       new URL((await settle(login.loader(args(`/login?prompt=${p}`)))).headers.get("Location")!).searchParams.get("prompt");

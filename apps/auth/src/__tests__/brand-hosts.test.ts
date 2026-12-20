@@ -4,15 +4,15 @@
  */
 import { describe, expect, it } from 'vitest';
 import { BRAND, hostUnder, issuerEnvironment, type Brand } from '../../../../packages/ui/src/brand/index.ts';
+import { tenantForHost } from '../../../../packages/tenancy/src/index.ts';
 import { agentResources } from '../agents/config';
 import { requestOrigin } from '../errors/origin';
 import { systemAccountsAdminUrl } from '../security/system-accounts';
 import { contactHref } from '../ui/error-page';
-import { E2E_EMAIL_DOMAIN, RUN_USER_EMAIL } from '../utils/e2e-sink';
-import { E2E_DOMAIN } from '../utils/e2e-accounts';
+import { e2eEmailDomain, runUserEmail } from '../utils/e2e-sink';
+import { e2eDomain } from '../utils/e2e-accounts';
 import { addSecurityHeaders } from '../utils/security-headers';
 import { isPlatformHost } from '../utils/site-redirects';
-import { tenantCustomDomains } from '../utils/tenant-domains';
 import { FIRST_PARTY_WORKER_ZONES } from '../utils/token-rate-limit-subject';
 
 /** A second brand, nothing like Al Ummah Now's hosts. */
@@ -52,13 +52,9 @@ describe('Al Ummah Now hosts are unchanged', () => {
 		expect(sourceOf('https://notalummahnow.net/')).toBe('site');
 	});
 
-	it('the fixed tenant hosts: local, production and QA issuers', () => {
-		expect([...tenantCustomDomains(undefined)]).toEqual([
-			['localhost', 'default'],
-			['127.0.0.1', 'default'],
-			['auth.alummahnow.net', 'default'],
-			['auth.qa.alummahnow.net', 'default'],
-		]);
+	it('every issuer host is the default tenant, and an unknown host is nobody', () => {
+		for (const host of ['localhost', '127.0.0.1', 'auth.alummahnow.net', 'auth.qa.alummahnow.net', 'auth.stage.alummahnow.net']) expect(tenantForHost(host)?.id, host).toBe('default');
+		for (const host of ['auth.example.com', 'notalummahnow.net', 'alummahnow.net.evil.com', '']) expect(tenantForHost(host), host).toBeNull();
 	});
 
 	it('agent resources per issuer', () => {
@@ -71,10 +67,10 @@ describe('Al Ummah Now hosts are unchanged', () => {
 	});
 
 	it('E2E addresses, the first-party zone, the system-accounts link and the font CDN', () => {
-		expect(E2E_EMAIL_DOMAIN).toBe('e2e.alummahnow.net');
-		expect(E2E_DOMAIN).toBe('@e2e.alummahnow.net');
-		expect(RUN_USER_EMAIL.source).toBe(/^e2e\+\d{1,20}-\d{1,3}-[a-z0-9][a-z0-9-]{0,62}@e2e\.alummahnow\.net$/.source);
-		expect(RUN_USER_EMAIL.test('e2e+1-1-a@e2eXalummahnow.net')).toBe(false);
+		expect(e2eEmailDomain()).toBe('e2e.alummahnow.net');
+		expect(e2eDomain()).toBe('@e2e.alummahnow.net');
+		expect(runUserEmail().source).toBe(/^e2e\+\d{1,20}-\d{1,3}-[a-z0-9][a-z0-9-]{0,62}@e2e\.alummahnow\.net$/.source);
+		expect(runUserEmail().test('e2e+1-1-a@e2eXalummahnow.net')).toBe(false);
 		expect(FIRST_PARTY_WORKER_ZONES).toEqual(['alummahnow.net']);
 		expect(systemAccountsAdminUrl('https://auth.qa.alummahnow.net')).toBe('https://admin.auth.qa.alummahnow.net/users?view=system');
 		expect(systemAccountsAdminUrl('https://auth.example.com')).toBeUndefined();
@@ -89,10 +85,9 @@ describe('Al Ummah Now hosts are unchanged', () => {
 });
 
 describe('code reads the brand', () => {
-	it('platform hosts and tenant hosts follow the brand', () => {
+	it('platform hosts follow the brand', () => {
 		expect(isPlatformHost('www.example.dev', OTHER)).toBe(true);
 		expect(isPlatformHost('www.alummahnow.net', OTHER)).toBe(false);
-		expect([...tenantCustomDomains('https://auth.example.dev', OTHER).keys()]).toEqual(['localhost', '127.0.0.1', 'auth.example.dev', 'auth.qa.example.dev']);
 	});
 
 	it('a brand without the agent services has no agent resources', () => {

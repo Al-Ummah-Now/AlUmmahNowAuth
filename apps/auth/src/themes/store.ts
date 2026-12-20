@@ -4,7 +4,7 @@
  * default; AUTH_THEMES KV holds packages and asset files under their content
  * hash, so a key is written once and never changes (no stale reads).
  */
-import { BUILTIN_IDS, blobBytes, builtinBlob, builtinPackage, builtinStaticPath, isBuiltinFile } from '../../../../packages/ui/src/auth-theme/builtin.ts';
+import { builtinIds, blobBytes, builtinBlob, builtinPackage, builtinStaticPath, isBuiltinFile } from '../../../../packages/ui/src/auth-theme/builtin.ts';
 import { sha256Hex } from '../../../../packages/ui/src/auth-theme/package.ts';
 import type { StoredPackage } from '../../../../packages/ui/src/auth-theme/types.ts';
 import { deletedClause } from '../deletions/store';
@@ -52,7 +52,7 @@ export class ThemeStore {
 	}
 
 	isBuiltin(id: string): boolean {
-		return BUILTIN_IDS.includes(id);
+		return builtinIds().includes(id);
 	}
 
 	async listRows(): Promise<ThemeRow[]> {

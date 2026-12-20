@@ -14,6 +14,7 @@
  *
  * api-videos orchestrates the full deletion (content first, then this call).
  */
+import { isOwnToken } from '../../../../packages/tenancy/src/index.ts';
 import { decodeProtectedHeader, jwtVerify, type JWTPayload } from 'jose';
 import { D1UserAdapter } from '@al-ummah-now/openauth';
 import { D1UserService } from '../services/d1-user-service';
@@ -89,9 +90,9 @@ export async function verifyUserToken(token: string, env: Env): Promise<Verified
 		logger.warn('[account] Token verification failed', { error: String(error) });
 		return unauthorized('The access token is invalid or expired');
 	}
-	// User access tokens only: no M2M (client_credentials) or admin service tokens. Those are signed
+	// This tenant's user access tokens only: no M2M (client_credentials) or admin service tokens. Those are signed
 	// with mode "m2m"; a user token carries client_id too (the app signed in to, RFC 9068, openauth 1.3)
-	if (claims.mode !== 'access' || claims.type !== 'user' || !claims.properties?.id) {
+	if (!isOwnToken(claims) || claims.mode !== 'access' || claims.type !== 'user' || !claims.properties?.id) {
 		return unauthorized('A user access token is required');
 	}
 	// The MCP gateway's /connect check only learns who is signed in: its token is no app's token

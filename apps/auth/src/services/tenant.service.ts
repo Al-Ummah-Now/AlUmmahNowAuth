@@ -13,8 +13,8 @@
  * @module services/tenant.service
  */
 
+import { currentTenantId } from '../../../../packages/tenancy/src/index.ts';
 import type { Tenant, TenantSettings, TenantBranding, TenantAdmin } from '../types/tenant';
-import { DEFAULT_TENANT_ID } from '../types/tenant';
 import { deletedClause } from '../deletions/store';
 import { clearTenantCache } from './tenant-cache';
 
@@ -82,7 +82,7 @@ export class TenantService {
   async getDefaultTenant(): Promise<Tenant> {
     const result = await this.db.prepare(`
       SELECT * FROM tenants WHERE id = ?
-    `).bind(DEFAULT_TENANT_ID).first();
+    `).bind(currentTenantId()).first();
 
     if (!result) {
       throw new Error('Default tenant not found');
@@ -290,7 +290,7 @@ export class TenantService {
    * @throws Error if trying to delete default tenant
    */
   async deleteTenant(id: string): Promise<void> {
-    if (id === DEFAULT_TENANT_ID) {
+    if (id === currentTenantId()) {
       throw new Error('Cannot delete default tenant');
     }
 

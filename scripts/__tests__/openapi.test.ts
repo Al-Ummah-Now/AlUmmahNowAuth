@@ -201,6 +201,14 @@ const LITERALS: Record<string, Record<string, string[]>> = {
 		'/passkeys/register/verify': ops('POST /passkeys/register/verify'),
 		'/passkeys/setup': ops('GET /passkeys/setup'),
 	},
+	'platform/routes.ts': {
+		// ownPath: a return path that starts with two slashes is another site
+		'//': DISPATCH,
+		'/platform/': DISPATCH,
+		'/platform/enter': ops('GET /platform/enter'),
+		'/platform/open': ops('GET /platform/open'),
+		'/platform/ticket': ops('GET /platform/ticket'),
+	},
 	'revocation/install-routes.ts': { '/internal/token-revocations': ops('POST /internal/token-revocations') },
 	'router.ts': {
 		'/': ops('GET /'),
@@ -248,7 +256,7 @@ const LITERALS: Record<string, Record<string, string[]>> = {
 	'utils/request-timing.ts': { '/^\\/(authorize|token|password\\/|code\\/|session\\/|select-account|activate|device)/': DISPATCH },
 	'utils/site-redirects.ts': { '/authorize': DISPATCH },
 	'write-freeze.ts': {
-		'/^\\/(?:authorize|logout|callback)(?:\\/|$)|\\/callback(?:\\/|$)/': DISPATCH,
+		'/^\\/(?:authorize|logout|callback|platform)(?:\\/|$)|\\/callback(?:\\/|$)/': DISPATCH,
 		'/public/maintenance': ops('GET /public/maintenance'),
 		'/test/email/': DISPATCH,
 		'/token/revoke/defer': DISPATCH,

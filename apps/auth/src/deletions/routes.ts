@@ -11,6 +11,7 @@
  * row at once); hideDeleted keeps deleted clients and roles out of OpenAuth's
  * listings and lookups.
  */
+import { currentTenantId } from '../../../../packages/tenancy/src/index.ts';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { requireAdmin } from '../middleware/admin-auth';
 import { getClientIP } from '../rate-limit';
@@ -53,7 +54,7 @@ export function softDeleteRoute(kind: DeletionKind, param: string) {
 		try {
 			const deleted = await softDelete(c.env as Env, kind, c.req.param(param), actorOf(c), {
 				reason: body.reason ?? c.req.query('reason'),
-				tenantId: (c.get('tenantId') as string | undefined) ?? 'default',
+				tenantId: (c.get('tenantId') as string | undefined) ?? currentTenantId(),
 			});
 			return c.json({ success: true, deleted });
 		} catch (error) {

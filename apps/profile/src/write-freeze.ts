@@ -1,9 +1,10 @@
+import { BRAND, perBrand } from '../../../packages/ui/src/brand/index.ts';
 // The migration runner sets this key in the existing APP_CONFIG namespace.
 export const WRITE_FREEZE_KEY = 'maintenance:write-freeze';
-export const writeFreezeMessage = {
-  en: 'Al Ummah Now is undergoing maintenance. You can still browse. Please try again shortly.',
-  ar: 'تجري أعمال صيانة لأمة الآن. يمكنك متابعة التصفح، ويرجى إعادة المحاولة بعد قليل.',
-};
+export const writeFreezeMessage = perBrand(() => ({
+  en: `${BRAND.name.en} is undergoing maintenance. You can still browse. Please try again shortly.`,
+  ar: `تجري أعمال صيانة ${BRAND.nameWithLam.ar}. يمكنك متابعة التصفح، ويرجى إعادة المحاولة بعد قليل.`,
+}));
 
 export interface FreezeConfig {
   get(key: string): Promise<string | null>;

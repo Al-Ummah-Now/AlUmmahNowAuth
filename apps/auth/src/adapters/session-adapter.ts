@@ -8,6 +8,7 @@
  * Note: Uses direct D1 queries - no dependency on BrowserSessionService/AccountSessionService
  */
 
+import { currentTenantId } from '../../../../packages/tenancy/src/index.ts';
 import type {
 	BrowserSession,
 	AccountSession,
@@ -60,6 +61,8 @@ export class D1SessionAdapter implements SessionService {
 	 * Get a browser session by ID and tenant ID
 	 */
 	async getBrowserSession(sessionId: string, tenantId: string): Promise<BrowserSession | null> {
+		// A session belongs to one tenant
+		if (tenantId !== currentTenantId()) return null;
 		// One round trip: this runs on every request with a session cookie
 		const [sessions, accounts] = (await this.db.batch([
 			this.db

@@ -13,6 +13,7 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BRAND, urlHostname, type Brand, type BrandEnv } from '../../packages/ui/src/brand/index.ts';
+import { DEFAULT_TENANT_ID } from '../../packages/tenancy/src/registry.ts';
 import { migrationChecksum, sqlString } from '../release/d1-migrate.ts';
 
 export const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
@@ -42,6 +43,11 @@ export interface BootstrapOptions {
 	extraRoles?: readonly SeedRole[];
 	/** Include localhost callback URLs on Profile and Admin (true for QA/stage, default false for production). */
 	includeLocalRedirects?: boolean;
+	/**
+	 * The tenant this database is for (packages/tenancy). Default: `default`, a deployment of one brand.
+	 * A second tenant of one deployment has its own database, seeded with its own ID.
+	 */
+	tenantId?: string;
 	/** Repository root (defaults to this checkout). */
 	root?: string;
 }
@@ -51,6 +57,9 @@ export const CORE_ROLES: readonly SeedRole[] = [
 	{ id: 'role_admin', name: 'Admin', description: 'Administrative access', isSystemRole: false },
 	{ id: 'role_member', name: 'Member', description: 'Basic member access', isSystemRole: false },
 ];
+
+/** Opens every tenant of the deployment (apps/auth/src/platform): the default tenant only. */
+export const PLATFORM_ADMIN_ROLE: SeedRole = { id: 'role_platform_admin', name: 'Platform Admin', description: 'Can open every brand on the platform', isSystemRole: true };
 
 /** Default OAuth clients every brand needs: Auth Profile and Auth Admin for the chosen environment. */
 export function defaultBrandClients(brand: Brand, env: BrandEnv, includeLocalRedirects = env !== 'production'): SeedClient[] {
@@ -99,7 +108,8 @@ function listSqlFiles(dir: string, pattern: RegExp): string[] {
  *   3. Migration ledger rows (`_openauth_migrations` and `d1_migrations`) so future schema migrations apply cleanly
  */
 export function buildBrandBootstrapSql(options: BootstrapOptions): string {
-	const { brand, env, extraClients = [], extraRoles = [], root = ROOT } = options;
+	const { brand, env, extraClients = [], extraRoles = [], root = ROOT, tenantId = DEFAULT_TENANT_ID } = options;
+	if (!/^[a-z][a-z0-9-]{1,30}$/.test(tenantId)) throw new Error(`"${tenantId}" is not a tenant ID`);
 	const includeLocalRedirects = options.includeLocalRedirects ?? env !== 'production';
 	const issuerUrl = brand.hosts.auth.issuer[env];
 	const issuerHost = urlHostname(issuerUrl);
@@ -112,7 +122,7 @@ export function buildBrandBootstrapSql(options: BootstrapOptions): string {
 	const appFiles = listSqlFiles(appMigrationsDir, /\.sql$/);
 
 	const clients = [...defaultBrandClients(brand, env, includeLocalRedirects), ...extraClients];
-	const roles = [...CORE_ROLES, ...extraRoles];
+	const roles = [...CORE_ROLES, ...(tenantId === DEFAULT_TENANT_ID ? [PLATFORM_ADMIN_ROLE] : []), ...extraRoles];
 
 	const lines: string[] = [
 		`-- White-label Auth D1 bootstrap for brand "${brand.id}" (${env})`,
@@ -120,13 +130,13 @@ export function buildBrandBootstrapSql(options: BootstrapOptions): string {
 		'',
 		schemaSql,
 		'',
-		'-- Default tenant for this brand',
+		'-- The tenant of this brand',
 		`INSERT OR IGNORE INTO tenants (id, domain, name, status, branding, settings, created_at, updated_at)`,
-		`VALUES ('default', ${sqlString(issuerHost)}, ${sqlString(brand.name.en)}, 'active', '{}', '{}', unixepoch() * 1000, unixepoch() * 1000);`,
+		`VALUES (${sqlString(tenantId)}, ${sqlString(issuerHost)}, ${sqlString(brand.name.en)}, 'active', '{}', '{}', unixepoch() * 1000, unixepoch() * 1000);`,
 		'',
 		'-- System user: labels automatic actions (cannot sign in or hold roles)',
 		`INSERT OR IGNORE INTO users (id, tenant_id, email, name, metadata, status, created_at, updated_at)`,
-		`VALUES ('user_system', 'default', 'system@openauth.local', 'System', '{"type":"system","description":"Labels automatic actions; cannot sign in or hold roles"}', 'active', unixepoch() * 1000, unixepoch() * 1000);`,
+		`VALUES ('user_system', ${sqlString(tenantId)}, 'system@openauth.local', 'System', '{"type":"system","description":"Labels automatic actions; cannot sign in or hold roles"}', 'active', unixepoch() * 1000, unixepoch() * 1000);`,
 		'',
 		'-- RBAC roles',
 	];
@@ -134,7 +144,7 @@ export function buildBrandBootstrapSql(options: BootstrapOptions): string {
 	for (const role of roles) {
 		lines.push(
 			`INSERT OR IGNORE INTO rbac_roles (id, name, tenant_id, description, is_system_role, created_at, updated_at)`,
-			`VALUES (${sqlString(role.id)}, ${sqlString(role.name)}, 'default', ${sqlString(role.description)}, ${role.isSystemRole ? 1 : 0}, unixepoch() * 1000, unixepoch() * 1000);`
+			`VALUES (${sqlString(role.id)}, ${sqlString(role.name)}, ${sqlString(tenantId)}, ${sqlString(role.description)}, ${role.isSystemRole ? 1 : 0}, unixepoch() * 1000, unixepoch() * 1000);`
 		);
 	}
 
@@ -142,7 +152,7 @@ export function buildBrandBootstrapSql(options: BootstrapOptions): string {
 	for (const client of clients) {
 		lines.push(
 			`INSERT OR IGNORE INTO oauth_clients (id, tenant_id, name, client_secret_hash, grant_types, scopes, redirect_uris, metadata, enabled, created_at, updated_at)`,
-			`VALUES (${sqlString(client.id)}, 'default', ${sqlString(client.name)}, NULL, ${sqlString(JSON.stringify(client.grantTypes))}, ${sqlString(JSON.stringify(client.scopes))}, ${sqlString(JSON.stringify(client.redirectUris))}, ${sqlString(JSON.stringify(client.metadata ?? {}))}, 1, unixepoch() * 1000, unixepoch() * 1000);`
+			`VALUES (${sqlString(client.id)}, ${sqlString(tenantId)}, ${sqlString(client.name)}, NULL, ${sqlString(JSON.stringify(client.grantTypes))}, ${sqlString(JSON.stringify(client.scopes))}, ${sqlString(JSON.stringify(client.redirectUris))}, ${sqlString(JSON.stringify(client.metadata ?? {}))}, 1, unixepoch() * 1000, unixepoch() * 1000);`
 		);
 	}
 
@@ -174,12 +184,14 @@ const isMain = process.argv[1] && resolve(process.argv[1]) === resolve(fileURLTo
 if (isMain) {
 	const envArg = process.argv[process.argv.indexOf('--env') + 1];
 	if (envArg !== 'production' && envArg !== 'stage' && envArg !== 'qa') {
-		process.stderr.write('usage: d1-bootstrap.ts --env production|stage|qa [--brand path/to/brand.json] [--out path/to/bootstrap.sql]\n');
+		process.stderr.write('usage: d1-bootstrap.ts --env production|stage|qa [--tenant id] [--brand path/to/brand.json] [--out path/to/bootstrap.sql]\n');
 		process.exit(2);
 	}
 	const brandIdx = process.argv.indexOf('--brand');
 	const brand: Brand = brandIdx !== -1 && process.argv[brandIdx + 1] ? (JSON.parse(readFileSync(process.argv[brandIdx + 1], 'utf8')) as Brand) : BRAND;
-	const sql = buildBrandBootstrapSql({ brand, env: envArg });
+	const tenantIdx = process.argv.indexOf('--tenant');
+	const tenantId = tenantIdx !== -1 ? process.argv[tenantIdx + 1] : undefined;
+	const sql = buildBrandBootstrapSql({ brand, env: envArg, tenantId });
 	const outIdx = process.argv.indexOf('--out');
 	if (outIdx !== -1 && process.argv[outIdx + 1]) {
 		writeFileSync(process.argv[outIdx + 1], sql);

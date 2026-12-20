@@ -12,6 +12,8 @@ export default defineConfig({
         // Use in-memory D1 database for test isolation
         // Each test file gets a fresh database via test-setup.ts
         d1Persist: false,
+        // A made-up second tenant's own database (tenants.test.ts), beside the ones in wrangler.json
+        d1Databases: { AUTH_DB__TESTBRAND: "testbrand" },
         // Many tests sign the same users in from one address; the real limits
         // (wrangler.json) would turn them into 429s. password-bruteforce.test.ts and
         // rate-limit-bindings.test.ts test the limiter behaviour with their own bindings.

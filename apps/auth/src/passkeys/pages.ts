@@ -19,6 +19,7 @@
  * from `?lang=`, Light/Dark from the theme. No browser dialogs: every message
  * is in the page. Browsers without WebAuthn skip the card automatically.
  */
+import { BRAND, perBrand } from '../../../../packages/ui/src/brand/index.ts';
 import { formatDate as formatShared, formatNumber } from '../../../../packages/ui/src/format.ts';
 import { CODE_TTL_SECONDS } from '../security/password-attempts';
 import { MAX_PASSKEYS } from './store';
@@ -32,7 +33,7 @@ export type PageLocale = 'en' | 'ar';
 const CODE_LENGTH = 6;
 const CODE_MINUTES = CODE_TTL_SECONDS / 60;
 
-const COPY = {
+const COPY = perBrand(() => ({
 	en: {
 		cardTitle: 'Sign in faster next time',
 		cardText: 'Sign in without a password, using a passkey saved on this device, in your password manager, on your phone or on a security key.',
@@ -71,7 +72,7 @@ const COPY = {
 		unsupported: "This browser can’t save passkeys. Try another browser or device.",
 		failed: "We couldn’t add the passkey. Nothing changed on your account. Check that this device has a screen lock or a password manager turned on, then try\u00a0again.",
 		cancelled: "The passkey wasn’t saved because the request was closed or timed out. Press “Add a passkey” to try\u00a0again.",
-		network: "We couldn’t reach Al Ummah Now. Check your connection, then try\u00a0again.",
+		network: `We couldn’t reach ${BRAND.name.en}. Check your connection, then try\u00a0again.`,
 		expired: "That took too long, so the passkey wasn’t saved. Press “Add a passkey” to try\u00a0again.",
 		exists: 'This device already has a passkey for your account.',
 		limit: `You already have ${formatNumber(MAX_PASSKEYS, 'en')} passkeys. Remove one in your account first.`,
@@ -123,7 +124,7 @@ const COPY = {
 		unsupported: 'لا يستطيع هذا المتصفح حفظ مفاتيح المرور. جرّب متصفحًا أو جهازًا آخر.',
 		failed: 'تعذّرت إضافة مفتاح المرور، ولم يتغيّر شيء في حسابك. تأكّد أن لهذا الجهاز قفل شاشة أو أن مدير كلمات المرور مفعّل، ثم حاول مرة\u00a0أخرى.',
 		cancelled: 'لم يُحفَظ مفتاح المرور لأن الطلب أُغلق أو انتهت مهلته. اضغط «إضافة مفتاح مرور» للمحاولة مرة\u00a0أخرى.',
-		network: 'تعذّر الاتصال بالأمة الآن. تحقّق من اتصالك ثم حاول مرة\u00a0أخرى.',
+		network: `تعذّر الاتصال ب${BRAND.name.ar}. تحقّق من اتصالك ثم حاول مرة\u00a0أخرى.`,
 		expired: 'استغرق الأمر وقتًا طويلًا، فلم يُحفَظ مفتاح المرور. اضغط «إضافة مفتاح مرور» للمحاولة مرة\u00a0أخرى.',
 		exists: 'لهذا الجهاز مفتاح مرور لحسابك بالفعل.',
 		limit: `لديك ${formatNumber(MAX_PASSKEYS, 'ar')} مفاتيح مرور بالفعل. أزل واحدًا من حسابك أولًا.`,
@@ -137,7 +138,7 @@ const COPY = {
 		ticketInvalid: 'انتهت صلاحية رابط الإعداد هذا أو استُخدم من قبل. اطلب رابطًا جديدًا من أحد المشرفين.',
 		ticketOtherAccount: 'رابط الإعداد هذا لحساب آخر. سجّل الدخول بالحساب الذي أُرسل إليه.',
 	},
-} as const;
+} as const));
 
 export function copyFor(locale: PageLocale) {
 	return COPY[locale];

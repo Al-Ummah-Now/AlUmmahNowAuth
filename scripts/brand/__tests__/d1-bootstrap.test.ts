@@ -74,7 +74,7 @@ describe('buildBrandBootstrapSql', () => {
 			}
 
 			const roles = db.prepare('SELECT id, name FROM rbac_roles ORDER BY id').all() as { id: string; name: string }[];
-			expect(roles.map((r) => r.id)).toEqual(['role_admin', 'role_member', 'role_super_admin']);
+			expect(roles.map((r) => r.id)).toEqual(['role_admin', 'role_member', 'role_platform_admin', 'role_super_admin']);
 
 			const systemUser = db.prepare('SELECT id, email FROM users WHERE id = ?').get('user_system') as { id: string; email: string } | undefined;
 			expect(systemUser).toEqual({ id: 'user_system', email: 'system@openauth.local' });
@@ -98,5 +98,19 @@ describe('buildBrandBootstrapSql', () => {
 		} finally {
 			db.close();
 		}
+	});
+
+	it('seeds a second tenant under its own ID, without the platform admin role', () => {
+		const db = new DatabaseSync(':memory:');
+		try {
+			db.exec(buildBrandBootstrapSql({ brand: HAMZA_LABS_QA_BRAND, env: 'qa', tenantId: 'hamzalabs' }));
+			const tenantsOf = (table: string) => (db.prepare(`SELECT DISTINCT tenant_id AS t FROM ${table}`).all() as { t: string }[]).map((r) => r.t);
+			expect((db.prepare('SELECT id FROM tenants').all() as { id: string }[]).map((r) => r.id)).toEqual(['hamzalabs']);
+			for (const table of ['users', 'rbac_roles', 'oauth_clients']) expect(tenantsOf(table), table).toEqual(['hamzalabs']);
+			expect(db.prepare("SELECT id FROM rbac_roles WHERE id = 'role_platform_admin'").get()).toBeUndefined();
+		} finally {
+			db.close();
+		}
+		expect(() => buildBrandBootstrapSql({ brand: HAMZA_LABS_QA_BRAND, env: 'qa', tenantId: "x'; DROP" })).toThrow('not a tenant ID');
 	});
 });

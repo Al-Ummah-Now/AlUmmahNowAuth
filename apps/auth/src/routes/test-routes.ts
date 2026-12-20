@@ -12,6 +12,7 @@
  * - GET /test/system-accounts - the system accounts and every role row they hold (must be none)
  */
 
+import { currentTenantId } from '../../../../packages/tenancy/src/index.ts';
 import { logger } from '../logger';
 import { isAuthorizedTestRequest, sinkKey } from '../utils/e2e-sink';
 import { routeRunUsers, type RunUserRoutesEnv } from './test-run-users';
@@ -130,10 +131,10 @@ export async function handleTestPromotePost(
 		// Note: OpenAuth seeds role_admin (not role_admin_default) in 002_seed.sql
 		await env.AUTH_DB.prepare(
 			`INSERT INTO rbac_user_roles (user_id, role_id, tenant_id, assigned_at, assigned_by)
-       VALUES (?, 'role_admin', 'default', ?, 'system')
+       VALUES (?, 'role_admin', ?, ?, 'system')
        ON CONFLICT(user_id, role_id, tenant_id) DO UPDATE SET assigned_by = 'system'`
 		)
-			.bind(user.id, Date.now())
+			.bind(user.id, currentTenantId(), Date.now())
 			.run();
 
 		logger.info('User promoted to admin (E2E test)', { userId: user.id, email: user.email });

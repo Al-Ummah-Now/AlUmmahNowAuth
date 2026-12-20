@@ -13,6 +13,7 @@
  *
  * Auth's account purge removes the record with the account (apps/auth/src/deletions/kinds.ts).
  */
+import { perTenant } from "../../../packages/tenancy/src/index.ts";
 
 /** What the Videos erase reported it could not remove. "channel": a channel it could not read; staff finish it. */
 export type Leftover = "channel" | "other";
@@ -192,10 +193,11 @@ export async function takeDoneProof(db: D1Database, nonce: string, nowMs = Date.
  */
 export const ACCOUNT_DELETION_SETTING = "account_deletion";
 const SWITCH_CACHE_MS = 30_000;
-let switchCache: { at: number; on: boolean } | null = null;
+const switchCache = perTenant(() => ({ current: null as { at: number; on: boolean } | null }));
 
 export async function accountDeletionOn(db: D1Database, nowMs = Date.now()): Promise<boolean> {
-  if (switchCache && nowMs - switchCache.at >= 0 && nowMs - switchCache.at < SWITCH_CACHE_MS) return switchCache.on;
+  const cached = switchCache().current;
+  if (cached && nowMs - cached.at >= 0 && nowMs - cached.at < SWITCH_CACHE_MS) return cached.on;
   let on: boolean;
   try {
     const row = await db.prepare(`SELECT value FROM auth_settings WHERE key = ?1`).bind(ACCOUNT_DELETION_SETTING).first<{ value: string }>();
@@ -203,13 +205,13 @@ export async function accountDeletionOn(db: D1Database, nowMs = Date.now()): Pro
   } catch (error) {
     // Unreadable: the last answer, else off. Nothing is deleted while the switch cannot be read
     console.error("Account deletion switch could not be read", error instanceof Error ? error.message : String(error));
-    return switchCache?.on ?? false;
+    return cached?.on ?? false;
   }
-  switchCache = { at: nowMs, on };
+  switchCache().current = { at: nowMs, on };
   return on;
 }
 
 /** Tests only. */
 export function clearAccountDeletionSwitchCache(): void {
-  switchCache = null;
+  switchCache.clear();
 }

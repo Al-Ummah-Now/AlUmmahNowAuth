@@ -1,4 +1,5 @@
 // Server-side authentication utilities for admin app
+import { isOwnAccessToken } from '../../../../packages/tenancy/src/index.ts';
 import { logger } from "./logger.server";
 import { loginPath, type LoginPrompt } from "./sign-in";
 import { getAppUrl } from "./config";
@@ -167,6 +168,12 @@ export async function requireAuth(
         logger.error('Token verification failed - no subject', {
           userId: sessionData.user.id
         });
+        throw redirectToLogin(request);
+      }
+
+      // Another tenant's token is nobody's here (packages/tenancy)
+      if (!isOwnAccessToken(fresh.tokens.access)) {
+        logger.error('Access token is not for this tenant', { userId: sessionData.user.id });
         throw redirectToLogin(request);
       }
 

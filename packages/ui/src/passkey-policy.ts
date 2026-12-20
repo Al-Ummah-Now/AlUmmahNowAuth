@@ -8,10 +8,10 @@
  * while staff enforcement is on.
  */
 
-import { BRAND, type Brand } from './brand/index.ts';
+import { BRAND, perBrand, type Brand } from './brand/index.ts';
 
 /** Normalised staff role names (lower-case, spaces → `_`), from the brand. */
-export const STAFF_ROLES: readonly string[] = BRAND.roles.staff;
+export const STAFF_ROLES: readonly string[] = perBrand(() => BRAND.roles.staff, 'array');
 
 /** Step-up window for high-risk admin actions (AD5): 15 minutes. */
 export const STEP_UP_MAX_AGE_SECONDS = 900;

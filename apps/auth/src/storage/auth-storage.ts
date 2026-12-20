@@ -4,6 +4,7 @@
  * strongly consistent (codes, refresh tokens, device flow, keys, counters).
  * `scope` lets the issuer cache imported keys across requests in an isolate.
  */
+import { currentTenantId, DEFAULT_TENANT_ID } from '../../../../packages/tenancy/src/index.ts';
 import type { StorageAdapter } from '@al-ummah-now/openauth/storage/storage';
 import { CloudflarePatchedStorage } from './cloudflare-patched';
 import { D1AtomicStorage } from './d1-atomic';
@@ -16,7 +17,8 @@ export function authStorage(
 	return CloudflarePatchedStorage({
 		namespace: env.AUTH_STORAGE,
 		atomic: D1AtomicStorage(env.AUTH_DB),
-		scope: 'AUTH_STORAGE',
+		// The issuer keeps imported signing keys for a scope: each tenant has its own keys, so its own scope
+		scope: currentTenantId() === DEFAULT_TENANT_ID ? 'AUTH_STORAGE' : `AUTH_STORAGE:${currentTenantId()}`,
 		...(options.waitUntil ? { waitUntil: options.waitUntil, deferWrite: isSubjectRecord } : {}),
 		// The subject of an email never changes: skip the KV write when it is already there
 		skipUnchanged: isSubjectRecord,

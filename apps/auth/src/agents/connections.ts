@@ -11,6 +11,7 @@
  * person up to now is refused, the MCP gateway's exchange included. The stored consents go too, so
  * the next sign-in from that app asks again. Every query uses the consents' primary key.
  */
+import { perTenant } from '../../../../packages/tenancy/src/index.ts';
 import { getAuditEmitter } from '../audit-emitter';
 import { AuditEventSeverity, AuditEventType, createAuditEvent } from '../audit-events';
 import { getClientIP } from '../rate-limit';
@@ -102,7 +103,7 @@ export async function forgetConsents(db: D1Database, userId: string, clientId: s
 }
 
 /** This isolate's last writes, so a busy agent doesn't touch D1 on every call. */
-const recentlyMarked = new Map<string, number>();
+const marked = perTenant(() => new Map<string, number>());
 
 /**
  * Notes that an app used the person's access (a refresh, or the MCP gateway's exchange). Writes at
@@ -110,6 +111,7 @@ const recentlyMarked = new Map<string, number>();
  */
 export async function markConnectionUsed(db: D1Database | undefined, userId: string | undefined, clientId: string | undefined, now = Date.now()): Promise<void> {
 	if (!db || !userId || !clientId) return;
+	const recentlyMarked = marked();
 	const key = `${userId}\u0000${clientId}`;
 	const last = recentlyMarked.get(key);
 	if (last !== undefined && now - last < LAST_USED_EVERY_MS) return;
@@ -131,7 +133,7 @@ export async function markConnectionUsed(db: D1Database | undefined, userId: str
 
 /** Only for tests: forget this isolate's write memo. */
 export function resetConnectionUseMemo(): void {
-	recentlyMarked.clear();
+	marked.clear();
 }
 
 /** Marks a refresh by an agent client as a use; other clients have no consents to update. */

@@ -1,3 +1,4 @@
+import { perTenant } from '../../../../packages/tenancy/src/index.ts';
 import type { Tenant } from '@al-ummah-now/openauth/contracts/types';
 
 /**
@@ -9,9 +10,10 @@ import type { Tenant } from '@al-ummah-now/openauth/contracts/types';
 const TENANT_TTL_MS = 60_000;
 /** How old a cached tenant may be when D1 fails to answer. */
 const TENANT_STALE_MS = 60 * 60_000;
-const tenantCache = new Map<string, { at: number; tenant: Tenant | null }>();
+const cache = perTenant(() => new Map<string, { at: number; tenant: Tenant | null }>());
 
 export async function cachedTenant(key: string, load: () => Promise<Tenant | null>): Promise<Tenant | null> {
+	const tenantCache = cache();
 	const hit = tenantCache.get(key);
 	if (hit && Date.now() - hit.at < TENANT_TTL_MS) return hit.tenant;
 	let tenant: Tenant | null;
@@ -29,5 +31,5 @@ export async function cachedTenant(key: string, load: () => Promise<Tenant | nul
 
 /** Forget every cached tenant (after a change, and in tests). */
 export function clearTenantCache(): void {
-	tenantCache.clear();
+	cache.clear();
 }

@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import { codePurposeOf, renderVerificationCodeEmail } from '../email-templates';
 import { BUILT_IN_COPY, fillPlaceholders, inviteChannels, inviteVideo, parseInviteCopy, renderInviteEmail } from '../invites/email';
-import { EMAIL_LOGO_URL, escapeHtml, renderEmail, type RenderedEmailParts } from '../email/layout';
+import { emailLogoUrl, escapeHtml, renderEmail, type RenderedEmailParts } from '../email/layout';
 
 const ARABIC = /[؀-ۿ]/;
 /** The text a reader sees: skips <head>, comments and the hidden preheader, drops tags, decodes entities. */
@@ -42,7 +42,7 @@ function expectWellFormed(email: RenderedEmailParts, locale: 'en' | 'ar') {
 	expect(html).toContain('<meta name="color-scheme" content="light dark">');
 	expect(html).toContain('@media (prefers-color-scheme:dark)');
 	expect(html).toContain('max-width:600px');
-	expect(html).toContain(`src="${EMAIL_LOGO_URL}"`);
+	expect(html).toContain(`src="${emailLogoUrl()}"`);
 	expect(html).toContain(`<title>${escapeHtml(subject)}</title>`);
 	// One language: an English email has no Arabic, an Arabic one is in Arabic
 	if (locale === 'en') {

@@ -3,7 +3,7 @@
  * that ask for it. Computed for each token, at sign-in and at each refresh, so a birthday reaches every app within one
  * token's life with no job. Never in `/userinfo`, ID tokens, webhooks or another client's token; stored nowhere.
  */
-import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
+import { BRAND, perBrand } from '../../../../packages/ui/src/brand/index.ts';
 import { logger } from '../logger';
 import { bandOf, parseBirthDate, type AgeBand } from './date';
 import { birthDateOn } from './setting';
@@ -12,7 +12,7 @@ import { readBirthDate, type BirthDateEnv } from './store';
 export const AGE_BAND_CLAIM = 'age_band';
 
 /** Clients whose tokens may include `age_band` (BRAND.clients.ageBand). */
-export const AGE_BAND_CLIENTS: ReadonlySet<string> = new Set(BRAND.clients.ageBand);
+export const AGE_BAND_CLIENTS: ReadonlySet<string> = perBrand(() => new Set(BRAND.clients.ageBand), 'set');
 
 /** Extra access-token claims for one token. No date, no age, or an unreadable one: no claim (the API then asks for the date). */
 export async function ageBandClaims(env: BirthDateEnv, token: { type: string; clientID: string; properties?: unknown }, now = Date.now()): Promise<{ age_band: AgeBand } | undefined> {

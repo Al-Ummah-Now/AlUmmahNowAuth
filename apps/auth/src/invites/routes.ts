@@ -20,6 +20,7 @@
  *
  * Every change is audit-logged; tokens and their hashes never are.
  */
+import { currentTenantId } from '../../../../packages/tenancy/src/index.ts';
 import { INVITE_CLIENT_SCOPE } from '../../../../packages/auth-contract/client-scopes';
 import { createClientAuthMiddleware, type OAuthClient } from '../middleware/clientAuth';
 import { withinRateLimit, RATE_LIMIT_PERIOD_SECONDS, getClientIP } from '../rate-limit';
@@ -45,7 +46,6 @@ import { getAuditEmitter } from '../audit-emitter';
 import type { Theme } from '@al-ummah-now/openauth/ui/theme';
 import { BRAND, type Brand } from '../../../../packages/ui/src/brand/index.ts';
 
-const INVITE_FROM = BRAND.email.from;
 const JSON_HEADERS = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };
 
 function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
@@ -144,7 +144,7 @@ export async function deliverInvite(
 		if (opts.purpose === 'sign-in') {
 			// The sign-in page's "Email me a sign-in link": its own short email, never the invite wording
 			const email = renderSignInLinkEmail({ email: invite.email, link, expiresAt: invite.expiresAt, locale: invite.locale });
-			const result = await SendEmail({ apiKey, from: INVITE_FROM, to: invite.email, subject: email.subject, html: email.html, text: email.text });
+			const result = await SendEmail({ apiKey, from: BRAND.email.from, to: invite.email, subject: email.subject, html: email.html, text: email.text });
 			return result.success ? { sent: true, via: 'email' } : { sent: false, via: 'none', error: 'send_failed' };
 		}
 		const parsed = parseInviteCopy(opts.emailCopy, invite.locale);
@@ -159,7 +159,7 @@ export async function deliverInvite(
 			channels: inviteChannels(invite.details),
 			video: inviteVideo('video' in opts ? opts.video : invite.details?.video),
 		}, 'copy' in parsed ? parsed.copy : undefined);
-		const result = await SendEmail({ apiKey, from: INVITE_FROM, to: invite.email, subject: email.subject, html: email.html, text: email.text });
+		const result = await SendEmail({ apiKey, from: BRAND.email.from, to: invite.email, subject: email.subject, html: email.html, text: email.text });
 		if (!result.success) return { sent: false, via: 'none', error: 'send_failed' };
 		return { sent: true, via: 'email' };
 	} catch (error) {
@@ -192,7 +192,7 @@ export async function routeInviteProvisioning(request: Request, env: Env, ctx: E
 		return tooMany();
 	}
 
-	const service = new InviteService(env.AUTH_DB, { events: env, tenantId: client.tenant_id || 'default', defaultTtlDays: Number(env.INVITE_TTL_DAYS) || undefined });
+	const service = new InviteService(env.AUTH_DB, { events: env, tenantId: currentTenantId(), defaultTtlDays: Number(env.INVITE_TTL_DAYS) || undefined });
 	const body = writes ? await readJson(request) : {};
 	const by = (body.actor && typeof body.actor === 'object' ? body.actor : {}) as Record<string, unknown>;
 	const actor: InviteActor = { userId: str(by.id) || `client:${client.id}`, email: str(by.email) || '', clientId: client.id };

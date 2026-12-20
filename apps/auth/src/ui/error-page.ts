@@ -11,12 +11,12 @@ import { html, raw } from 'hono/html';
 import { brandedLayout } from './branded-layout';
 import { compileBuiltin } from '../../../../packages/ui/src/auth-theme/builtin.ts';
 import { openauthThemeFor } from '../../../../packages/ui/src/auth-theme/compile.ts';
-import { BUILTIN_DEFAULT_THEME } from '../../../../packages/ui/src/auth-theme/resolve.ts';
+import { builtinDefaultTheme } from '../../../../packages/ui/src/auth-theme/resolve.ts';
 import { formatNumber } from '../../../../packages/ui/src/format.ts';
 import { signInFavicon } from '../themes/favicon.ts';
 import { ERROR_PAGE_CSS } from './error-page-css.vendored.ts';
 import { finishThemedResponse, signInHeaderFor } from '../themes/pages.ts';
-import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
+import { BRAND, perBrand } from '../../../../packages/ui/src/brand/index.ts';
 
 type ErrorLocale = 'en' | 'ar';
 export type AuthErrorKind = 'notFound' | 'server' | 'unavailable';
@@ -32,7 +32,7 @@ export function errorPageLocale(request?: Request): ErrorLocale {
 }
 
 /** The family's words (a copy of the monorepo's ERROR_SCREEN_STRINGS; keep them in step). */
-export const ERROR_COPY: Record<ErrorLocale, { kinds: Record<AuthErrorKind, { title: string; body: string }>; tryAgain: string; goHome: string; goBack: string; reference: string; referenceHint: string; copy: string; copied: string; needHelp: string; contactUs: string; errorCode: string; pageTitle: string }> = {
+export const ERROR_COPY: Record<ErrorLocale, { kinds: Record<AuthErrorKind, { title: string; body: string }>; tryAgain: string; goHome: string; goBack: string; reference: string; referenceHint: string; copy: string; copied: string; needHelp: string; contactUs: string; errorCode: string; pageTitle: string }> = perBrand(() => ({
 	en: {
 		kinds: {
 			notFound: { title: 'Page not found', body: 'We couldn’t find this page. The link may be wrong, or the page may have moved.' },
@@ -49,7 +49,7 @@ export const ERROR_COPY: Record<ErrorLocale, { kinds: Record<AuthErrorKind, { ti
 		needHelp: 'Still stuck?',
 		contactUs: 'Contact us',
 		errorCode: 'Error {code}',
-		pageTitle: '{title} | Al Ummah Now',
+		pageTitle: `{title} | ${BRAND.name.en}`,
 	},
 	ar: {
 		kinds: {
@@ -67,9 +67,9 @@ export const ERROR_COPY: Record<ErrorLocale, { kinds: Record<AuthErrorKind, { ti
 		needHelp: 'ما زلت تواجه المشكلة؟',
 		contactUs: 'تواصل معنا',
 		errorCode: 'خطأ {code}',
-		pageTitle: '{title} | الأمة الآن',
+		pageTitle: `{title} | ${BRAND.name.ar}`,
 	},
-};
+}));
 
 const escapeText = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 /**
@@ -154,7 +154,7 @@ async function renderFamilyPage(o: RenderOptions): Promise<Response> {
 	const lost = o.kind === 'notFound';
 	const url = new URL(o.request?.url ?? `${BRAND.hosts.auth.issuer.production}/`);
 	const header = signInHeaderFor(url, locale, o.env ?? {});
-	const compiled = compileBuiltin(BUILTIN_DEFAULT_THEME, url.origin)!;
+	const compiled = compileBuiltin(builtinDefaultTheme(), url.origin)!;
 	// 500/503: Home page + Try again (the page that failed, else this page); 404: Go back + Home page
 	const retry = lost ? null : (sameOriginPath(o.retryUrl, url.origin) ?? localPath(url.pathname, url.search));
 	// hono/html escapes every interpolated value; raw() only for our own constants

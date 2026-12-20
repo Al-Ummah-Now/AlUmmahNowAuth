@@ -1,3 +1,4 @@
+import { currentTenantId } from '../../../../packages/tenancy/src/index.ts';
 import { logger } from '../logger';
 
 /**
@@ -12,10 +13,10 @@ async function getUserRoles(db: D1Database, userId: string): Promise<string[]> {
     SELECT r.name
     FROM rbac_user_roles ur
     JOIN rbac_roles r ON ur.role_id = r.id
-    WHERE ur.user_id = ?
+    WHERE ur.user_id = ? AND ur.tenant_id = ?
       AND (ur.expires_at IS NULL OR ur.expires_at > unixepoch() * 1000)
     ORDER BY r.name
-  `).bind(userId).all<{ name: string }>();
+  `).bind(userId, currentTenantId()).all<{ name: string }>();
 
   return rolesResult.results?.map(r => r.name) || [];
 }
@@ -31,7 +32,7 @@ async function getUserRoles(db: D1Database, userId: string): Promise<string[]> {
  * default 'member' role and password_reset_required is set to FALSE.
  *
  * @param db - D1 database instance
- * @param tenantId - The tenant ID (typically 'default')
+ * @param tenantId - The tenant ID (the request's)
  * @param email - The user's email address
  * @param returnIsNew - Whether to include the isNew flag in the response
  * @returns User object with id, roles, and optionally isNew flag

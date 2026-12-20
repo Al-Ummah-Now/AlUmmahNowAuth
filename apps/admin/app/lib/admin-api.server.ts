@@ -5,6 +5,7 @@
  * auth service using M2M (Machine-to-Machine) authentication via client_credentials grant.
  */
 
+import { perTenant } from '../../../../packages/tenancy/src/index.ts';
 import { getAuthServerUrl } from './config';
 
 // ============================================================================
@@ -103,7 +104,7 @@ interface TokenCache {
 
 // In-memory token cache (per-isolate in Workers)
 // For production, consider using KV or Durable Objects for cross-isolate caching
-let tokenCache: TokenCache | null = null;
+const tokenCache = perTenant(() => ({ current: null as TokenCache | null }));
 
 /**
  * Get M2M access token, using cache if valid
@@ -113,8 +114,9 @@ async function getAccessToken(
   request?: Request
 ): Promise<string> {
   // Check cache
-  if (tokenCache && Date.now() < tokenCache.expiresAt) {
-    return tokenCache.accessToken;
+  const cached = tokenCache().current;
+  if (cached && Date.now() < cached.expiresAt) {
+    return cached.accessToken;
   }
 
   const authServerUrl = getAuthServerUrl(request, env);
@@ -157,7 +159,7 @@ async function getAccessToken(
   };
 
   // Cache with 60 second buffer before expiry
-  tokenCache = {
+  tokenCache().current = {
     accessToken: data.access_token,
     expiresAt: Date.now() + (data.expires_in - 60) * 1000,
   };
@@ -169,7 +171,7 @@ async function getAccessToken(
  * Clear the token cache (call on auth errors)
  */
 export function clearTokenCache(): void {
-  tokenCache = null;
+  tokenCache().current = null;
 }
 
 // ============================================================================

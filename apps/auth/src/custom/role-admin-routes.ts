@@ -10,6 +10,7 @@
  * permissions to grant). Removing a user from a role is the existing
  * DELETE /admin/users/:userId/roles/:roleId (it signs the user out and is audited).
  */
+import { currentTenantId } from '../../../../packages/tenancy/src/index.ts';
 import { Hono } from 'hono';
 import { SYSTEM_USER_IDS_SQL } from '../security/system-accounts';
 
@@ -40,7 +41,7 @@ export function roleAdminRoutes(db: D1Database) {
 
 	app.get('/roles/:roleId/users', async (c) => {
 		const roleId = c.req.param('roleId');
-		const tenantId = c.get('tenantId') || 'default';
+		const tenantId = c.get('tenantId') || currentTenantId();
 		const rows = await db
 			.prepare(ROLE_USERS_SQL)
 			.bind(roleId, tenantId)

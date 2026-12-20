@@ -48,9 +48,11 @@ import { routeInvitePage, routeInviteProvisioning } from './invites/routes';
 import { routeSignInLink, SIGN_IN_LINK_PATH, SIGN_IN_METHOD_PATH } from './sign-in-link/routes';
 import { openauthThemeFor } from '../../../packages/ui/src/auth-theme/compile.ts';
 import { compileBuiltin } from '../../../packages/ui/src/auth-theme/builtin.ts';
-import { BUILTIN_DEFAULT_THEME } from '../../../packages/ui/src/auth-theme/resolve.ts';
+import { builtinDefaultTheme } from '../../../packages/ui/src/auth-theme/resolve.ts';
 import { decorateHtml } from '../../../packages/ui/src/auth-theme/decorate.ts';
 import { signInHeaderFor } from './themes/pages';
+import type { PlatformDesk } from './platform/desk';
+import { PLATFORM_PATH, routePlatform } from './platform/routes';
 
 const methodNotAllowed = (allow: string) =>
 	new Response(JSON.stringify({ error: 'method_not_allowed' }), { status: 405, headers: { Allow: allow, 'Content-Type': 'application/json' } });
@@ -75,6 +77,8 @@ export interface RouterContext {
 	rbacApp: Hono;
 	// Services
 	adminEnterpriseRoutes: AdminEnterpriseRoutes;
+	/** Asks the default tenant who is a platform admin (platform/desk.ts) */
+	platform: PlatformDesk;
 }
 
 /**
@@ -542,7 +546,7 @@ async function enforceAdmin(rctx: RouterContext): Promise<Response | null> {
 
 /** The passkey pages use Auth's default sign-in theme, like the invite page. */
 function passkeyPageTheme(url: URL) {
-	return openauthThemeFor(compileBuiltin(BUILTIN_DEFAULT_THEME, url.origin)!);
+	return openauthThemeFor(compileBuiltin(builtinDefaultTheme(), url.origin)!);
 }
 
 /** Self-service account endpoints. Their headers are set around every answer (utils/account-answers.ts, index.ts). */
@@ -606,7 +610,7 @@ export async function withSignInChrome(response: Response, url: URL, env: { ENVI
 	// A page that answers a POST names its GET twin (sign-in-link/routes.ts): the language switch goes there
 	const self = response.headers.get('Content-Location');
 	const pageUrl = self?.startsWith('/') && !self.startsWith('//') ? new URL(self, url.origin) : url;
-	const compiled = compileBuiltin(BUILTIN_DEFAULT_THEME, url.origin)!;
+	const compiled = compileBuiltin(builtinDefaultTheme(), url.origin)!;
 	return rebuilt(decorateHtml(html, compiled, { page: 'other', street: true, header: signInHeaderFor(pageUrl, lang, env) }));
 }
 
@@ -726,12 +730,18 @@ export async function routeRequest(rctx: RouterContext): Promise<RouteResult> {
 	}
 	// An account with no password or passkey: the sign-in page's check and "Email me a sign-in link"
 	if (pathname === SIGN_IN_METHOD_PATH || pathname === SIGN_IN_LINK_PATH) {
-		const theme = openauthThemeFor(compileBuiltin(BUILTIN_DEFAULT_THEME, url.origin)!);
+		const theme = openauthThemeFor(compileBuiltin(builtinDefaultTheme(), url.origin)!);
 		const response = await routeSignInLink(request, rctx.env, rctx.ctx, rctx.requestId, theme);
 		return response ? addSecurityHeaders(await withSignInChrome(response, url, rctx.env), rctx.isProduction) : null;
 	}
+	// A platform admin opens another tenant (platform/routes.ts)
+	if (pathname.startsWith(PLATFORM_PATH)) {
+		const theme = openauthThemeFor(compileBuiltin(builtinDefaultTheme(), url.origin)!);
+		const response = await routePlatform(request, rctx.env, rctx.ctx, rctx.requestId, rctx.platform, theme);
+		return addSecurityHeaders(await withSignInChrome(response, url, rctx.env), rctx.isProduction);
+	}
 	if (pathname.startsWith('/invite/')) {
-		const theme = openauthThemeFor(compileBuiltin(BUILTIN_DEFAULT_THEME, url.origin)!);
+		const theme = openauthThemeFor(compileBuiltin(builtinDefaultTheme(), url.origin)!);
 		const response = await routeInvitePage(request, rctx.env, rctx.ctx, rctx.requestId, theme);
 		return response ? addSecurityHeaders(await withSignInChrome(response, url, rctx.env), rctx.isProduction) : null;
 	}

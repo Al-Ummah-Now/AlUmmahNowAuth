@@ -7,7 +7,7 @@ import { NAV_CSS } from '../../../packages/ui/src/nav/aun-nav.generated.ts';
 import { NAV_FONTS_CSS } from '../../../packages/ui/src/nav/aun-nav-fonts.generated.ts';
 import { compileBuiltin } from '../../../packages/ui/src/auth-theme/builtin.ts';
 import { streetHeadTags, streetOn, streetVariantAttr } from '../../../packages/ui/src/fanous-street/index.ts';
-import { BUILTIN_DEFAULT_THEME } from '../../../packages/ui/src/auth-theme/resolve.ts';
+import { builtinDefaultTheme } from '../../../packages/ui/src/auth-theme/resolve.ts';
 import { iconLinks } from '../../../packages/ui/src/app-icons/serve.ts';
 import { FIT_TO_VIEWPORT_ES5 } from '../../../packages/ui/src/nav/menu-fit-es5.ts';
 import { APP_NAMES, langHref, PAGE_HEADER_CSS, sameSitePath, PAGE_MODE_SCRIPT, pageHeaderHtml } from '../../../packages/ui/src/nav/page-header.ts';
@@ -277,7 +277,7 @@ export function yearText(year: number, locale: Locale): string {
 }
 
 export function renderHomePage(o: HomePageOptions): string {
-  const theme = o.theme ?? { id: BUILTIN_DEFAULT_THEME, css: compileBuiltin(BUILTIN_DEFAULT_THEME, o.authServerUrl)!.tokensCss };
+  const theme = o.theme ?? { id: builtinDefaultTheme(), css: compileBuiltin(builtinDefaultTheme(), o.authServerUrl)!.tokensCss };
   const t = MESSAGES[o.locale];
   const e = escapeHtml;
   const other: Locale = o.locale === "ar" ? "en" : "ar";
@@ -1186,7 +1186,7 @@ export function deleteAccountScript({ locale, userId, startedBefore }: { locale:
  * the script repeats DELETE /api/account, one bounded step at a time, until the account is gone.
  */
 export function renderDeleteAccountPage(o: DeleteAccountPageOptions): string {
-  const theme = o.theme ?? { id: BUILTIN_DEFAULT_THEME, css: compileBuiltin(BUILTIN_DEFAULT_THEME, o.authServerUrl)!.tokensCss };
+  const theme = o.theme ?? { id: builtinDefaultTheme(), css: compileBuiltin(builtinDefaultTheme(), o.authServerUrl)!.tokensCss };
   const t = MESSAGES[o.locale];
   const e = escapeHtml;
   const other: Locale = o.locale === "ar" ? "en" : "ar";

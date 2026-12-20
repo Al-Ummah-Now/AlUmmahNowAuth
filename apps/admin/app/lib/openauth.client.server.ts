@@ -2,6 +2,7 @@
 import { createClient } from "@al-ummah-now/openauth/client";
 import { createSubjects } from "@al-ummah-now/openauth/subject";
 import * as v from "valibot";
+import { perTenant } from "../../../../packages/tenancy/src/index.ts";
 import { getAuthServerUrl, getOAuthClientId } from "./config";
 
 // Define subjects matching the auth server
@@ -24,7 +25,7 @@ type OpenAuthClient = ReturnType<typeof createClient>;
  * key is picked up.
  */
 const CLIENT_TTL_MS = 10 * 60 * 1000;
-const clients = new Map<string, { client: OpenAuthClient; createdAt: number }>();
+const clients = perTenant(() => new Map<string, { client: OpenAuthClient; createdAt: number }>());
 
 type ClientEnv = { AUTH_SERVER_URL?: string; ADMIN_CLIENT_ID?: string; OAUTH_CLIENT_ID?: string; ADMIN_CLIENT_SECRET?: string };
 
@@ -44,10 +45,10 @@ export function getOpenAuthClient(request?: Request, env?: ClientEnv) {
   const clientSecret = clientSecretFor(clientId, env);
   const key = `${issuer}|${clientId}|${clientSecret ? "secret" : "public"}`;
   const now = Date.now();
-  const hit = clients.get(key);
+  const hit = clients().get(key);
   if (hit && now - hit.createdAt < CLIENT_TTL_MS && now >= hit.createdAt) return hit.client;
   const client = createClient({ clientID: clientId, issuer, clientSecret });
-  clients.set(key, { client, createdAt: now });
+  clients().set(key, { client, createdAt: now });
   return client;
 }
 

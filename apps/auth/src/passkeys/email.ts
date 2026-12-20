@@ -10,14 +10,13 @@ import { formatEmailDate, renderEmail, type EmailDoc, type EmailLocale } from '.
 import { logger } from '../logger';
 import { requireSecret } from '../utils/secrets';
 import { sinkDecision, storeSinkCode, type E2ESinkEnv } from '../utils/e2e-sink';
-import { BRAND, sentenceStart } from '../../../../packages/ui/src/brand/index.ts';
+import { BRAND, sentenceStart, perBrand } from '../../../../packages/ui/src/brand/index.ts';
 
-const FROM = BRAND.email.from;
 
 /** The emailed code works this long (recordCode/checkCode). */
 const CODE_MINUTES = CODE_TTL_SECONDS / 60;
 
-const COPY = {
+const COPY = perBrand(() => ({
 	en: {
 		codeSubject: 'Your code to add a passkey',
 		codePre: `Enter this code to add a passkey to your ${BRAND.name.en} account.`,
@@ -66,7 +65,7 @@ const COPY = {
 		linkExpires: (d: string) => `يعمل هذا الرابط مرة واحدة حتى ${d}.`,
 		linkReason: `وصلتك هذه الرسالة لأن أحد مشرفي ${BRAND.name.ar} أرسل إليك رابط إعداد مفتاح مرور. إن لم تكن تتوقعه، فتجاهله وأخبرنا.`,
 	},
-} as const;
+} as const));
 
 export type PasskeyEmail =
 	| { kind: 'code'; code: string }
@@ -144,7 +143,7 @@ export async function sendPasskeyEmail(env: PasskeyEmailEnv, to: string, email: 
 		}
 		const apiKey = await requireSecret(env.RESEND_API_KEY as never, 'RESEND_API_KEY', env as unknown as Record<string, unknown>);
 		const doc = renderEmail(passkeyEmailDoc(email, locale));
-		const result = await SendEmail({ apiKey, from: FROM, to, subject: doc.subject, html: doc.html, text: doc.text });
+		const result = await SendEmail({ apiKey, from: BRAND.email.from, to, subject: doc.subject, html: doc.html, text: doc.text });
 		return result.success;
 	} catch (error) {
 		logger.error('[passkeys] Could not send email', { kind: email.kind, error: error instanceof Error ? error.message : String(error) });

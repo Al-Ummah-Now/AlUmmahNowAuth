@@ -37,7 +37,7 @@ export const MAX_PARALLEL = 5;
 export const QA_DATABASE = 'al-ummah-now-d1-qa';
 export const DISPOSABLE_FLAG = 'enabled';
 /** The brand's QA issuer host; a brand without QA has none, and nothing here runs. */
-const QA_HOST = urlHostname(BRAND.hosts.auth.issuer.qa);
+const qaHost = () => urlHostname(BRAND.hosts.auth.issuer.qa);
 const HOUR = 60 * 60 * 1000;
 
 export interface DisposableEnv {
@@ -49,9 +49,9 @@ export interface DisposableEnv {
 
 /** Every sign that this is QA, ending with the database's own name. */
 export async function isQaDatabase(env: DisposableEnv, host: string): Promise<boolean> {
-	if (env.ENVIRONMENT !== 'qa' || !QA_HOST) return false;
-	if (env.OPENAUTH_ISSUER !== `https://${QA_HOST}`) return false;
-	if (host !== QA_HOST) return false;
+	if (env.ENVIRONMENT !== 'qa' || !qaHost()) return false;
+	if (env.OPENAUTH_ISSUER !== `https://${qaHost()}`) return false;
+	if (host !== qaHost()) return false;
 	if (env.E2E_DISPOSABLE_DELETE !== DISPOSABLE_FLAG) return false;
 	try {
 		const { results } = await env.AUTH_DB.prepare('SELECT name FROM database_identity LIMIT 2').all<{ name: string }>();

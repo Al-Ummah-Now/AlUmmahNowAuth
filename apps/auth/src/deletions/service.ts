@@ -5,6 +5,7 @@
  * that removes data, 30 days later or on its next run after an admin asks for
  * permanent deletion. Every step is audit-logged.
  */
+import { currentTenantId } from '../../../../packages/tenancy/src/index.ts';
 import { resolveUserDisplayName } from '../../../../packages/ui/src/display-name.ts';
 import { AuditEventSeverity, AuditEventType } from '../audit-events';
 import { emitAuditEvent } from '../audit-emitter';
@@ -90,7 +91,7 @@ export async function softDelete(
 ): Promise<DeletionView> {
 	const store = new DeletionStore(env.AUTH_DB);
 	// Tenant deletions belong to the platform admin's Recently deleted list.
-	const tenantId = kind === 'tenant' ? 'default' : opts.tenantId ?? 'default';
+	const tenantId = kind === 'tenant' ? currentTenantId() : opts.tenantId ?? currentTenantId();
 	const now = opts.now ?? Date.now();
 	if (await store.isDeleted(kind, itemId)) throw new DeletionError(404, 'already_deleted', 'Already deleted');
 	let prepared;
@@ -189,7 +190,7 @@ export async function requestPurge(
 	return toView((await store.get(kind, itemId))!);
 }
 
-export async function listDeleted(env: Pick<Env, 'AUTH_DB'>, kind?: DeletionKind, tenantId = 'default'): Promise<DeletionView[]> {
+export async function listDeleted(env: Pick<Env, 'AUTH_DB'>, kind?: DeletionKind, tenantId = currentTenantId()): Promise<DeletionView[]> {
 	const views = (await new DeletionStore(env.AUTH_DB).list(kind, tenantId)).map(toView);
 	// People are shown by name (display name → first + last), the email when they have none
 	const ids = [...new Set(views.flatMap((v) => [...(v.kind === 'user' ? [v.id] : []), v.deletedBy]).filter((id) => id && !NOT_A_USER.has(id)))];

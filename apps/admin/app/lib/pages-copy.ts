@@ -1,3 +1,4 @@
+import { BRAND, perBrand } from "../../../../packages/ui/src/brand/index.ts";
 import type { ClientScope } from "../../../../packages/auth-contract/client-scopes";
 /**
  * The words of the admin's Users, user Passkeys, Sessions, OAuth clients and Audit pages, in
@@ -311,10 +312,10 @@ const sessions = {
   },
 };
 
-const clients = {
+const clients = perBrand(() => ({
   en: {
     title: "OAuth Clients",
-    intro: "The apps that sign people in through Al Ummah Now.",
+    intro: `The apps that sign people in through ${BRAND.name.en}.`,
     add: "Add Client",
     tableTitle: "Registered Clients",
     count: (count: number) => `${n(count, "en")} OAuth client${count !== 1 ? "s" : ""} registered`,
@@ -403,7 +404,7 @@ const clients = {
   },
   ar: {
     title: "عملاء OAuth",
-    intro: "التطبيقات التي تسجّل دخول الناس عبر الأمة الآن.",
+    intro: `التطبيقات التي تسجّل دخول الناس عبر ${BRAND.name.ar}.`,
     add: "إضافة عميل",
     tableTitle: "العملاء المسجَّلون",
     count: (count: number) => `العملاء المسجَّلون: ${n(count, "ar")}`,
@@ -490,7 +491,7 @@ const clients = {
       "import:write": "المساعدون: استيراد المرئيات من يوتيوب",
     } satisfies Record<ClientScope, string>,
   },
-};
+}));
 
 const audit = {
   en: {

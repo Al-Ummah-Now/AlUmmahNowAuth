@@ -4,15 +4,14 @@
  * client (no secret, so PKCE S256 is required), may use the code and refresh grants and only its
  * document's redirect_uris. Nothing is written to oauth_clients.
  */
+import { currentTenantId } from '../../../../packages/tenancy/src/index.ts';
 import type { MetadataClient } from './cimd';
-
-export const METADATA_CLIENT_TENANT = 'default';
 
 /** The oauth_clients row of a metadata client, in the shape openauth's adapter reads. */
 export function metadataClientRow(client: MetadataClient) {
 	return {
 		id: client.clientId,
-		tenant_id: METADATA_CLIENT_TENANT,
+		tenant_id: currentTenantId(),
 		name: client.name,
 		client_secret_hash: null,
 		grant_types: JSON.stringify(['authorization_code', 'refresh_token']),

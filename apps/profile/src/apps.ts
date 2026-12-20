@@ -13,7 +13,7 @@
  * served to this app, but this catalog is deliberately self-contained for now.
  */
 
-import { BRAND, type PerEnv } from "../../../packages/ui/src/brand/index.ts";
+import { BRAND, type PerEnv, perBrand } from "../../../packages/ui/src/brand/index.ts";
 
 export type AppEnv = "production" | "qa" | "stage" | "local";
 
@@ -51,7 +51,7 @@ type CatalogEntry = Omit<AppEntry, "urls"> & { urls: AppEntry["urls"] | undefine
 const hasUrls = (app: CatalogEntry): app is AppEntry => app.urls !== undefined;
 
 /** Names and order are the shared "<brand> apps" list (AlUmmahNow docs/design/NAV.md). */
-const CATALOG: readonly CatalogEntry[] = [
+const CATALOG: readonly CatalogEntry[] = perBrand(() => [
   {
     id: "www",
     category: "app",
@@ -122,10 +122,10 @@ const CATALOG: readonly CatalogEntry[] = [
     // apps/admin/app/lib/auth.server.ts hasAdminRole
     requiredRoles: ["super_admin", "admin"],
   },
-];
+], 'array');
 
 /** The catalog without the apps this brand does not have. */
-export const APP_CATALOG: readonly AppEntry[] = CATALOG.filter(hasUrls);
+export const APP_CATALOG: readonly AppEntry[] = perBrand(() => CATALOG.filter(hasUrls), 'array');
 
 /** The app this worker serves; marked as current in the launcher. */
 export const CURRENT_APP_ID: AppId = "profile";

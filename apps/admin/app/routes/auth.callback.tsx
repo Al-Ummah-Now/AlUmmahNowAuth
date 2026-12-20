@@ -1,3 +1,4 @@
+import { isOwnAccessToken } from "../../../../packages/tenancy/src/index.ts";
 import { readOAuthCallback } from '../../../../packages/ui/src/oauth-callback.ts';
 import type { LoaderFunctionArgs } from "react-router";
 import { useSearchParams } from "react-router";
@@ -145,6 +146,8 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
       });
       throw new Error("Failed to verify token - no subject returned");
     }
+
+    if (!isOwnAccessToken((verified.tokens ?? result.tokens).access)) throw new Error('Token is not for this site');
 
     const userInfo = verified.subject;
     const userRoles = userInfo.properties.roles || [];

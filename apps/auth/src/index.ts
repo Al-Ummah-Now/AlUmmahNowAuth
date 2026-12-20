@@ -1,3 +1,4 @@
+import { activeTenants, currentTenantId, DEFAULT_TENANT_ID, findTenant, getTenant, pausedTenantResponse, runInTenant, splitBatch, tenantEnv, tenantForRequest, unknownHostResponse, type Tenant } from "../../../packages/tenancy/src/index.ts";
 import { withVersionUpdate } from "../../../packages/ui/src/version-update.ts";
 import { DEFERRED_TOKEN_REVOKE_PATH, maintenanceResponse, writeFreezeActive, writeFreezeResponse } from './write-freeze';
 import { markAgentRefresh } from './agents/connections';
@@ -12,7 +13,7 @@ import { D1UserService } from "./services/d1-user-service";
 import { PKCE_REQUIRED_CLIENTS } from "./pkce-clients";
 import { CONFIDENTIAL_CLIENTS } from "./confidential-clients";
 import { D1SessionAdapter } from "./adapters/session-adapter";
-import { D1TenantAdapter } from "./adapters/tenant-adapter";
+import { RequestTenantService } from "./adapters/tenant-adapter";
 import { hexToSecret } from "./utils/crypto";
 import { isAllowedOrigin } from "./utils/cors";
 import { addSecurityHeaders } from "./utils/security-headers";
@@ -68,6 +69,8 @@ import { applyLogLevel } from "../../../packages/ui/src/log-level.ts";
 import { noIndexWorker } from '../../../packages/ui/src/crawlers.ts';
 import { releaseCheckedWorker } from '../../../packages/ui/src/release-check.ts';
 import { resolveUserDisplayName } from "../../../packages/ui/src/display-name.ts";
+import { PlatformDesk } from './platform/desk';
+import { platformRoleGuard } from './platform/guard';
 import { tenantCustomDomains } from "./utils/tenant-domains";
 import { BRAND } from "../../../packages/ui/src/brand/index.ts";
 import { guardIssuerStorage, handleTokenRevoke, parseAccessTtl, parseRefreshTtl } from "./revocation/token-gate";
@@ -90,7 +93,7 @@ import { handleAccountEventBatch, isAccountEventQueue } from './account-events/d
 import { createActionRunner } from './moderation/actions';
 import { openauthThemeFor } from '../../../packages/ui/src/auth-theme/compile.ts';
 import { compileBuiltin } from '../../../packages/ui/src/auth-theme/builtin.ts';
-import { BUILTIN_DEFAULT_THEME } from '../../../packages/ui/src/auth-theme/resolve.ts';
+import { builtinDefaultTheme } from '../../../packages/ui/src/auth-theme/resolve.ts';
 import { serveIcon, signInFavicon } from './themes/favicon';
 import { serveAssetLinks } from './passkeys/asset-links';
 import { PASSWORD_COPY, SEND_CODE_UNAVAILABLE, sendCodeRateLimitMessage } from "./ui/copy";
@@ -144,8 +147,9 @@ function healthResponse(method: string): Response {
   });
 }
 
-const worker = {
-  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+/** One tenant's work: the same handlers for every tenant, each with that tenant's bindings only. */
+const tenantWork = {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext, platform: PlatformDesk): Promise<Response> {
     const freeze = await writeFreezeResponse(request, env.APP_CONFIG);
     if (freeze) return freeze;
     applyLogLevel(env.LOG_LEVEL, true);
@@ -186,9 +190,9 @@ const worker = {
       // jwks / openid-configuration: edge-cached, last good copy when the issuer fails (well-known-cache.ts)
       const handled = isWellKnownRequest(request.method, new URL(request.url))
         ? await serveWellKnown(request, ctx, () =>
-            handleFetch(request.method === 'HEAD' ? new Request(request, { method: 'GET' }) : request, timedEnv, timedCtx, requestId, timer)
+            handleFetch(request.method === 'HEAD' ? new Request(request, { method: 'GET' }) : request, timedEnv, timedCtx, requestId, timer, platform)
           )
-        : await handleFetch(request, timedEnv, timedCtx, requestId, timer);
+        : await handleFetch(request, timedEnv, timedCtx, requestId, timer, platform);
       const secured = /^text\/html\b/i.test(handled.headers.get('Content-Type') ?? '') && !handled.headers.has('Content-Security-Policy')
         ? addSecurityHeaders(handled, isProductionRequest(env, new URL(request.url).hostname))
         : handled;
@@ -201,11 +205,6 @@ const worker = {
     }
   },
 
-  /**
-   * Scheduled handler for cron triggers.
-   * Cron expressions are configured in `triggers.crons` (wrangler.json production env
-   * and wrangler.qa.json) and mapped to jobs in cron/token-cron.ts.
-   */
   /**
    * moderation-actions[-env] and its DLQ, the worker's job queue: approved
    * moderation requests' actions (moderation/queue.ts) and signing-key rotation
@@ -248,6 +247,11 @@ const worker = {
     }
   },
 
+  /**
+   * Scheduled handler for cron triggers.
+   * Cron expressions are configured in `triggers.crons` (wrangler.json production env
+   * and wrangler.qa.json) and mapped to jobs in cron/token-cron.ts.
+   */
   async scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext) {
     applyLogLevel(env.LOG_LEVEL, true);
     logger.setDatabase(env.AUTH_DB, false);
@@ -269,6 +273,58 @@ const worker = {
     } finally {
       ctx.waitUntil(flushAuditEvents());
       ctx.waitUntil(logger.finalizeRequest());
+    }
+  },
+};
+
+/** The tenant's view of the bindings, checked for what every request needs; null when it is not set up. */
+function readyEnv(env: Env, tenant: Tenant): Env | null {
+  try {
+    const own = tenantEnv(env, tenant);
+    // Reading a binding the tenant lacks throws
+    void [own.AUTH_DB, own.OPENAUTH_ISSUER, own.SESSION_SECRET];
+    return own;
+  } catch (error) {
+    logger.error('Tenant is not set up', { tenant: tenant.id, error: error instanceof Error ? error.message : String(error) });
+    return null;
+  }
+}
+
+/**
+ * The worker serves every tenant (packages/tenancy). A request's tenant is its host's, and only its
+ * host's: no header, parameter or path can choose another. A host no tenant owns gets nothing but /health.
+ */
+const worker = {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    const isHealth = new URL(request.url).pathname === '/health';
+    // Health is the deployment's, whatever address a probe used
+    const tenant = tenantForRequest(request, env.OPENAUTH_ISSUER) ?? (isHealth ? getTenant(DEFAULT_TENANT_ID) : null);
+    if (!tenant) return withRequestId(unknownHostResponse(), resolveRequestId(request));
+    if (tenant.status === 'paused' && !isHealth) return pausedTenantResponse();
+    const own = readyEnv(env, tenant);
+    if (!own) return new Response('Server misconfigured', { status: 503 });
+    return runInTenant(tenant, () => tenantWork.fetch(request, own, ctx, new PlatformDesk(env)));
+  },
+
+  /** The queues are shared: each message names its tenant (none: the default one, as before tenants). */
+  async queue(batch: MessageBatch<ModerationQueueMessage>, env: Env, ctx: ExecutionContext) {
+    for (const part of splitBatch(batch)) {
+      const tenant = findTenant(part.tenant);
+      const own = tenant && readyEnv(env, tenant);
+      if (!own) {
+        logger.error('Queue messages for a tenant this worker does not serve', { tenant: part.tenant, queue: batch.queue });
+        part.batch.retryAll();
+        continue;
+      }
+      await runInTenant(tenant, () => tenantWork.queue(part.batch, own, ctx));
+    }
+  },
+
+  /** Once for each active tenant: one tenant's failure never stops another's. */
+  async scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext) {
+    for (const tenant of activeTenants()) {
+      const own = readyEnv(env, tenant);
+      if (own) await runInTenant(tenant, () => tenantWork.scheduled(event, own, ctx));
     }
   },
 } satisfies ExportedHandler<Env>;
@@ -327,7 +383,7 @@ function logTiming(ctx: ExecutionContext, timer: RequestTimer, method: string, p
   );
 }
 
-async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, requestId: string, timer: RequestTimer): Promise<Response> {
+async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, requestId: string, timer: RequestTimer, platform: PlatformDesk): Promise<Response> {
     // Forgot-password redirect_uri: only same-origin paths or a client's registered URI (#206)
     request = await safePasswordChangeRequest(request, env);
     const url = new URL(request.url);
@@ -375,6 +431,8 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
     adminUserApp.use('*', methodCompatMiddleware);
     // System accounts: hidden by id, never changed, never granted a role (custom/system-account-guard.ts)
     adminUserApp.use('*', systemAccountGuard({ users: true }));
+    // The platform admin role and its holders: changed by platform admins only (platform/guard.ts)
+    adminUserApp.use('*', platformRoleGuard(platform));
     // Suspend/delete/session wipe/forced reset sign the user out everywhere (#437)
     adminUserApp.use('*', revokeOnAdminUserAction(env.TOKEN_REVOCATIONS, env.AUTH_DB, env.APP_CONFIG, env.MODERATION_QUEUE));
     // A deleted role can't be assigned; DELETE /:id is a soft delete (deletions/), ahead of OpenAuth's
@@ -395,6 +453,7 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
     adminRbacApp.use('*', adminContextMiddleware);
     adminRbacApp.use('*', methodCompatMiddleware);
     adminRbacApp.use('*', systemAccountGuard());
+    adminRbacApp.use('*', platformRoleGuard(platform));
     // Deleted roles: hidden from OpenAuth's role routes, not assignable; DELETE is a soft delete
     adminRbacApp.use('*', hideDeleted('role', { prefix: 'roles', listKey: 'roles' }));
     adminRbacApp.use('*', refuseDeletedRoleAssignment());
@@ -480,11 +539,12 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
       adminClientApp,
       rbacApp,
       adminEnterpriseRoutes,
+      platform,
     };
 
     // Agent consent decisions (AUN-AGENTS §4.2.1): the consent page's Allow / Cancel form
     if (request.method === 'POST' && path === CONSENT_PATH && agentAccessOn(env)) {
-      const theme = openauthThemeFor(compileBuiltin(BUILTIN_DEFAULT_THEME, url.origin)!);
+      const theme = openauthThemeFor(compileBuiltin(builtinDefaultTheme(), url.origin)!);
       return addSecurityHeaders(await withSignInChrome(await handleConsentPost(request, env, env.OPENAUTH_ISSUER, { theme }), url, env), isProduction);
     }
 
@@ -529,7 +589,7 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
 
     // Create session and tenant services for enterprise issuer (storage already created above)
     const sessionService = new D1SessionAdapter(env.AUTH_DB);
-    const tenantService = new D1TenantAdapter(env.AUTH_DB);
+    const tenantService = new RequestTenantService(env.AUTH_DB);
     // SESSION_SECRET encrypts the __session SSO cookie (A256GCM JWE). The all-zero
     // fallback is a public key: anyone could mint a session for any account. Only a
     // local development worker may use it; every deployed env (QA, stage, production)
@@ -581,7 +641,7 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
           clientId: url.pathname === '/authorize' ? url.searchParams.get('client_id') : null,
           assetBase: issuerOrigin,
         }))).compiled
-      : compileBuiltin(BUILTIN_DEFAULT_THEME, issuerOrigin)!;
+      : compileBuiltin(builtinDefaultTheme(), issuerOrigin)!;
 
     const openauthTheme = brandedPageTheme({ ...openauthThemeFor(theme), favicon: signInFavicon(theme, env.ENVIRONMENT) });
     // Scholar sites: the one exact callback of a live site's primary host (site-redirects.ts)
@@ -660,8 +720,9 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
       clientRegistry: clientRegistryMode(env),
       // service_documentation in both discovery documents: how to use the sign-in (AUTH-R4)
       documentation: BRAND.hosts.docs,
-      // age_band on first-party access tokens, and in claims_supported, while the birth_date setting is on (wiki E20 §5.1)
-      accessTokenClaims: (token) => ageBandClaims(env as never, token),
+      // tenant_id on every sign-in token (machines' tokens have it from the client), so any app can refuse another
+      // tenant's; age_band on first-party ones while the birth_date setting is on (wiki E20 §5.1), also in claims_supported
+      accessTokenClaims: async (token) => ({ ...(await ageBandClaims(env as never, token)), tenant_id: currentTenantId() }),
       extraClaimsSupported: () => ageBandClaimsSupported(env as never),
       // Device authorization grant (RFC 8628, Epic 9.2) for TV apps: codes live
       // 10 min, polling every 5 s (slow_down on faster), /activate is the en/ar
@@ -674,7 +735,7 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
         ipHeader: "cf-connecting-ip",
       },
       tenantResolver: {
-        customDomains: tenantCustomDomains(env.OPENAUTH_ISSUER),
+        customDomains: tenantCustomDomains(request),
       },
       // Native passkey sign-in for the Studio and Admin apps: platform passkey API, then a
       // code for /token with PKCE (AUTH-PASSKEYS "Native apps", passkeys/native.ts)
@@ -728,6 +789,7 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
             clientIds: ADMIN_NATIVE_CLIENT_IDS,
             currentRoles: async (tenantId, userId) => (await rbacService.getUserRoles(userId, tenantId)).map((r) => r.name),
           },
+          (userId) => platform.accountAllowed(userId),
         ),
         (userId, clientId) => markAgentRefresh(env, ctx, userId, clientId),
       ),
@@ -743,6 +805,7 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
         timer,
         emailAvailable,
         onPasswordSignInFailure,
+        platform,
       }),
     });
 

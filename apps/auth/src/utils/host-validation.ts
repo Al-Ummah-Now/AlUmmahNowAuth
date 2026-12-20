@@ -6,21 +6,21 @@
  * which only returns valid tenants.
  */
 
-import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
+import { BRAND, perBrand } from '../../../../packages/ui/src/brand/index.ts';
 import { logger } from '../logger';
 
 /**
  * Known allowed domain patterns for the application.
  * These are the main domains that are expected for tenant resolution.
  */
-const KNOWN_DOMAIN_PATTERNS = [
+const KNOWN_DOMAIN_PATTERNS = perBrand(() => [
 	// The brand's zone: production, stage and QA hosts
 	`.${BRAND.hosts.zone}`,
 	// Workers dev domains (for preview deployments)
 	'.workers.dev',
 	// Cloudflare Pages domains (for preview deployments)
 	'.pages.dev',
-];
+], 'array');
 
 /**
  * Development-only allowed hosts

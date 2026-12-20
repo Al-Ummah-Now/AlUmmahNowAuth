@@ -22,6 +22,7 @@
  *
  * Only purge() removes data, and only the cleanup (purge.ts) calls it.
  */
+import { currentTenantId } from '../../../../packages/tenancy/src/index.ts';
 import { Storage } from '@al-ummah-now/openauth/storage/storage';
 import { authStorage } from '../storage/auth-storage';
 import { CODE_RANGE, CODE_USED_RANGE, DEVICE_RANGE } from '../storage/atomic-ranges';
@@ -34,7 +35,6 @@ import { ThemeService } from '../themes/service';
 import { invalidateThemeSettings } from '../themes/runtime';
 import { deleteBirthDate } from '../birth-date/store';
 import { clearTenantCache } from '../services/tenant-cache';
-import { DEFAULT_TENANT_ID } from '../types/tenant';
 import { logger } from '../logger';
 import { enqueue, recordAccountEvent } from '../account-events/record';
 import { withoutAccountEvents } from '../account-events/types';
@@ -440,7 +440,7 @@ const theme: KindHandler = {
 // ------------------------------------------------------------------ tenants
 
 function protectDefaultTenant(id: string): void {
-	if (id === DEFAULT_TENANT_ID) throw new DeletionError(400, 'cannot_delete_default_tenant', 'Cannot delete default tenant');
+	if (id === currentTenantId()) throw new DeletionError(400, 'cannot_delete_default_tenant', 'Cannot delete default tenant');
 }
 
 const tenant: KindHandler = {

@@ -7,9 +7,10 @@
  *
  * Includes in-memory caching to avoid repeated Secrets Store lookups.
  */
+import { perTenant } from '../../../../packages/tenancy/src/index.ts';
 
-// In-memory cache for secrets (persists for worker lifetime)
-const secretsCache = new Map<string, string>();
+// In-memory cache for secrets (persists for worker lifetime), one per tenant
+const secretsCache = perTenant(() => new Map<string, string>());
 
 /**
  * Extract a secret value from environment binding
@@ -47,7 +48,7 @@ export async function getSecret(
 	// Case 2: Secrets Store binding (production) - check cache first
 	if (typeof (binding as { get?: () => Promise<string> }).get === 'function') {
 		// Return cached value if available
-		const cached = secretsCache.get(secretName);
+		const cached = secretsCache().get(secretName);
 		if (cached !== undefined) {
 			return cached;
 		}
@@ -57,7 +58,7 @@ export async function getSecret(
 			const result = value || '';
 			// Cache the value for subsequent requests
 			if (result) {
-				secretsCache.set(secretName, result);
+				secretsCache().set(secretName, result);
 				return result;
 			}
 			// If secrets store returned empty, check fallback env

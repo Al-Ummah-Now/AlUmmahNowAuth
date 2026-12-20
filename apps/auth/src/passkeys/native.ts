@@ -15,7 +15,7 @@
 import { registrationOptions, verifyRegistration, type RegisteredPasskey } from '@al-ummah-now/openauth/passkey';
 import type { NativePasskeyOptions } from '@al-ummah-now/openauth/native-passkey';
 import { Storage, type StorageAdapter } from '@al-ummah-now/openauth/storage/storage';
-import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
+import { BRAND, perBrand } from '../../../../packages/ui/src/brand/index.ts';
 import { getAuditEmitter } from '../audit-emitter';
 import { AuditEventSeverity, AuditEventType, createAuditEvent } from '../audit-events';
 import { reportAuthError } from '../errors/report';
@@ -48,7 +48,7 @@ export const NATIVE_CHALLENGE_TTL_S = 120;
  * Viewer and TV clients are not accepted. The row must also be enabled, have
  * no secret and `metadata.type = "native"`.
  */
-export const NATIVE_PASSKEY_CLIENT_IDS: ReadonlySet<string> = new Set(BRAND.clients.nativePasskey);
+export const NATIVE_PASSKEY_CLIENT_IDS: ReadonlySet<string> = perBrand(() => new Set(BRAND.clients.nativePasskey), 'set');
 
 export interface NativeEnv extends RpEnv {
 	AUTH_DB: D1Database;

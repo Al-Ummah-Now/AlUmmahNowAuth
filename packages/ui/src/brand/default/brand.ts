@@ -105,10 +105,11 @@ export const ALUMMAHNOW_BRAND: Brand = {
 		],
 	},
 	roles: {
-		staff: ['super_admin', 'admin', 'moderator', 'writer', 'content_editor', 'content_reviewer', 'senior_reviewer', 'billing_admin', 'billing_viewer'],
+		staff: ['platform_admin', 'super_admin', 'admin', 'moderator', 'writer', 'content_editor', 'content_reviewer', 'senior_reviewer', 'billing_admin', 'billing_viewer'],
 		labelsAr: {
 			admin: 'مشرف',
 			'super admin': 'مشرف عام',
+			'platform admin': 'مشرف المنصة',
 			member: 'عضو',
 			// the default role every account gets
 			user: 'مستخدم',
@@ -130,6 +131,7 @@ export const ALUMMAHNOW_BRAND: Brand = {
 			'Edit website content in the CMS': 'تحرير محتوى الموقع في نظام إدارة المحتوى',
 			'Manage plans, assignments and overrides': 'إدارة الخطط وتعييناتها والتجاوزات',
 			'View plans, assignments and overrides': 'عرض الخطط وتعييناتها والتجاوزات',
+			'Can open every brand on the platform': 'يمكنه فتح كل العلامات على المنصة',
 			'Administrative access': 'صلاحيات الإدارة',
 			'Basic member access': 'صلاحيات العضو الأساسية',
 			'Video platform content moderation': 'الإشراف على محتوى منصة المرئيات',

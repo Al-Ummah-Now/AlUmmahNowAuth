@@ -9,7 +9,9 @@
 import type { IconSet } from '../app-icons/serve.ts';
 import { builtinBlob, builtinPackage, type BuiltinBlob } from '../auth-theme/builtin.ts';
 import type { StoredPackage } from '../auth-theme/types.ts';
+import { ACTIVE_BRAND } from '../brand/active.ts';
 import { BRAND, isDefaultBrand, type Brand } from '../brand/index.ts';
+import { letterMark } from './letter-mark.ts';
 import { LOGO_SRC } from './page-header.ts';
 
 function blobAsIcon(pkg: StoredPackage, assetPath: string | undefined, getBlob: (hash: string) => BuiltinBlob | undefined): { type: string; body: string } | undefined {
@@ -31,6 +33,16 @@ function blobAsIcon(pkg: StoredPackage, assetPath: string | undefined, getBlob: 
 function pickPath(slot: string | { light?: string; dark?: string } | undefined): string | undefined {
 	if (typeof slot === 'string') return slot;
 	return slot?.dark ?? slot?.light;
+}
+
+/**
+ * The icons a Worker serves for the current brand. `art` is the deployment brand's own set;
+ * another tenant of the same deployment gets its theme's art or its letter mark, and never those.
+ */
+export function brandIcons(brand: Brand, art: IconSet, neutral: IconSet): IconSet {
+	if (brand === ACTIVE_BRAND) return { ...art, ...neutral, ...brandIconOverrides(brand) };
+	const mark = letterMark(brand);
+	return { ...neutral, [LOGO_SRC]: mark, '/icon-192.png': mark, '/apple-touch-icon.png': mark, '/favicon.ico': mark, ...brandIconOverrides(brand) };
 }
 
 export function brandIconOverrides(

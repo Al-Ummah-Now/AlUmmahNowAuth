@@ -4,7 +4,7 @@
  * Auth publishes it). Any failure keeps the built-in default.
  */
 import { compileBuiltin } from '../../../packages/ui/src/auth-theme/builtin.ts';
-import { BUILTIN_DEFAULT_THEME } from '../../../packages/ui/src/auth-theme/resolve.ts';
+import { builtinDefaultTheme } from '../../../packages/ui/src/auth-theme/resolve.ts';
 
 const TTL_SECONDS = 30;
 const TIMEOUT_MS = 500;
@@ -12,7 +12,7 @@ const TIMEOUT_MS = 500;
 export interface PageTheme { id: string; css: string }
 
 export function defaultTheme(authServerUrl: string): PageTheme {
-  return { id: BUILTIN_DEFAULT_THEME, css: compileBuiltin(BUILTIN_DEFAULT_THEME, authServerUrl)!.tokensCss };
+  return { id: builtinDefaultTheme(), css: compileBuiltin(builtinDefaultTheme(), authServerUrl)!.tokensCss };
 }
 
 export async function fetchAuthTheme(

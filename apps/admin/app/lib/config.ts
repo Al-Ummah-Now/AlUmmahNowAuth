@@ -1,27 +1,22 @@
 // Configuration for the admin app
-import { BRAND } from "../../../../packages/ui/src/brand/index.ts";
+import { BRAND, perBrand } from "../../../../packages/ui/src/brand/index.ts";
 
-// Default client ID (can be overridden via ADMIN_CLIENT_ID / OAUTH_CLIENT_ID env var)
-const DEFAULT_CLIENT_ID = BRAND.clients.admin;
-
-export const config = {
-  // OAuth client configuration
+export const config = perBrand(() => ({
+  // OAuth client configuration. The client ID can be overridden via ADMIN_CLIENT_ID / OAUTH_CLIENT_ID
   oauth: {
-    clientId: DEFAULT_CLIENT_ID,
+    clientId: BRAND.clients.admin,
     responseType: "code",
   },
-} as const;
+} as const));
 
 // Get OAuth client ID from environment or use default
 // Supports both ADMIN_CLIENT_ID (wrangler config) and OAUTH_CLIENT_ID (legacy)
 export function getOAuthClientId(env?: { ADMIN_CLIENT_ID?: string; OAUTH_CLIENT_ID?: string }): string {
-  return env?.ADMIN_CLIENT_ID || env?.OAUTH_CLIENT_ID || DEFAULT_CLIENT_ID;
+  return env?.ADMIN_CLIENT_ID || env?.OAUTH_CLIENT_ID || BRAND.clients.admin;
 }
 
 /** The local Auth server `pnpm dev` runs (apps/auth); wrangler.dev.json sets the same value. */
 export const LOCAL_AUTH_SERVER_URL = "http://localhost:3301";
-/** The brand's production issuer. */
-const DEFAULT_AUTH_SERVER_URL = BRAND.hosts.auth.issuer.production;
 
 const isLocalHost = (hostname: string) => hostname === "localhost" || hostname === "127.0.0.1";
 
@@ -33,7 +28,7 @@ const isLocalHost = (hostname: string) => hostname === "localhost" || hostname =
 export function getAuthServerUrl(request?: Request, env?: { AUTH_SERVER_URL?: string }): string {
   if (env?.AUTH_SERVER_URL) return env.AUTH_SERVER_URL;
   const hostname = request ? new URL(request.url).hostname : typeof window !== "undefined" ? window.location.hostname : "";
-  return isLocalHost(hostname) ? LOCAL_AUTH_SERVER_URL : DEFAULT_AUTH_SERVER_URL;
+  return isLocalHost(hostname) ? LOCAL_AUTH_SERVER_URL : BRAND.hosts.auth.issuer.production;
 }
 
 // Get the current app URL (for OAuth redirect_uri)

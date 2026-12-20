@@ -9,6 +9,7 @@
  * - Timestamps stored as INTEGER (Unix epoch ms)
  */
 
+import { currentTenantId } from '../../../../packages/tenancy/src/index.ts';
 import { TenantService as D1TenantService } from '../services/tenant.service';
 import { cachedTenant } from '../services/tenant-cache';
 import type { Tenant as D1Tenant } from '../types/tenant';
@@ -236,5 +237,19 @@ export class D1TenantAdapter implements OpenAuthTenantService {
 			created_at: isoToUnix(tenant.createdAt),
 			updated_at: isoToUnix(tenant.updatedAt),
 		};
+	}
+}
+
+/**
+ * The tenants the issuer may see: only the request's own, which its host chose (packages/tenancy).
+ * The issuer can also read a tenant from a header, a parameter or a path; here those find nothing else.
+ */
+export class RequestTenantService extends D1TenantAdapter {
+	override async getTenant(tenantId: string): Promise<OpenAuthTenant | null> {
+		return tenantId === currentTenantId() ? super.getTenant(tenantId) : null;
+	}
+
+	override async getTenantByDomain(): Promise<OpenAuthTenant | null> {
+		return super.getTenant(currentTenantId());
 	}
 }

@@ -1,3 +1,4 @@
+import { currentTenantId } from '../../../../packages/tenancy/src/index.ts';
 import { Hono } from 'hono';
 import { emitAuditEvent } from '../audit-emitter';
 import { AuditEventSeverity, AuditEventType } from '../audit-events';
@@ -42,7 +43,7 @@ export function inviteAdminRoutes(requestId: string) {
 		const serviceStatus = (Object.keys(adminStatuses) as InviteStatus[]).find((key) => adminStatuses[key] === status);
 		if (status && status !== 'all' && !serviceStatus) return c.json({ error: 'invalid_status' }, 400);
 
-		const tenantId = c.get('tenantId') || 'default';
+		const tenantId = c.get('tenantId') || currentTenantId();
 		const db = c.env.AUTH_DB;
 		const result = await new InviteService(db, { tenantId }).list({
 			status: serviceStatus,
