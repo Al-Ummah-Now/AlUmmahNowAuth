@@ -5,7 +5,8 @@
  * - deleting, restoring, suspending or unsuspending an account gives or takes all its roles;
  * - any other change to an account needs a role at least as high as the account's;
  * - Admin and Super Admin keep their names, and one lasting Super Admin always stays;
- * - apps (OAuth clients) and the staff passkey setting are changed by a Super Admin only;
+ * - apps (OAuth clients), the staff passkey setting, signing keys and account-event deliveries are
+ *   changed by a Super Admin only;
  * - a role gets only permissions its giver holds, unless a Super Admin gives them.
  */
 import { highestRank, mayChange, mayGive, roleRank, type RoleLike, type RoleRank } from '../../../../packages/ui/src/role-rank.ts';
@@ -110,7 +111,8 @@ async function changesOf(request: Request, db: D1Database): Promise<Change[]> {
 		case 'clients':
 			return [{ kind: 'super-only' }];
 		case 'settings':
-			return s[2] === 'staff-passkeys' ? [{ kind: 'super-only' }] : [];
+			// The staff passkey rule, a signing-key rotation, and sending an account event again
+			return s[2] === 'staff-passkeys' || s[2] === 'signing-keys' || s[2] === 'account-events' ? [{ kind: 'super-only' }] : [];
 		case 'sessions': {
 			const session = text(body.sessionId);
 			const owner = session ? await db.prepare('SELECT user_id FROM account_sessions WHERE id = ?').bind(session).first<{ user_id: string }>() : null;
