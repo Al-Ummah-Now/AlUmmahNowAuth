@@ -3,8 +3,9 @@
  * every flow, and everything from before tenants still works on the default one.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { decodeJwt } from 'jose';
+import { decodeJwt, SignJWT } from 'jose';
 import { createExecutionContext, createMessageBatch, createScheduledController, waitOnExecutionContext } from 'cloudflare:test';
+import { activeSigningKey, signingKeys } from '@al-ummah-now/openauth/keys';
 import { Storage } from '@al-ummah-now/openauth/storage/storage';
 import { registerTestTenant, runInTenant, tenantEnv } from '../../../../packages/tenancy/src/index.ts';
 import { TEST_TENANT } from '../../../../packages/tenancy/src/testing.ts';
@@ -253,6 +254,19 @@ describe('from before tenants', () => {
 		const res = await token(AUN, { grant_type: 'refresh_token', refresh_token });
 		expect(res.status).toBe(200);
 		expect(decodeJwt(((await res.json()) as { access_token: string }).access_token).tenant_id).toBe('default');
+	});
+
+	it('an access token without a tenant works on the default one only, even signed with the other one\'s key', async () => {
+		const { access_token } = await new Browser().signIn(AUN);
+		const old = JSON.parse(strip(JSON.stringify(decodeJwt(access_token)))) as Record<string, unknown>;
+		delete old.tenant_id;
+		const ask = async (issuer: string) => {
+			const key = activeSigningKey(await signingKeys(storageOf(issuer)));
+			const jwt = await new SignJWT({ ...old, iss: issuer }).setProtectedHeader({ alg: key.alg, kid: key.id, typ: 'JWT' }).sign(key.private);
+			return (await call(`${issuer}/account/export`, { headers: { authorization: `Bearer ${jwt}` } })).status;
+		};
+		expect(await ask(AUN)).toBe(200);
+		expect(await ask(SECOND)).toBe(401);
 	});
 
 	it('a signed-in browser stays signed in', async () => {
