@@ -174,6 +174,7 @@ describe("the delete page's script", () => {
   it("says what is known after each failure, and lets the person try again with the step count restarted", async () => {
     for (const [answer, message] of [
       [{ status: 502, body: { error: "videos_erasure_refused", started: false } }, "deleteAccountErrorNothing"],
+      [{ status: 409, body: { error: "last_super_admin", started: false } }, "deleteAccountLastSuperAdmin"],
       [{ status: 502, body: { error: "videos_erasure_failed", started: true } }, "deleteAccountErrorStarted"],
       [{ status: 502, body: { error: "account_deletion_failed", started: true, contentErased: true } }, "deleteAccountContentErasedError"],
       ["network", "deleteAccountErrorUnknown"],
@@ -351,7 +352,7 @@ describe("the delete page's script", () => {
       { status: 502, body: { error: "x", started: true, contentErased: true } }, "network",
       { status: 503, body: { error: "resume_unavailable", started: true, retryAfter: 300 } },
       { status: 503, body: { error: "videos_busy", started: false, retryAfter: 60 } },
-      { status: 409, body: { error: "account_mismatch" } },
+      { status: 409, body: { error: "account_mismatch" } }, { status: 409, body: { error: "last_super_admin", started: false } },
       { body: { deleted: false, complete: false, leftover: "channel" } }, { body: { deleted: false, complete: false, leftover: "other" } },
       { body: { deleted: true, complete: true, erased: true, confirmed: false } },
     ] as (Answer | "network")[]) {

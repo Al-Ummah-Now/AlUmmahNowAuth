@@ -198,6 +198,34 @@ describe('self-service account endpoints (worker)', () => {
 		expect((await call('/account', { method: 'POST', headers: { Authorization: `Bearer ${t}` } })).status).toBe(405);
 	});
 
+	it('the last Super Admin is refused before anything changes; with another Super Admin the deletion goes on', async () => {
+		const db = E.AUTH_DB;
+		const ts = Date.now();
+		await db.prepare(`INSERT OR IGNORE INTO rbac_roles (id, name, tenant_id, is_system_role, created_at, updated_at) VALUES ('role_super_admin', 'Super Admin', 'default', 1, ?1, ?1)`).bind(ts).run();
+		const kept = await db.prepare(`SELECT * FROM rbac_user_roles WHERE role_id = 'role_super_admin'`).all();
+		await db.prepare(`DELETE FROM rbac_user_roles WHERE role_id = 'role_super_admin'`).run();
+		const grant = (id: string) =>
+			db.prepare(`INSERT OR REPLACE INTO rbac_user_roles (user_id, role_id, tenant_id, assigned_at, assigned_by) VALUES (?, 'role_super_admin', 'default', ?, 'test')`).bind(id, ts).run();
+		try {
+			await grant('usr_alice');
+			const refused = await del(await userToken('usr_alice'));
+			expect(refused.status).toBe(409);
+			expect(((await refused.json()) as any).error).toBe('last_super_admin');
+			expect(await userRow('usr_alice')).toMatchObject({ status: 'active', deleted_at: null });
+			expect(await liveTokens('usr_alice')).toBeGreaterThan(0);
+
+			await grant('usr_bob');
+			expect((await del(await userToken('usr_alice'))).status).toBe(200);
+			expect((await userRow('usr_alice'))!.status).toBe('deleted');
+		} finally {
+			await db.prepare(`DELETE FROM rbac_user_roles WHERE role_id = 'role_super_admin'`).run();
+			for (const row of kept.results as Record<string, unknown>[]) {
+				const cols = Object.keys(row);
+				await db.prepare(`INSERT INTO rbac_user_roles (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).bind(...cols.map((c) => row[c])).run();
+			}
+		}
+	});
+
 	it('exports the caller\'s auth data as a download, without secrets', async () => {
 		const res = await call('/account/export', { headers: { Authorization: `Bearer ${await userToken('usr_bob', 86_400)}` } });
 		expect(res.status).toBe(200);

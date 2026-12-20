@@ -13,6 +13,8 @@
  *
  * Auth's account purge removes the record with the account (apps/auth/src/deletions/kinds.ts).
  */
+import { highestRank } from "../../../packages/ui/src/role-rank.ts";
+import { anotherSuperAdminSql, ROLES_IN_FORCE_SQL } from "../../../packages/ui/src/super-admins.ts";
 
 /** What the Videos erase reported it could not remove. "channel": a channel it could not read; staff finish it. */
 export type Leftover = "channel" | "other";
@@ -167,6 +169,14 @@ export async function settleDeleteProgress(db: D1Database, userId: string, proof
 export async function accountDeleted(db: D1Database, userId: string): Promise<boolean> {
   const row = await db.prepare(`SELECT status FROM users WHERE id = ?1`).bind(userId).first<{ status: string }>();
   return row?.status === "deleted";
+}
+
+/** Whether the account is the only Super Admin left: Auth refuses to delete it (the same check as apps/auth role-changes.ts). */
+export async function lastSuperAdmin(db: D1Database, userId: string, nowMs = Date.now()): Promise<boolean> {
+  const { results } = await db.prepare(ROLES_IN_FORCE_SQL).bind(userId, nowMs).all<{ id: string; name: string | null }>();
+  if (highestRank(results ?? []) < 2) return false;
+  const row = await db.prepare(`SELECT ${anotherSuperAdminSql("?1")} AS another`).bind(userId).first<{ another: number }>();
+  return !row?.another;
 }
 
 export async function putDoneProof(db: D1Database, nonce: string, proof: DoneProof, nowMs = Date.now()): Promise<void> {

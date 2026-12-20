@@ -25,6 +25,7 @@ function memState(): DeletionState {
     },
     remove: async () => true,
     accountDeleted: async () => false,
+    lastSuperAdmin: async () => false,
   };
 }
 

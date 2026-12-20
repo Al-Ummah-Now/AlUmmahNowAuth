@@ -72,7 +72,7 @@ function upstream(videos: Step[], auth: Step[] = []) {
   return { calls, fetchFn: fetchFn as unknown as typeof fetch, urls: () => calls.map((c) => c.url) };
 }
 
-function memoryState(initial: DeleteProgress | null = null, o: { deleted?: () => boolean; failWrite?: (p: DeleteProgress) => boolean } = {}) {
+function memoryState(initial: DeleteProgress | null = null, o: { deleted?: () => boolean; failWrite?: (p: DeleteProgress) => boolean; lastSuperAdmin?: () => boolean } = {}) {
   let stored = initial;
   const writes: DeleteProgress[] = [];
   const state: DeletionState = {
@@ -90,6 +90,7 @@ function memoryState(initial: DeleteProgress | null = null, o: { deleted?: () =>
       return true;
     },
     accountDeleted: async () => o.deleted?.() ?? false,
+    lastSuperAdmin: async () => o.lastSuperAdmin?.() ?? false,
   };
   return { state, writes, stored: () => stored };
 }
@@ -114,6 +115,22 @@ describe("account deletion, one step (AlUmmahNowAuth#532)", () => {
     expect(resolveVideosApiUrl(undefined, "qa")).toBe("https://videos.api.qa.alummahnow.net");
     expect(resolveVideosApiUrl(undefined, "local")).toBe("http://localhost:3086");
     expect(resolveVideosApiUrl(undefined, null)).toBeNull();
+  });
+
+  it("the last Super Admin is refused before the marker and before any erase; a failed check erases nothing either", async () => {
+    for (const [check, error, status] of [
+      [async () => true, "last_super_admin", 409],
+      [async () => { throw new Error("D1 down"); }, "progress_unavailable", 503],
+    ] as const) {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const up = upstream([]);
+      const mem = memoryState();
+      const state = { ...mem.state, lastSuperAdmin: check };
+      expect(await run({ fetchFn: up.fetchFn, state })).toEqual({ ok: false, status, error, started: false });
+      expect(up.calls).toEqual([]);
+      expect(mem.writes).toEqual([]);
+      vi.restoreAllMocks();
+    }
   });
 
   it("refuses a token of another account, or of none, before anything is written or called", async () => {
@@ -487,6 +504,33 @@ describe("profile worker: /delete-account and DELETE /api/account", () => {
     expect(up.calls).toEqual([]);
     expect(client.refresh).not.toHaveBeenCalled();
     expect(await progress()).toBeNull();
+  });
+
+  it("the last Super Admin is told so before anything is erased; with another lasting Super Admin the deletion starts", async () => {
+    const at = (sql: string, ...values: unknown[]) => db.prepare(sql).bind(...values).run();
+    await at(`INSERT INTO rbac_roles (id, name, tenant_id, is_system_role, created_at, updated_at) VALUES ('role_super_admin', 'Super Admin', 'default', 1, 1, 1)`);
+    const grant = (id: string, expires: number | null = null) =>
+      at(`INSERT INTO rbac_user_roles (user_id, role_id, tenant_id, assigned_at, expires_at, assigned_by) VALUES (?1, 'role_super_admin', 'default', 1, ?2, 't')`, id, expires);
+    await grant(USER.id);
+    // Neither counts: a grant that ends, and a deleted account
+    await setAccount("active", "u-ends");
+    await grant("u-ends", NOW_MS + 86400_000);
+    await setAccount("deleted", "u-gone");
+    await grant("u-gone");
+    const cookie = await seedSession(signedInAgo(20));
+    const up = upstream([]);
+    globalThis.fetch = up.fetchFn;
+    const refused = await del(cookie);
+    expect([refused.status, await refused.json()]).toEqual([409, { error: "last_super_admin", started: false }]);
+    expect(up.calls).toEqual([]);
+    expect(await progress()).toBeNull();
+
+    await setAccount("active", "u-other-super");
+    await grant("u-other-super");
+    const next = upstream([new Response(JSON.stringify({ error: "busy" }), { status: 429 })]);
+    globalThis.fetch = next.fetchFn;
+    expect(((await (await del(cookie)).json()) as { error?: string }).error).toBe("videos_busy");
+    expect(next.urls()).toEqual([ERASE]);
   });
 
   it("a sign-in that is too old changes nothing and leaves nothing behind", async () => {
@@ -866,6 +910,7 @@ describe("profile worker: /delete-account and DELETE /api/account", () => {
           return removeDeleteProgress(db, USER.id, expected);
         },
         accountDeleted: () => accountDeleted(db, USER.id),
+        lastSuperAdmin: async () => false,
       };
       return state;
     }
