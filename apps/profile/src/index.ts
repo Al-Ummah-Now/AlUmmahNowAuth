@@ -9,6 +9,7 @@ import { appsForUser, resolveAppEnv } from "./apps";
 import { orchestrateAccountDeletion, resolveVideosApiUrl } from "./delete-account";
 import {
   accountDeleted,
+  lastSuperAdmin,
   accountDeletionOn,
   putDeleteProgress,
   putDoneProof,
@@ -428,6 +429,7 @@ const profile = {
         put: (p: DeleteProgress, expected: string | null) => putDeleteProgress(env.AUTH_DB, userId, p, expected),
         remove: (expected: string) => removeDeleteProgress(env.AUTH_DB, userId, expected),
         accountDeleted: () => accountDeleted(env.AUTH_DB, userId),
+        lastSuperAdmin: () => lastSuperAdmin(env.AUTH_DB, userId),
       };
       /** The account is gone: from here on nothing may turn the answer into a failure. */
       const deleted = async (proof: DoneProof, deletedAt?: number) => {

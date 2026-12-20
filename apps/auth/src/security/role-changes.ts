@@ -4,32 +4,23 @@
  * - a role is given or taken only by someone above it, or by a Super Admin;
  * - deleting, restoring, suspending or unsuspending an account gives or takes all its roles;
  * - any other change to an account needs a role at least as high as the account's;
- * - Admin and Super Admin keep their names, and one lasting Super Admin always stays.
+ * - Admin and Super Admin keep their names, and one lasting Super Admin always stays;
+ * - apps (OAuth clients) and the staff passkey setting are changed by a Super Admin only;
+ * - a role gets only permissions its giver holds, unless a Super Admin gives them.
  */
 import { highestRank, mayChange, mayGive, roleRank, type RoleLike, type RoleRank } from '../../../../packages/ui/src/role-rank.ts';
 import { logger } from '../logger';
-import { SYSTEM_USER_IDS_SQL } from './system-accounts';
+import { anotherSuperAdminSql, LAST_SUPER_ADMIN, ROLES_IN_FORCE_SQL } from '../../../../packages/ui/src/super-admins.ts';
 
 /** The account's roles in force, from D1. */
 export async function rolesOf(db: D1Database, userId: string): Promise<RoleLike[]> {
-	const { results } = await db
-		.prepare(
-			`SELECT ur.role_id AS id, r.name AS name FROM rbac_user_roles ur LEFT JOIN rbac_roles r ON r.id = ur.role_id
-			 WHERE ur.user_id = ? AND (ur.expires_at IS NULL OR ur.expires_at > ?)`
-		)
-		.bind(userId, Date.now())
-		.all<{ id: string; name: string | null }>();
+	const { results } = await db.prepare(ROLES_IN_FORCE_SQL).bind(userId, Date.now()).all<{ id: string; name: string | null }>();
 	return results ?? [];
 }
 
 const rankOfUser = async (db: D1Database, userId: string): Promise<RoleRank> => highestRank(await rolesOf(db, userId));
 
-/** True while someone other than the account in `userSql` is a Super Admin for good, on a live account. */
-export const anotherSuperAdminSql = (userSql: string): string => `EXISTS (
-	SELECT 1 FROM rbac_user_roles o JOIN rbac_roles r ON r.id = o.role_id JOIN users u ON u.id = o.user_id
-	WHERE (r.id = 'role_super_admin' OR lower(replace(replace(trim(r.name), ' ', '_'), '-', '_')) = 'super_admin')
-	  AND o.user_id <> ${userSql} AND o.expires_at IS NULL
-	  AND u.status = 'active' AND u.deleted_at IS NULL AND u.id NOT IN (${SYSTEM_USER_IDS_SQL}))`;
+export { anotherSuperAdminSql };
 
 /** Whether the account is the only Super Admin left. */
 export async function isLastSuperAdmin(db: D1Database, userId: string): Promise<boolean> {
@@ -38,7 +29,7 @@ export async function isLastSuperAdmin(db: D1Database, userId: string): Promise<
 	return !row?.another;
 }
 
-export const LAST_SUPER_ADMIN = { error: 'last_super_admin', message: 'This is the last Super Admin. Make someone else a Super Admin first' } as const;
+export { LAST_SUPER_ADMIN };
 
 type Refusal = { status: 400 | 403 | 409; error: string; message: string };
 const roleNotAllowed: Refusal = { status: 403, error: 'role_not_allowed', message: 'Only a Super Admin can do this' };
@@ -60,7 +51,9 @@ type Change =
 	| { kind: 'role'; role: RoleLike; target?: string }
 	| { kind: 'rename'; role: RoleLike; name: string }
 	| { kind: 'account'; userId: string; change: 'roles' | 'other'; ends: boolean }
-	| { kind: 'tenant-admins' };
+	| { kind: 'tenant-admins' }
+	| { kind: 'super-only' }
+	| { kind: 'permissions'; ids: string[] };
 
 async function changesOf(request: Request, db: D1Database): Promise<Change[]> {
 	const method = request.method.toUpperCase();
@@ -92,13 +85,32 @@ async function changesOf(request: Request, db: D1Database): Promise<Change[]> {
 			if (!s[2]) return name ? [{ kind: 'role', role: { name } }] : [];
 			const role = await roleById(s[2]);
 			const changes: Change[] = [{ kind: 'role', role }];
+			const permission = text(body.permissionId);
+			if (s[3] === 'permissions' && method === 'POST' && permission) changes.push({ kind: 'permissions', ids: [permission] });
 			if (!s[3] && method === 'DELETE') changes.push({ kind: 'rename', role, name: '' });
 			else if (!s[3] && name) changes.push({ kind: 'rename', role, name });
 			return changes;
 		}
-		case 'deletions':
+		case 'deletions': {
 			if (s[2] === 'user') return account(s[3], 'roles');
-			return s[2] === 'role' && s[3] ? [{ kind: 'role', role: await roleById(s[3]) }] : [];
+			if (s[2] === 'client') return [{ kind: 'super-only' }];
+			if (s[2] !== 'role' || !s[3]) return [];
+			if (s[4] !== 'restore') return [{ kind: 'role', role: await roleById(s[3]) }];
+			// A restored role gets its permissions back
+			const row = await db.prepare(`SELECT snapshot FROM admin_deletions WHERE kind = 'role' AND item_id = ?`).bind(s[3]).first<{ snapshot: string | null }>();
+			let ids: string[] = [];
+			try {
+				const snapshot = JSON.parse(row?.snapshot ?? '{}') as { permissions?: { permission_id?: unknown }[] };
+				ids = (snapshot.permissions ?? []).map((p) => p.permission_id).filter((id): id is string => typeof id === 'string');
+			} catch {
+				// No snapshot: nothing comes back
+			}
+			return [{ kind: 'role', role: await roleById(s[3]) }, ...(ids.length ? [{ kind: 'permissions' as const, ids }] : [])];
+		}
+		case 'clients':
+			return [{ kind: 'super-only' }];
+		case 'settings':
+			return s[2] === 'staff-passkeys' ? [{ kind: 'super-only' }] : [];
 		case 'sessions': {
 			const session = text(body.sessionId);
 			const owner = session ? await db.prepare('SELECT user_id FROM account_sessions WHERE id = ?').bind(session).first<{ user_id: string }>() : null;
@@ -125,7 +137,19 @@ async function changesOf(request: Request, db: D1Database): Promise<Change[]> {
 	}
 }
 
-async function refusalOf(db: D1Database, actor: RoleRank, change: Change): Promise<Refusal | null> {
+/** Which of these permissions the account holds through its roles in force. */
+async function heldPermissions(db: D1Database, userId: string, ids: string[]): Promise<Set<string>> {
+	const { results } = await db
+		.prepare(
+			`SELECT DISTINCT rp.permission_id AS id FROM rbac_role_permissions rp JOIN rbac_user_roles ur ON ur.role_id = rp.role_id
+			 WHERE ur.user_id = ? AND (ur.expires_at IS NULL OR ur.expires_at > ?) AND rp.permission_id IN (${ids.map(() => '?').join(', ')})`
+		)
+		.bind(userId, Date.now(), ...ids)
+		.all<{ id: string }>();
+	return new Set((results ?? []).map((r) => r.id));
+}
+
+async function refusalOf(db: D1Database, actor: RoleRank, actorId: string, change: Change): Promise<Refusal | null> {
 	switch (change.kind) {
 		case 'role': {
 			const rank = roleRank(change.role);
@@ -142,7 +166,13 @@ async function refusalOf(db: D1Database, actor: RoleRank, change: Change): Promi
 			return change.ends && (await isLastSuperAdmin(db, change.userId)) ? lastSuperAdmin : null;
 		}
 		case 'tenant-admins':
+		case 'super-only':
 			return actor === 2 ? null : roleNotAllowed;
+		case 'permissions': {
+			if (actor === 2) return null;
+			const held = await heldPermissions(db, actorId, change.ids);
+			return change.ids.every((id) => held.has(id)) ? null : { status: 403, error: 'permission_not_held', message: 'You can only give permissions you have yourself' };
+		}
 	}
 }
 
@@ -158,7 +188,7 @@ export async function refuseRoleChange(request: Request, db: D1Database, actorId
 	if (!changes.length) return null;
 	const actor = await rankOfUser(db, actorId);
 	for (const change of changes) {
-		const refusal = await refusalOf(db, actor, change);
+		const refusal = await refusalOf(db, actor, actorId, change);
 		if (!refusal) continue;
 		logger.warn('[roles] Change refused', { actorId, kind: change.kind, error: refusal.error });
 		return Response.json({ error: refusal.error, error_description: refusal.message, message: refusal.message }, { status: refusal.status });
