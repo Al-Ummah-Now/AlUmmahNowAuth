@@ -36,6 +36,7 @@ import { invalidateThemeSettings } from '../themes/runtime';
 import { deleteBirthDate } from '../birth-date/store';
 import { clearTenantCache } from '../services/tenant-cache';
 import { logger } from '../logger';
+import { isLastSuperAdmin, LAST_SUPER_ADMIN } from '../security/role-changes';
 import { enqueue, recordAccountEvent } from '../account-events/record';
 import { withoutAccountEvents } from '../account-events/types';
 import { generateErasedSubject, redactUserAuditEvents, type AuditRedactionOptions } from './audit-redaction';
@@ -120,6 +121,7 @@ const user: KindHandler = {
 			.first<{ id: string; email: string; status: string }>();
 		if (!row) throw new DeletionError(404, 'user_not_found', `User '${userId}' not found`);
 		if (userId === actorId) throw new DeletionError(409, 'cannot_delete_self', 'You cannot delete your own account here');
+		if (await isLastSuperAdmin(env.AUTH_DB, userId)) throw new DeletionError(409, LAST_SUPER_ADMIN.error, LAST_SUPER_ADMIN.message);
 		// Apps hide its content now; they erase it when it is purged
 		const event = await recordAccountEvent(env, { type: 'account-disabled', userId, reason: 'deleted' }, { now, onlyIf: 'live' });
 		return {

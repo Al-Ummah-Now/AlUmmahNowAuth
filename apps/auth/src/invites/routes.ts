@@ -26,6 +26,8 @@ import { createClientAuthMiddleware, type OAuthClient } from '../middleware/clie
 import { withinRateLimit, RATE_LIMIT_PERIOD_SECONDS, getClientIP } from '../rate-limit';
 import { emitAuditEvent } from '../audit-emitter';
 import { AuditEventSeverity, AuditEventType } from '../audit-events';
+import { rolesOf } from '../security/role-changes';
+import { highestRank } from '../../../../packages/ui/src/role-rank.ts';
 import { logger } from '../logger';
 import { isAllowedOrigin } from '../utils/cors';
 import { markRunUser, sinkDecision, SINK_TTL_SECONDS, type RunUsersEnv } from '../utils/e2e-sink';
@@ -173,6 +175,11 @@ function fail(error: unknown): Response {
 	throw error;
 }
 
+/** An invited account that was given Admin or Super Admin is managed in the accounts admin, not by an app. */
+async function requireUnranked(db: D1Database, invite: Invite): Promise<void> {
+	if (highestRank(await rolesOf(db, invite.userId)) > 0) throw new InviteError(403, 'role_not_allowed', 'This account is managed in the accounts admin');
+}
+
 /** Returns a response for /provisioning/invites[/...] or null for other paths. */
 export async function routeInviteProvisioning(request: Request, env: Env, ctx: ExecutionContext, requestId: string, brand: Brand = BRAND): Promise<Response | null> {
 	if (!brand.services.invites) return null;
@@ -260,25 +267,25 @@ export async function routeInviteProvisioning(request: Request, env: Env, ctx: E
 				return json({ invite: await service.requireOwned(id!, client.id), emailSent: delivery.sent, emailError: delivery.error ?? null });
 			}
 			case 'link': {
-				await service.requireOwned(id!, client.id);
+				await requireUnranked(env.AUTH_DB, await service.requireOwned(id!, client.id));
 				const invite = await service.setLinkHash(id!, str(body.tokenHash) ?? '');
 				audit(AuditEventType.USER_INVITE_LINK_CREATED, invite);
 				return json({ invite });
 			}
 			case 'revoke': {
-				await service.requireOwned(id!, client.id);
+				await requireUnranked(env.AUTH_DB, await service.requireOwned(id!, client.id));
 				const invite = await service.revoke(id!, actor, str(body.reason));
 				audit(AuditEventType.USER_INVITE_REVOKED, invite, { reason: invite.deletedReason });
 				return json({ invite });
 			}
 			case 'restore': {
-				await service.requireOwned(id!, client.id);
+				await requireUnranked(env.AUTH_DB, await service.requireOwned(id!, client.id));
 				const invite = await service.restore(id!);
 				audit(AuditEventType.USER_INVITE_RESTORED, invite);
 				return json({ invite });
 			}
 			case 'purge': {
-				await service.requireOwned(id!, client.id);
+				await requireUnranked(env.AUTH_DB, await service.requireOwned(id!, client.id));
 				const invite = await service.requestPurge(id!, actor, str(body.confirm));
 				audit(AuditEventType.USER_INVITE_PURGE_REQUESTED, invite);
 				return json({ invite });

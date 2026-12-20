@@ -20,12 +20,15 @@ import { UserRoleBadge } from "./user-role-badge";
 import { ConfirmDialog } from "./confirm-dialog";
 import { confirmCopy, dirOf, langOf } from "../lib/confirm-copy";
 import { pagesCopy } from "../lib/pages-copy";
+import { mayGive, roleRank, type RoleRank } from "../../../../packages/ui/src/role-rank.ts";
 
 interface UserRoleManagerProps {
   userId: string;
   userEmail: string;
   currentRoles: Array<{ id: string; name: string }>;
   allRoles: Array<{ id: string; name: string; is_system: boolean }>;
+  /** The signed-in admin's rank: only roles they may give or take can be changed */
+  rank: RoleRank;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onRoleAssigned?: () => void;
@@ -41,6 +44,7 @@ export function UserRoleManager({
   userEmail,
   currentRoles,
   allRoles,
+  rank,
   open,
   onOpenChange,
   onRoleAssigned,
@@ -59,7 +63,7 @@ export function UserRoleManager({
 
   // Filter out already assigned roles from the dropdown
   const currentRoleIds = new Set(currentRoles.map((r) => r.id));
-  const availableRoles = allRoles.filter((role) => !currentRoleIds.has(role.id));
+  const availableRoles = allRoles.filter((role) => !currentRoleIds.has(role.id) && mayGive(rank, roleRank(role)));
 
   const handleAddRole = async () => {
     if (!selectedRoleId) return;
@@ -69,13 +73,13 @@ export function UserRoleManager({
     // Submit via fetcher to the appropriate action route
     assignFetcher.submit(
       {
-        action: "assign-role",
+        intent: "assignRole",
         userId,
         roleId: selectedRoleId,
       },
       {
         method: "POST",
-        action: "/api/users/roles",
+        action: "/users",
       }
     );
 
@@ -94,13 +98,13 @@ export function UserRoleManager({
     // Submit via fetcher to the appropriate action route
     removeFetcher.submit(
       {
-        action: "remove-role",
+        intent: "removeRole",
         userId,
         roleId,
       },
       {
         method: "POST",
-        action: "/api/users/roles",
+        action: "/users",
       }
     );
 
@@ -135,20 +139,22 @@ export function UserRoleManager({
                     className="flex items-center justify-between gap-3 p-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-card)]"
                   >
                     <UserRoleBadge role={role.name} lang={lang} />
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => setRoleToRemove(role)}
-                      disabled={isLoading || loadingAction === `remove-${role.id}`}
-                      className="h-8 w-8"
-                    >
-                      {loadingAction === `remove-${role.id}` ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <X className="h-4 w-4" />
-                      )}
-                      <span className="sr-only">{t.remove(role.name)}</span>
-                    </Button>
+                    {mayGive(rank, roleRank(role)) && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => setRoleToRemove(role)}
+                        disabled={isLoading || loadingAction === `remove-${role.id}`}
+                        className="h-8 w-8"
+                      >
+                        {loadingAction === `remove-${role.id}` ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <X className="h-4 w-4" />
+                        )}
+                        <span className="sr-only">{t.remove(role.name)}</span>
+                      </Button>
+                    )}
                   </div>
                 ))}
               </div>

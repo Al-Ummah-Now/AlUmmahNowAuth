@@ -57,6 +57,7 @@ import {
   type RoleWithPermissions,
   type Permission,
 } from "../lib/rbac-api.server";
+import { mayGive, rankOfNames, roleRank } from "../../../../packages/ui/src/role-rank.ts";
 import { getCloudflare } from "../lib/cloudflare-context";
 
 export const meta: MetaFunction<typeof loader> = ({ loaderData, location }) => {
@@ -78,6 +79,8 @@ interface UserWithRole {
 interface LoaderData {
   user: { id: string; email: string };
   authServerUrl: string;
+  /** May the signed-in admin give this role, take it and change it? (Auth checks it again) */
+  givable: boolean;
   role: RoleWithPermissions;
   allPermissions: Record<string, Permission[]>;
   usersWithRole: UserWithRole[];
@@ -97,7 +100,7 @@ export async function loader({ request, params, context }: LoaderFunctionArgs) {
   if (ctx) logger.setContext(ctx);
 
   // Require authentication
-  let user: { id: string; email: string };
+  let user: { id: string; email: string; roles?: string[] };
   try {
     user = await requireAuth(request, env, true);
   } catch (error) {
@@ -138,6 +141,7 @@ export async function loader({ request, params, context }: LoaderFunctionArgs) {
     return {
       user: { id: user.id, email: user.email },
       authServerUrl: getAuthServerUrl(request, env),
+      givable: mayGive(rankOfNames(user.roles), roleRank(roleResponse)),
       role: roleResponse,
       allPermissions,
       usersWithRole,
@@ -260,7 +264,7 @@ export async function action({ request, params, context }: ActionFunctionArgs) {
 }
 
 export default function RoleDetail() {
-  const { user, authServerUrl, role, allPermissions, usersWithRole, names = {} } = useLoaderData<LoaderData>();
+  const { user, authServerUrl, givable, role, allPermissions, usersWithRole, names = {} } = useLoaderData<LoaderData>();
   const fetcher = useFetcher();
   const [searchParams] = useSearchParams();
   const lang = langOf(searchParams);
@@ -276,6 +280,7 @@ export default function RoleDetail() {
   const [userToRemove, setUserToRemove] = useState<UserWithRole | null>(null);
 
   const isSystemRole = role.is_system_role;
+  const editable = givable && !isSystemRole;
 
   // Group permissions by resource
   const permissionsByResource: Record<string, Permission[]> = {};
@@ -400,7 +405,7 @@ export default function RoleDetail() {
                     )}
                   </div>
                 </div>
-                {!isSystemRole && (
+                {editable && (
                   <Button onClick={() => setEditDialogOpen(true)}>
                     <Settings className="h-4 w-4 me-2" />
                     {t.edit}
@@ -421,7 +426,7 @@ export default function RoleDetail() {
                   </CardTitle>
                   <CardDescription>{t.permissionsIntro}</CardDescription>
                 </div>
-                {!isSystemRole && (
+                {editable && (
                   <Button onClick={() => setAddPermissionOpen(true)}>
                     <Plus className="h-4 w-4 me-2" />
                     {t.addPermission}
@@ -441,7 +446,7 @@ export default function RoleDetail() {
                   <Key className="h-12 w-12 text-[var(--color-muted-foreground)] mb-4" />
                   <h3 className="text-lg font-semibold mb-2">{t.noPermissions}</h3>
                   <p className="text-sm text-[var(--color-muted-foreground)] mb-4">{t.noPermissionsText}</p>
-                  {!isSystemRole && (
+                  {editable && (
                     <Button onClick={() => setAddPermissionOpen(true)}>
                       <Plus className="h-4 w-4 me-2" />
                       {t.addPermission}
@@ -471,7 +476,7 @@ export default function RoleDetail() {
                                 </p>
                               )}
                             </div>
-                            {!isSystemRole && (
+                            {editable && (
                               <Button
                                 variant="ghost"
                                 size="icon"
@@ -527,9 +532,11 @@ export default function RoleDetail() {
                           <span className="whitespace-nowrap">{t.colAssigned}: <AdminTime value={user.assigned_at} lang={lang} dateOnly /></span>{c.sep}<span className="whitespace-nowrap">{t.colAssignedBy}: <bdi>{(user.assigned_by && names[user.assigned_by]) || actorLabel(user.assigned_by, lang)}</bdi></span>
                         </div>
                       </div>
-                      <Button variant="ghost" size="icon" onClick={() => setUserToRemove(user)} title={t.removeFromUser(user.email)} aria-label={t.removeFromUser(user.email)}>
-                        <Trash2 className="h-4 w-4 text-[var(--color-destructive-text)]" />
-                      </Button>
+                      {givable && (
+                        <Button variant="ghost" size="icon" onClick={() => setUserToRemove(user)} title={t.removeFromUser(user.email)} aria-label={t.removeFromUser(user.email)}>
+                          <Trash2 className="h-4 w-4 text-[var(--color-destructive-text)]" />
+                        </Button>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -557,15 +564,17 @@ export default function RoleDetail() {
                           <bdi>{(user.assigned_by && names[user.assigned_by]) || actorLabel(user.assigned_by, lang)}</bdi>
                         </TableCell>
                         <TableCell className="text-end">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => setUserToRemove(user)}
-                            title={t.removeFromUser(user.email)}
-                            aria-label={t.removeFromUser(user.email)}
-                          >
-                            <Trash2 className="h-4 w-4 text-[var(--color-destructive-text)]" />
-                          </Button>
+                          {givable && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => setUserToRemove(user)}
+                              title={t.removeFromUser(user.email)}
+                              aria-label={t.removeFromUser(user.email)}
+                            >
+                              <Trash2 className="h-4 w-4 text-[var(--color-destructive-text)]" />
+                            </Button>
+                          )}
                         </TableCell>
                       </TableRow>
                     ))}

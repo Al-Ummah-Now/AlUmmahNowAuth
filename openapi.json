@@ -4937,6 +4937,9 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "The last Super Admin keeps the role (last_super_admin)"
           }
         },
         "security": [
