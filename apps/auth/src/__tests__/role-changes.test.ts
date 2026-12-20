@@ -237,6 +237,7 @@ describe('accounts that hold a role', () => {
 		['end all sessions', 'DELETE', (id) => `/users/${id}/sessions`, undefined, false],
 		['end one session', 'DELETE', (id) => `/users/${id}/sessions/s1`, undefined, false],
 		['revoke tokens', 'DELETE', (id) => `/users/${id}/tokens`, undefined, false],
+		['sign out everywhere', 'POST', (id) => `/users/${id}/force-logout`, undefined, false],
 		['revoke tokens by body', 'POST', () => '/users/tokens/revoke', (id) => ({ user_id: id }), false],
 		['revoke sessions by body', 'POST', () => '/sessions/revoke-user', (id) => ({ tenantId: 'default', userId: id }), false],
 		['send a passkey link', 'POST', (id) => `/users/${id}/passkeys/setup-link`, undefined, false],
@@ -261,9 +262,14 @@ describe('accounts that hold a role', () => {
 	});
 
 	it('an encoded path names the same account', async () => {
-		expect(await as(ADMIN, 'DELETE', `/users/${SUPER.replace('_', '%5F')}`)).toMatchObject(REFUSED);
+		expect(await as(ADMIN, 'DELETE', '/users/usr%5Fsuper')).toMatchObject(REFUSED);
 		expect((await as(ADMIN, 'DELETE', '/users/%E0%A4%A')).status).toBe(400);
 		expect(await statusOf(SUPER)).toBe('active');
+	});
+
+	it('only a path under /admin/users is an account', async () => {
+		expect((await as(SUPER, 'DELETE', `/users${MEMBER}`)).status).toBe(404);
+		expect(await statusOf(MEMBER)).toBe('active');
 	});
 });
 
