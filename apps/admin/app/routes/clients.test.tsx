@@ -9,7 +9,7 @@ import { pagesCopy } from "../lib/pages-copy";
 import ClientsPage, { action } from "./clients";
 
 const api = vi.hoisted(() => ({ createClient: vi.fn(), updateClient: vi.fn() }));
-const admin = { id: "admin", email: "admin@example.com", roles: ["Admin"] };
+const admin = { id: "admin", email: "admin@example.com", roles: ["Super Admin"] };
 const client = {
   client_id: "videos",
   name: "Videos",
@@ -29,8 +29,8 @@ vi.mock("../components/admin-layout", () => ({
 }));
 
 const context = cloudflareLoadContext({}, undefined);
-const show = (lang: "en" | "ar") => {
-  const data = { clients: [client], user: admin, authServerUrl: "" };
+const show = (lang: "en" | "ar", canChange = true) => {
+  const data = { clients: [client], user: admin, authServerUrl: "", canChange };
   const Stub = createRoutesStub([{
     id: "clients", path: "/clients", Component: ClientsPage, loader: () => data,
     action: (args) => action({ ...args, context } as Parameters<typeof action>[0]),
@@ -100,4 +100,13 @@ it("shows saved scopes and supports adding and removing them in the edit dialog"
     grant_types: undefined,
     redirect_uris: undefined,
   })));
+});
+
+it("someone below Super Admin sees the apps without the buttons that change them", () => {
+  const t = pagesCopy("en").clients;
+  show("en", false);
+  expect(screen.getAllByText("Videos").length).toBeGreaterThan(0);
+  expect(screen.queryByRole("button", { name: t.add })).toBeNull();
+  expect(screen.queryByRole("button", { name: t.editOf("Videos") })).toBeNull();
+  expect(screen.queryByRole("button", { name: t.deleteOf("Videos") })).toBeNull();
 });
