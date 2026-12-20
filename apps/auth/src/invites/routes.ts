@@ -26,6 +26,7 @@ import { createClientAuthMiddleware, type OAuthClient } from '../middleware/clie
 import { withinRateLimit, RATE_LIMIT_PERIOD_SECONDS, getClientIP } from '../rate-limit';
 import { emitAuditEvent } from '../audit-emitter';
 import { AuditEventSeverity, AuditEventType } from '../audit-events';
+import { isPlatformAccountId } from '../platform/desk';
 import { rolesOf } from '../security/role-changes';
 import { highestRank } from '../../../../packages/ui/src/role-rank.ts';
 import { logger } from '../logger';
@@ -177,7 +178,7 @@ function fail(error: unknown): Response {
 
 /** An invited account that was given Admin or Super Admin is managed in the accounts admin, not by an app. */
 async function requireUnranked(db: D1Database, invite: Invite): Promise<void> {
-	if (highestRank(await rolesOf(db, invite.userId)) > 0) throw new InviteError(403, 'role_not_allowed', 'This account is managed in the accounts admin');
+	if (isPlatformAccountId(invite.userId) || highestRank(await rolesOf(db, invite.userId)) > 0) throw new InviteError(403, 'role_not_allowed', 'This account is managed in the accounts admin');
 }
 
 /** Returns a response for /provisioning/invites[/...] or null for other paths. */

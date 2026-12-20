@@ -329,10 +329,9 @@ describe('moderation requests', () => {
 	});
 });
 
-describe('tenant admins', () => {
-	it('are set by a Super Admin only', async () => {
-		expect(await as(ADMIN, 'POST', '/tenants/default/admins', { userId: MEMBER, role: 'owner' })).toMatchObject(REFUSED);
-		expect(await as(ADMIN, 'DELETE', `/tenants/default/admins/${MEMBER}`)).toMatchObject(REFUSED);
-		expect((await as(SUPER, 'POST', '/tenants/default/admins', { userId: MEMBER, role: 'owner' })).error).not.toBe('role_not_allowed');
+describe('the old tenant list', () => {
+	it('is read-only, for everyone', async () => {
+		expect(await as(SUPER, 'POST', '/tenants/default/admins', { userId: MEMBER, role: 'owner' })).toMatchObject({ status: 403, error: 'read_only' });
+		expect(await as(ADMIN, 'DELETE', `/tenants/default/admins/${MEMBER}`)).toMatchObject({ status: 403, error: 'read_only' });
 	});
 });

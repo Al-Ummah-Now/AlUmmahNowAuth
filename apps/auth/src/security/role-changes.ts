@@ -4,10 +4,17 @@
  * - a role is given or taken only by someone above it, or by a Super Admin;
  * - deleting, restoring, suspending or unsuspending an account gives or takes all its roles;
  * - any other change to an account needs a role at least as high as the account's;
- * - Admin and Super Admin keep their names, and one lasting Super Admin always stays.
+ * - Admin and Super Admin keep their names, and one lasting Super Admin always stays;
+ * - Platform Admin (platform/desk.ts) is given and taken on the default tenant only, and its holders'
+ *   accounts are changed by platform admins only. Their staff accounts in other tenants (`pa_…`) follow
+ *   the role and are changed by nobody; the role itself can't be changed, copied or deleted;
+ * - the old tenant list (/admin/tenants) is read-only.
+ * Roles are read in the request's tenant.
  */
 import { highestRank, mayChange, mayGive, roleRank, type RoleLike, type RoleRank } from '../../../../packages/ui/src/role-rank.ts';
+import { currentTenantId, DEFAULT_TENANT_ID } from '../../../../packages/tenancy/src/index.ts';
 import { logger } from '../logger';
+import { isPlatformAccountId } from '../platform/desk';
 import { SYSTEM_USER_IDS_SQL } from './system-accounts';
 
 /** The account's roles in force, from D1. */
@@ -15,12 +22,14 @@ export async function rolesOf(db: D1Database, userId: string): Promise<RoleLike[
 	const { results } = await db
 		.prepare(
 			`SELECT ur.role_id AS id, r.name AS name FROM rbac_user_roles ur LEFT JOIN rbac_roles r ON r.id = ur.role_id
-			 WHERE ur.user_id = ? AND (ur.expires_at IS NULL OR ur.expires_at > ?)`
+			 WHERE ur.user_id = ? AND ur.tenant_id = ? AND (ur.expires_at IS NULL OR ur.expires_at > ?)`
 		)
-		.bind(userId, Date.now())
+		.bind(userId, currentTenantId(), Date.now())
 		.all<{ id: string; name: string | null }>();
 	return results ?? [];
 }
+
+const sqlText = (value: string): string => `'${value.replace(/'/g, "''")}'`;
 
 const rankOfUser = async (db: D1Database, userId: string): Promise<RoleRank> => highestRank(await rolesOf(db, userId));
 
@@ -28,12 +37,12 @@ const rankOfUser = async (db: D1Database, userId: string): Promise<RoleRank> => 
 export const anotherSuperAdminSql = (userSql: string): string => `EXISTS (
 	SELECT 1 FROM rbac_user_roles o JOIN rbac_roles r ON r.id = o.role_id JOIN users u ON u.id = o.user_id
 	WHERE (r.id = 'role_super_admin' OR lower(replace(replace(trim(r.name), ' ', '_'), '-', '_')) = 'super_admin')
-	  AND o.user_id <> ${userSql} AND o.expires_at IS NULL
+	  AND o.user_id <> ${userSql} AND o.tenant_id = ${sqlText(currentTenantId())} AND o.expires_at IS NULL
 	  AND u.status = 'active' AND u.deleted_at IS NULL AND u.id NOT IN (${SYSTEM_USER_IDS_SQL}))`;
 
 /** Whether the account is the only Super Admin left. */
 export async function isLastSuperAdmin(db: D1Database, userId: string): Promise<boolean> {
-	if ((await rankOfUser(db, userId)) < 2) return false;
+	if (!(await rolesOf(db, userId)).some((role) => roleRank(role) === 2)) return false;
 	const row = await db.prepare(`SELECT ${anotherSuperAdminSql('?1')} AS another`).bind(userId).first<{ another: number }>();
 	return !row?.another;
 }
@@ -42,6 +51,10 @@ export const LAST_SUPER_ADMIN = { error: 'last_super_admin', message: 'This is t
 
 type Refusal = { status: 400 | 403 | 409; error: string; message: string };
 const roleNotAllowed: Refusal = { status: 403, error: 'role_not_allowed', message: 'Only a Super Admin can do this' };
+const platformOnly: Refusal = { status: 403, error: 'platform_admin_only', message: 'Only a platform admin can do this' };
+const staffAccount: Refusal = { status: 403, error: 'platform_admin_only', message: "A platform admin's account is managed on the main site" };
+const platformRole: Refusal = { status: 403, error: 'platform_admin_only', message: "The platform admin role can't be changed here" };
+const readOnly: Refusal = { status: 403, error: 'read_only', message: 'Brands are set up in code, not here' };
 const lastSuperAdmin: Refusal = { status: 409, ...LAST_SUPER_ADMIN };
 
 async function jsonBody(request: Request): Promise<Record<string, unknown>> {
@@ -60,7 +73,7 @@ type Change =
 	| { kind: 'role'; role: RoleLike; target?: string }
 	| { kind: 'rename'; role: RoleLike; name: string }
 	| { kind: 'account'; userId: string; change: 'roles' | 'other'; ends: boolean }
-	| { kind: 'tenant-admins' };
+	| { kind: 'read-only' };
 
 async function changesOf(request: Request, db: D1Database): Promise<Change[]> {
 	const method = request.method.toUpperCase();
@@ -80,7 +93,7 @@ async function changesOf(request: Request, db: D1Database): Promise<Change[]> {
 			if (s[2] === 'tokens') return account(body.user_id, 'other');
 			if (s[3] === 'roles') {
 				const roles = s[4] ? [s[4]] : [text(body.roleId), text(body.role_id)].filter((id): id is string => !!id);
-				return Promise.all(roles.map(async (id) => ({ kind: 'role' as const, role: await roleById(id), ...(method === 'DELETE' ? { target: s[2] } : {}) })));
+				return Promise.all(roles.map(async (id) => ({ kind: 'role' as const, role: await roleById(id), target: s[2] })));
 			}
 			if (method === 'DELETE' && !s[3]) return account(s[2], 'roles', true);
 			if (s[3] === 'suspend') return account(s[2], 'roles', true);
@@ -119,7 +132,7 @@ async function changesOf(request: Request, db: D1Database): Promise<Change[]> {
 			return account(row?.subject_user_id, ends ? 'roles' : 'other', ends);
 		}
 		case 'tenants':
-			return s[3] === 'admins' ? [{ kind: 'tenant-admins' }] : [];
+			return [{ kind: 'read-only' }];
 		default:
 			return [];
 	}
@@ -129,20 +142,27 @@ async function refusalOf(db: D1Database, actor: RoleRank, change: Change): Promi
 	switch (change.kind) {
 		case 'role': {
 			const rank = roleRank(change.role);
-			if (!mayGive(actor, rank)) return roleNotAllowed;
-			return rank === 2 && change.target && (await isLastSuperAdmin(db, change.target)) ? lastSuperAdmin : null;
+			if (rank === 3 && (!change.target || currentTenantId() !== DEFAULT_TENANT_ID)) return platformRole;
+			if (change.target && isPlatformAccountId(change.target)) return staffAccount;
+			if (!mayGive(actor, rank)) return rank === 3 ? platformOnly : roleNotAllowed;
+			if (!change.target) return null;
+			// Any role of a platform admin's account, as for the account itself
+			if (actor < 3 && (await rankOfUser(db, change.target)) === 3) return platformOnly;
+			return rank === 2 && (await isLastSuperAdmin(db, change.target)) ? lastSuperAdmin : null;
 		}
 		case 'rename':
+			if (roleRank(change.role) === 3 || roleRank({ name: change.name }) === 3) return platformRole;
 			return roleRank(change.role) > 0 && change.name !== change.role.name
 				? { status: 403, error: 'role_fixed', message: "Admin and Super Admin can't be renamed or deleted" }
 				: mayGive(actor, roleRank({ name: change.name })) ? null : roleNotAllowed;
 		case 'account': {
+			if (isPlatformAccountId(change.userId)) return staffAccount;
 			const rank = await rankOfUser(db, change.userId);
-			if (!(change.change === 'roles' ? mayGive(actor, rank) : mayChange(actor, rank))) return roleNotAllowed;
+			if (!(change.change === 'roles' ? mayGive(actor, rank) : mayChange(actor, rank))) return rank === 3 ? platformOnly : roleNotAllowed;
 			return change.ends && (await isLastSuperAdmin(db, change.userId)) ? lastSuperAdmin : null;
 		}
-		case 'tenant-admins':
-			return actor === 2 ? null : roleNotAllowed;
+		case 'read-only':
+			return readOnly;
 	}
 }
 

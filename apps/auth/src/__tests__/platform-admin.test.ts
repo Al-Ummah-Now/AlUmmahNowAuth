@@ -2,12 +2,15 @@
  * Platform admins (platform/): the one role that opens every tenant. It lives on the default tenant, a
  * ticket works once, in one browser, for one tenant, and losing the role closes every tenant opened with it.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { decodeJwt } from 'jose';
 import { clearPolicyCache, writeStaffPasskeySetting } from '../passkeys/policy';
 import { PLATFORM_ADMIN_ROLE_ID } from '../platform/desk';
 import { ownPath } from '../platform/routes';
-import { addUser, AUN, Browser, call, dbOf, E, grant, machineToken, SECOND, setupTwoTenants, storageOf, token, userId, APP, PASSWORD } from './helpers/two-tenants';
+import { addUser, AUN, Browser, call, dbOf, E, grant, machineToken, SECOND, setupTwoTenants, storageOf, token, userId, APP, MACHINE, PASSWORD } from './helpers/two-tenants';
+import schema from '../../schema.snapshot.sql?raw';
+import { createActionRunner } from '../moderation/actions';
+import { sqlStatements } from '../test-setup';
 import { Storage } from '@al-ummah-now/openauth/storage/storage';
 import { ScryptHasher } from '@al-ummah-now/openauth/provider/password';
 
@@ -153,20 +156,114 @@ describe('losing the role', () => {
 });
 
 describe('only a platform admin makes or changes one', () => {
-	const ask = async (issuer: string, actor: string, method: string, path: string, body?: object) =>
-		call(`${issuer}/admin${path}`, {
+	const ask = async (issuer: string, actor: string, method: string, path: string, body?: object) => {
+		const res = await call(`${issuer}/admin${path}`, {
 			method,
 			headers: { authorization: `Bearer ${await machineToken(issuer)}`, 'X-Acting-User-Id': actor, 'content-type': 'application/json' },
 			...(body ? { body: JSON.stringify(body) } : {}),
 		});
+		return { status: res.status, error: ((await res.json().catch(() => ({}))) as { error?: string }).error };
+	};
+	const PLATFORM_ONLY = { status: 403, error: 'platform_admin_only' };
 	const admin = (issuer: string) => userId(issuer, 'admin');
 	const owner = userId(AUN, 'owner');
 	const role = { roleId: PLATFORM_ADMIN_ROLE_ID };
+	const now = Date.now();
 
-	it('a super admin can\'t give it, take it, or touch a platform admin\'s account', async () => {
-		expect((await ask(AUN, admin(AUN), 'POST', `/users/${admin(AUN)}/roles`, role)).status).toBe(403);
-		expect((await ask(AUN, admin(AUN), 'DELETE', `/users/${owner}/roles/${PLATFORM_ADMIN_ROLE_ID}`)).status).toBe(403);
-		expect((await ask(AUN, admin(AUN), 'PATCH', `/users/${owner}`, { email: 'me@example.com' })).status).toBe(403);
+	beforeAll(async () => {
+		// The rest of the schema on the default database (test-setup makes only part of it)
+		for (const statement of sqlStatements(schema)) await E.AUTH_DB.prepare(statement).run().catch(() => undefined);
+		await open(await ownerBrowser());
+		for (const [issuer, target] of [[AUN, owner], [SECOND, staffId]] as const) {
+			const db = dbOf(issuer);
+			const tenant = issuer === AUN ? 'default' : 'testbrand';
+			await db
+				.prepare(`INSERT OR REPLACE INTO user_invites (id, tenant_id, user_id, email, client_id, invited_by, created_at, updated_at, expires_at) VALUES (?, ?, ?, 'target@example.com', ?, 'test', ?, ?, ?)`)
+				.bind(INVITE, tenant, target, MACHINE.id, now, now, now + 864e5).run();
+			for (const action of ACTIONS) {
+				await db
+					.prepare(
+						`INSERT OR REPLACE INTO moderation_requests (id, client_id, subject_user_id, action, reason_category, reason, requested_by_id, requested_by_name, idempotency_key, payload_hash, status, created_at, updated_at)
+						 VALUES (?, ?, ?, ?, 'spam', 'r', 'v', 'V', ?, 'h', 'pending', ?, ?)`
+					)
+					.bind(`mod_${action}`, MACHINE.id, target, action, `mod_${action}`, now, now).run();
+			}
+		}
+	});
+
+	// A route that the platform admin may use ends the session: it is there again for the next
+	beforeEach(async () => {
+		for (const [issuer, target] of [[AUN, owner], [SECOND, staffId]] as const) {
+			const db = dbOf(issuer);
+			await db.prepare(`INSERT OR REPLACE INTO browser_sessions (id, tenant_id, created_at, last_activity) VALUES ('bs_target', ?, ?, ?)`).bind(issuer === AUN ? 'default' : 'testbrand', now, now).run();
+			await db
+				.prepare(`INSERT OR REPLACE INTO account_sessions (id, browser_session_id, user_id, authenticated_at, expires_at, subject_type, refresh_token, client_id) VALUES ('as_target', 'bs_target', ?, ?, ?, 'user', 'r', ?)`)
+				.bind(target, now, now + 1e6, MACHINE.id).run();
+		}
+	});
+
+	const INVITE = `inv_${'e'.repeat(32)}`;
+	const ACTIONS = ['suspend_account', 'delete_account', 'require_password_reset', 'revoke_sessions'] as const;
+	/** Every admin route that changes an account, with the account in the path or the body. */
+	const ROUTES: [string, string, (id: string) => string, ((id: string) => object)?][] = [
+		['give a role', 'POST', (id) => `/users/${id}/roles`, () => ({ roleId: 'role_moderator' })],
+		['take a role', 'DELETE', (id) => `/users/${id}/roles/role_admin`],
+		['change the email', 'PATCH', (id) => `/users/${id}`, () => ({ email: 'me@example.com' })],
+		['change the email (PUT)', 'PUT', (id) => `/users/${id}`, () => ({ email: 'me@example.com' })],
+		['delete', 'DELETE', (id) => `/users/${id}`],
+		['suspend', 'POST', (id) => `/users/${id}/suspend`],
+		['unsuspend', 'POST', (id) => `/users/${id}/unsuspend`],
+		['restore', 'POST', (id) => `/deletions/user/${id}/restore`],
+		['delete permanently', 'POST', (id) => `/deletions/user/${id}/purge`, (id) => ({ confirm: id })],
+		['ask for a new password', 'POST', (id) => `/users/${id}/force-password-reset`],
+		['clear that', 'POST', (id) => `/users/${id}/clear-password-reset`],
+		['send a passkey link', 'POST', (id) => `/users/${id}/passkeys/setup-link`],
+		['remove a passkey', 'DELETE', (id) => `/users/${id}/passkeys/cred1`],
+		['end all sessions', 'DELETE', (id) => `/users/${id}/sessions`],
+		['end one session', 'DELETE', (id) => `/users/${id}/sessions/as_target`],
+		['sign out everywhere', 'POST', (id) => `/users/${id}/force-logout`],
+		['revoke tokens', 'DELETE', (id) => `/users/${id}/tokens`],
+		['revoke tokens by body', 'POST', () => '/users/tokens/revoke', (id) => ({ user_id: id })],
+		['end sessions by body', 'POST', () => '/sessions/revoke-user', (id) => ({ tenantId: 'default', userId: id })],
+		['end a browser session by its ID', 'POST', () => '/sessions/revoke', () => ({ sessionId: 'bs_target', tenantId: 'default' })],
+		['end an account session by its ID', 'POST', () => '/sessions/revoke', () => ({ sessionId: 'as_target', tenantId: 'default' })],
+		['withdraw an invite', 'POST', () => `/invites/${INVITE}/revoke`],
+		...ACTIONS.flatMap((action) => [
+			[`approve ${action} from the queue`, 'POST', () => `/moderation-requests/mod_${action}/approve`, () => ({ note: 'ok' })],
+			[`run ${action} from the queue`, 'POST', () => `/moderation-requests/mod_${action}/execute`, () => ({})],
+		] as [string, string, (id: string) => string, (id: string) => object][]),
+	];
+
+	it.each(ROUTES)("%s: a super admin can't, on a platform admin's account", async (_, method, path, body) => {
+		expect(await ask(AUN, admin(AUN), method, path(owner), body?.(owner))).toMatchObject(PLATFORM_ONLY);
+		// A platform admin can, and the super admin still can on everyone else
+		expect((await ask(AUN, owner, method, path(admin(AUN)), body?.(admin(AUN)))).error).not.toBe('platform_admin_only');
+	});
+
+	it.each(ROUTES)("%s: nobody can, on a platform admin's staff account in another tenant", async (_, method, path, body) => {
+		expect(await ask(SECOND, admin(SECOND), method, path(staffId), body?.(staffId))).toMatchObject(PLATFORM_ONLY);
+	});
+
+	it.each(['link', 'revoke', 'restore', 'purge'])("an app's invite %s leaves a platform admin's account alone", async (action) => {
+		const { INVITE_CLIENT_SCOPE } = await import('../../../../packages/auth-contract/client-scopes');
+		await E.AUTH_DB.prepare(`UPDATE oauth_clients SET scopes = ? WHERE id = ?`).bind(JSON.stringify(['admin:users', 'admin:roles', INVITE_CLIENT_SCOPE]), MACHINE.id).run();
+		const res = await call(`${AUN}/provisioning/invites/${INVITE}/${action}`, {
+			method: 'POST',
+			headers: { authorization: `Basic ${btoa(`${MACHINE.id}:${MACHINE.secret}`)}`, 'content-type': 'application/json' },
+			body: JSON.stringify({ actor: { userId: admin(AUN), email: 'admin@example.com' }, tokenHash: 'c'.repeat(64), confirm: 'target@example.com' }),
+		});
+		expect(res.status).toBe(403);
+	});
+
+	it('a queued action stops when its account has become a platform admin', async () => {
+		for (const action of ACTIONS) expect(await createActionRunner(E)(action, owner, 'default'), action).toMatchObject({ ok: false, permanent: true });
+		expect(await createActionRunner(E)('require_password_reset', staffId, 'testbrand')).toMatchObject({ ok: false, permanent: true });
+		expect(await E.AUTH_DB.prepare('SELECT status FROM users WHERE id = ?').bind(owner).first()).toEqual({ status: 'active' });
+	});
+
+	it("a super admin can't give it, take it, or touch a platform admin's account", async () => {
+		expect(await ask(AUN, admin(AUN), 'POST', `/users/${admin(AUN)}/roles`, role)).toMatchObject(PLATFORM_ONLY);
+		expect(await ask(AUN, admin(AUN), 'DELETE', `/users/${owner}/roles/${PLATFORM_ADMIN_ROLE_ID}`)).toMatchObject(PLATFORM_ONLY);
 		// Everyone else is still theirs to manage
 		expect((await ask(AUN, admin(AUN), 'POST', `/users/${userId(AUN)}/roles`, { roleId: 'role_moderator' })).status).toBe(200);
 	});
@@ -176,15 +273,29 @@ describe('only a platform admin makes or changes one', () => {
 		expect((await ask(AUN, owner, 'DELETE', `/users/${admin(AUN)}/roles/${PLATFORM_ADMIN_ROLE_ID}`)).status).toBe(200);
 	});
 
-	it('the role can\'t be changed, copied or made in another tenant', async () => {
+	it("the role can't be changed, copied or made in another tenant", async () => {
 		expect((await ask(AUN, owner, 'PATCH', `/roles/${PLATFORM_ADMIN_ROLE_ID}`, { name: 'Anything' })).status).toBe(403);
 		expect((await ask(AUN, owner, 'DELETE', `/roles/${PLATFORM_ADMIN_ROLE_ID}`)).status).toBe(403);
-		for (const issuer of [AUN, SECOND]) expect((await ask(issuer, admin(issuer), 'POST', '/roles', { name: 'platform-admin' })).status).toBe(403);
+		expect((await ask(AUN, owner, 'POST', `/roles/${PLATFORM_ADMIN_ROLE_ID}/permissions`, { permissionId: 'p' })).status).toBe(403);
+		expect((await ask(AUN, owner, 'POST', `/deletions/role/${PLATFORM_ADMIN_ROLE_ID}/restore`)).status).toBe(403);
+		for (const issuer of [AUN, SECOND]) {
+			expect((await ask(issuer, admin(issuer), 'POST', '/roles', { name: 'platform-admin' })).status).toBe(403);
+			expect((await ask(issuer, admin(issuer), 'PATCH', '/roles/role_moderator', { name: 'Platform Admin' })).status).toBe(403);
+		}
+		expect((await ask(AUN, owner, 'POST', '/roles', { name: 'Platform_Admin' })).status).toBe(403);
 		expect((await ask(SECOND, admin(SECOND), 'POST', `/users/${admin(SECOND)}/roles`, role)).status).toBe(403);
 	});
 
-	it('the other tenant\'s admins can\'t take over the staff account', async () => {
-		await open(await ownerBrowser());
-		expect((await ask(SECOND, admin(SECOND), 'PATCH', `/users/${staffId}`, { email: 'me@example.com' })).status).toBe(403);
+	it('the old tenant list is read-only', async () => {
+		for (const [method, path, body] of [
+			['POST', '/tenants', { id: 'x', name: 'X' }],
+			['PUT', '/tenants/default', { name: 'X' }],
+			['DELETE', '/tenants/default'],
+			['POST', '/tenants/default/admins', { userId: owner, role: 'owner' }],
+			['DELETE', `/tenants/default/admins/${owner}`],
+		] as [string, string, object?][]) {
+			expect(await ask(AUN, owner, method, path, body), `${method} ${path}`).toMatchObject({ status: 403, error: 'read_only' });
+		}
+		expect((await ask(AUN, owner, 'GET', '/tenants')).error).not.toBe('read_only');
 	});
 });

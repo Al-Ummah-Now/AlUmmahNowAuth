@@ -70,7 +70,6 @@ import { noIndexWorker } from '../../../packages/ui/src/crawlers.ts';
 import { releaseCheckedWorker } from '../../../packages/ui/src/release-check.ts';
 import { resolveUserDisplayName } from "../../../packages/ui/src/display-name.ts";
 import { PlatformDesk } from './platform/desk';
-import { platformRoleGuard } from './platform/guard';
 import { tenantCustomDomains } from "./utils/tenant-domains";
 import { BRAND } from "../../../packages/ui/src/brand/index.ts";
 import { guardIssuerStorage, handleTokenRevoke, parseAccessTtl, parseRefreshTtl } from "./revocation/token-gate";
@@ -431,8 +430,6 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
     adminUserApp.use('*', methodCompatMiddleware);
     // System accounts: hidden by id, never changed, never granted a role (custom/system-account-guard.ts)
     adminUserApp.use('*', systemAccountGuard({ users: true }));
-    // The platform admin role and its holders: changed by platform admins only (platform/guard.ts)
-    adminUserApp.use('*', platformRoleGuard(platform));
     // Suspend/delete/session wipe/forced reset sign the user out everywhere (#437)
     adminUserApp.use('*', revokeOnAdminUserAction(env.TOKEN_REVOCATIONS, env.AUTH_DB, env.APP_CONFIG, env.MODERATION_QUEUE));
     // A deleted role can't be assigned; DELETE /:id is a soft delete (deletions/), ahead of OpenAuth's
@@ -453,7 +450,6 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
     adminRbacApp.use('*', adminContextMiddleware);
     adminRbacApp.use('*', methodCompatMiddleware);
     adminRbacApp.use('*', systemAccountGuard());
-    adminRbacApp.use('*', platformRoleGuard(platform));
     // Deleted roles: hidden from OpenAuth's role routes, not assignable; DELETE is a soft delete
     adminRbacApp.use('*', hideDeleted('role', { prefix: 'roles', listKey: 'roles' }));
     adminRbacApp.use('*', refuseDeletedRoleAssignment());
