@@ -45,21 +45,21 @@
     "valibot": "^1.6.0"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "~1.72.2",
-    "@cloudflare/workers-types": "^5.20261210.1",
-    "@react-router/dev": "^8.5.4",
+    "@cloudflare/vite-plugin": "~1.72.3",
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@react-router/dev": "^8.5.5",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^26.6.12",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitest/coverage-v8": "^5.1.2",
     "happy-dom": "^21.0.4",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
-    "vite": "^8.4.2",
+    "vite": "^8.4.4",
     "vitest": "^5.1.2",
-    "wrangler": "~4.173.1"
+    "wrangler": "~4.176.0"
   }
 }
