@@ -144,6 +144,36 @@ describe('POST /test/run-users/delete/:email', () => {
 		expect(await ENV.AUTH_STORAGE.get(`test:invite:${RUN_EMAIL}`)).toBeNull();
 	});
 
+	it('promotes a run account to admin or super_admin and still cleans it up even as the sole Super Admin', async () => {
+		await addUser('run-super', RUN_EMAIL);
+		await ENV.AUTH_DB.prepare(`INSERT OR IGNORE INTO rbac_roles (id, name, tenant_id) VALUES ('role_super_admin', 'Super Admin', 'default')`).run();
+		await ENV.AUTH_DB.prepare(`DELETE FROM rbac_user_roles WHERE role_id = 'role_super_admin'`).run();
+
+		const bad = await routeTestEndpoints(
+			req(`/test/promote/${encodeURIComponent(RUN_EMAIL)}?role=platform_admin`),
+			qaEnv() as never,
+			ctx,
+			false
+		);
+		expect(bad?.status).toBe(400);
+
+		const promoted = await routeTestEndpoints(
+			req(`/test/promote/${encodeURIComponent(RUN_EMAIL)}?role=super_admin`),
+			qaEnv() as never,
+			ctx,
+			false
+		);
+		expect(promoted?.status).toBe(200);
+		expect(await promoted!.json()).toMatchObject({ success: true, user: { id: 'run-super', email: RUN_EMAIL, role: 'super_admin' } });
+		const roleRow = await ENV.AUTH_DB.prepare(`SELECT role_id FROM rbac_user_roles WHERE user_id = 'run-super'`).first<{ role_id: string }>();
+		expect(roleRow?.role_id).toBe('role_super_admin');
+
+		const res = await del(RUN_EMAIL);
+		expect(res?.status).toBe(200);
+		expect(await res!.json()).toMatchObject({ success: true, found: 1, purged: 1 });
+		expect(await userCount(RUN_EMAIL)).toBe(0);
+	});
+
 	it('a failure answers delete_failed without the error text (it stays in the log)', async () => {
 		const leaky = 'D1_ERROR: no such column: secret_col at offset 72: SQLITE_ERROR';
 		const storage = {

@@ -123,8 +123,13 @@ async function remove(email: string, request: Request, ip: string, env: RunUserR
 			try {
 				await softDelete(deletionEnv, 'user', user.id, actor, { reason: 'E2E run teardown' });
 			} catch (error) {
-				// A retry after a failed purge finds the account already soft-deleted
-				if (!(error instanceof DeletionError && (error.code === 'already_deleted' || error.code === 'user_not_found'))) throw error;
+				if (error instanceof DeletionError && error.code === 'last_super_admin') {
+					// A marked E2E run account promoted to Super Admin must still be cleaned up if no other permanent Super Admin exists in this DB.
+					await env.AUTH_DB.prepare('DELETE FROM rbac_user_roles WHERE user_id = ?').bind(user.id).run();
+					await softDelete(deletionEnv, 'user', user.id, actor, { reason: 'E2E run teardown' });
+				} else if (!(error instanceof DeletionError && (error.code === 'already_deleted' || error.code === 'user_not_found'))) {
+					throw error;
+				}
 			}
 			try {
 				await requestPurge(deletionEnv, 'user', user.id, actor, user.email);

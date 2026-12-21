@@ -291,6 +291,38 @@ export class ModerationStore {
 		await this.db.prepare(`UPDATE moderation_requests SET ${sets.join(', ')} WHERE id = ?`).bind(...values, id).run();
 	}
 
+	/**
+	 * Marks a queued action done atomically with its "actioned" history event so a
+	 * concurrent poll never observes status='actioned' before the event row exists.
+	 */
+	async completeExecution(
+		id: string,
+		fields: { action_result: unknown; attempts: number },
+		now = Date.now()
+	): Promise<ModerationRequestRow | null> {
+		const from = allowedFrom('execute');
+		const placeholders = from.map(() => '?').join(', ');
+		const eventId = `mre_${crypto.randomUUID().replace(/-/g, '')}`;
+		const [, updateResult] = await this.db.batch([
+			this.db
+				.prepare(
+					`INSERT INTO moderation_request_events (id, request_id, type, actor_type, actor_id, actor_name, note, metadata, created_at)
+					 SELECT ?, ?, 'actioned', 'system', 'moderation-actions', NULL, NULL, ?, ?
+					 WHERE EXISTS (SELECT 1 FROM moderation_requests WHERE id = ? AND status IN (${placeholders}))`
+				)
+				.bind(eventId, id, JSON.stringify({ attempts: fields.attempts }), now, id, ...from),
+			this.db
+				.prepare(
+					`UPDATE moderation_requests
+					 SET status = 'actioned', execution_status = 'done', execution_updated_at = ?, updated_at = ?, actioned_at = ?, action_result = ?, action_error = NULL
+					 WHERE id = ? AND status IN (${placeholders})`
+				)
+				.bind(now, now, now, fields.action_result === null ? null : JSON.stringify(fields.action_result), id, ...from),
+		]);
+		if (!updateResult.meta?.changes) return null;
+		return this.get(id);
+	}
+
 	/** Requests whose action failed for good: they need an auth admin. */
 	async needsAttentionCount(): Promise<number> {
 		const row = await this.db.prepare("SELECT COUNT(*) AS n FROM moderation_requests WHERE execution_status = 'failed' AND status = 'approved'").first<{ n: number }>();

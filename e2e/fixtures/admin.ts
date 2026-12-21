@@ -16,15 +16,22 @@ import { TEST_PASSWORD } from '../utils/test-credentials';
  *
  * @param page - Playwright page object
  * @param email - Admin user email address
+ * @param options - Optional promotion role ('admin' by default; 'super_admin' for Super Admin-only flows)
  * @returns Promise that resolves when login is complete
  */
-export async function loginAdmin(page: Page, email: string): Promise<void> {
+export async function loginAdmin(
+  page: Page,
+  email: string,
+  options: { role?: 'admin' | 'super_admin' } = {}
+): Promise<void> {
+  const role = options.role ?? 'admin';
+
   // First, register the user if they don't exist (using profile app)
   // This creates the user with role='user' by default
   await register(page, email);
 
-  // Upgrade the user to admin role via the test endpoint
-  // This is only available in localhost (E2E testing)
+  // Upgrade the user to admin or super_admin role via the test endpoint
+  // This is only available in non-production environments (E2E testing)
   // Requires TEST_PROMOTE_SECRET header for security
   const testSecret = process.env.TEST_PROMOTE_SECRET;
   if (!testSecret) {
@@ -34,7 +41,9 @@ export async function loginAdmin(page: Page, email: string): Promise<void> {
   // Node fetch, not page.request: Playwright records page.request (and any request context made
   // in a test) in the trace with its headers, so a retried spec's trace carried both secrets
   // (Test Suite runs since a3a8884; the artifact scan deleted them before upload).
-  const response = await fetch(`${TEST_URLS.authServer}/test/promote/${encodeURIComponent(email)}`, {
+  const promoteUrl = new URL(`${TEST_URLS.authServer}/test/promote/${encodeURIComponent(email)}`);
+  if (role !== 'admin') promoteUrl.searchParams.set('role', role);
+  const response = await fetch(promoteUrl.toString(), {
     method: 'POST',
     headers: {
       'X-Test-Secret': testSecret,
@@ -44,7 +53,7 @@ export async function loginAdmin(page: Page, email: string): Promise<void> {
   });
 
   if (!response.ok) {
-    throw new Error(`Failed to promote user to admin: ${response.status} - ${await response.text()}`);
+    throw new Error(`Failed to promote user to ${role}: ${response.status} - ${await response.text()}`);
   }
 
   // IMPORTANT: After promoting to admin, clear cookies to force fresh OAuth flow

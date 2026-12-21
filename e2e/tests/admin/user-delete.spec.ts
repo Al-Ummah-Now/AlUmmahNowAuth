@@ -93,20 +93,6 @@ test.describe('Admin User Deletion', () => {
     await expect.poll(() => userRowsMatching(page, userEmail), { timeout: 30000, intervals: [1000, 2000, 3000, 5000] }).toBe(0);
   });
 
-  test('should delete admin user successfully', async ({ page }) => {
-    // Create a test admin
-    const adminEmail = generateAdminCreatedEmail('delete-admin');
-    await createUser(page, { email: adminEmail, role: 'admin' });
-
-    // Delete admin user
-    await deleteUser(page, adminEmail);
-
-    // Verify admin is removed from list
-    await expect(
-      page.locator(`tr:has-text("${adminEmail}")`)
-    ).not.toBeVisible();
-  });
-
   test('should handle deletion of non-existent user gracefully', async ({
     page,
   }) => {
@@ -163,5 +149,25 @@ test.describe('Admin User Deletion', () => {
     await expect(page.locator(`tr:has-text("${user1Email}")`)).not.toBeVisible();
     await expect(page.locator(`tr:has-text("${user2Email}")`)).not.toBeVisible();
     await expect(page.locator(`tr:has-text("${user3Email}")`)).not.toBeVisible();
+  });
+});
+
+// Creating and deleting an Admin user requires a Super Admin (#635)
+test.describe('Admin User Deletion (Super Admin)', () => {
+  test.describe.configure({ timeout: 90_000 });
+
+  test.beforeEach(async ({ page }) => {
+    await loginAdmin(page, TEST_USERS.admin().email, { role: 'super_admin' });
+  });
+
+  test('should delete admin user successfully', async ({ page }) => {
+    const adminEmail = generateAdminCreatedEmail('delete-admin');
+    await createUser(page, { email: adminEmail, role: 'admin' });
+
+    await deleteUser(page, adminEmail);
+
+    await expect(
+      page.locator(`tr:has-text("${adminEmail}")`)
+    ).not.toBeVisible();
   });
 });

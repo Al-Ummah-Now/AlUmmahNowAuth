@@ -43,50 +43,6 @@ test.describe('Admin User Editing', () => {
     ).not.toBeVisible();
   });
 
-  test('should edit user role from user to admin', async ({ page }) => {
-    // Create a test user
-    const userEmail = generateAdminCreatedEmail('role-change');
-    await createUser(page, { email: userEmail, role: 'member' });
-
-    // Edit user role
-    await editUser(page, userEmail, { roles: ['Admin'] });
-
-    // Verify role updated in list
-    // Already on /users page from previous action
-    const userRow = page.locator(`tr:has-text("${userEmail}")`);
-    await expect(userRow.locator('text=/admin/i')).toBeVisible();
-  });
-
-  test('should edit user role from admin to member', async ({ page }) => {
-    // Create a test admin - use prefix that doesn't conflict with role names
-    const adminEmail = generateAdminCreatedEmail('role-change-admin');
-    await createUser(page, { email: adminEmail, role: 'admin' });
-
-    // Edit user role to member (the basic user role in the system)
-    await editUser(page, adminEmail, { roles: ['Member'] });
-
-    // Verify role updated in list
-    // Already on /users page from previous action
-    const userRow = page.locator(`tr:has-text("${adminEmail}")`);
-    await expect(userRow.getByRole('cell', { name: 'Member', exact: true })).toBeVisible();
-  });
-
-  test('should edit both email and role simultaneously', async ({ page }) => {
-    // Create a test user
-    const originalEmail = generateAdminCreatedEmail('both-change');
-    await createUser(page, { email: originalEmail, role: 'member' });
-
-    // Edit both fields
-    const newEmail = generateAdminCreatedEmail('both-updated');
-    await editUser(page, originalEmail, { email: newEmail, roles: ['Admin'] });
-
-    // Verify both updated
-    // Already on /users page from previous action
-    const userRow = page.locator(`tr:has-text("${newEmail}")`);
-    await expect(userRow).toBeVisible();
-    await expect(userRow.locator('text=/admin/i')).toBeVisible();
-  });
-
   test('should show validation error for invalid email format', async ({
     page,
   }) => {
@@ -171,5 +127,46 @@ test.describe('Admin User Editing', () => {
     await expect(
       page.locator('[role="dialog"]').locator('[role="alert"], .text-red-500, .text-destructive').filter({ hasText: /already registered|already exists/i })
     ).toBeVisible({ timeout: 10000 });
+  });
+});
+
+// Assigning and removing the Admin role requires a Super Admin (#635)
+test.describe('Admin User Editing (Super Admin)', () => {
+  test.describe.configure({ timeout: 90_000 });
+
+  test.beforeEach(async ({ page }) => {
+    await loginAdmin(page, TEST_USERS.admin().email, { role: 'super_admin' });
+  });
+
+  test('should edit user role from user to admin', async ({ page }) => {
+    const userEmail = generateAdminCreatedEmail('role-change');
+    await createUser(page, { email: userEmail, role: 'member' });
+
+    await editUser(page, userEmail, { roles: ['Admin'] });
+
+    const userRow = page.locator(`tr:has-text("${userEmail}")`);
+    await expect(userRow.locator('text=/admin/i')).toBeVisible();
+  });
+
+  test('should edit user role from admin to member', async ({ page }) => {
+    const adminEmail = generateAdminCreatedEmail('role-change-admin');
+    await createUser(page, { email: adminEmail, role: 'admin' });
+
+    await editUser(page, adminEmail, { roles: ['Member'] });
+
+    const userRow = page.locator(`tr:has-text("${adminEmail}")`);
+    await expect(userRow.getByRole('cell', { name: 'Member', exact: true })).toBeVisible();
+  });
+
+  test('should edit both email and role simultaneously', async ({ page }) => {
+    const originalEmail = generateAdminCreatedEmail('both-change');
+    await createUser(page, { email: originalEmail, role: 'member' });
+
+    const newEmail = generateAdminCreatedEmail('both-updated');
+    await editUser(page, originalEmail, { email: newEmail, roles: ['Admin'] });
+
+    const userRow = page.locator(`tr:has-text("${newEmail}")`);
+    await expect(userRow).toBeVisible();
+    await expect(userRow.locator('text=/admin/i')).toBeVisible();
   });
 });
