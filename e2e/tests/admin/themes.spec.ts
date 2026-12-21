@@ -71,7 +71,8 @@ test.describe('Admin sign-in themes', () => {
 
   test('duplicate, edit, publish, use as an app default, then clean up', async ({ page, browser }) => {
     page.on('dialog', (d) => d.accept());
-    await loginAdmin(page, TEST_USERS.admin().email);
+    // Creating and deleting OAuth clients on /clients requires Super Admin (#636)
+    await loginAdmin(page, TEST_USERS.admin().email, { role: 'super_admin' });
 
     let clientId: string | undefined;
     let themeCreated = false;

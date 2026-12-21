@@ -347,9 +347,14 @@ describe('auth admin decisions', () => {
 		// Final: a second approval is a conflict and queues nothing
 		expect((await adminCall('POST', `/${req.id}/approve`, SUPER, {})).status).toBe(409);
 		expect(sent).toHaveLength(1);
-		// A late duplicate delivery does nothing
+		// A late duplicate delivery does nothing (and adds no duplicate "actioned" event)
 		expect(await runQueuedAction(new ModerationStore(DB()), run, sent[0], 2)).toBe('skipped');
 		expect(run).toHaveBeenCalledTimes(1);
+		const afterDup = await clientCall('GET', `/moderation/requests/${req.id}`);
+		expect(afterDup.json.request.history.map((h: { type: string }) => h.type)).toEqual(['created', 'approved', 'actioned']);
+		expect(await new ModerationStore(DB()).get(req.id)).toMatchObject({ status: 'actioned', execution_status: 'done' });
+		expect(await new ModerationStore(DB()).completeExecution(req.id, { action_result: {}, attempts: 2 })).toBeNull();
+		expect((await new ModerationStore(DB()).events(req.id)).filter((e) => e.type === 'actioned')).toHaveLength(1);
 	});
 	it('transient failures retry with backoff; the last one flags the request; execute queues it again', async () => {
 		const req = await fileRequest({ action: 'suspend_account' });

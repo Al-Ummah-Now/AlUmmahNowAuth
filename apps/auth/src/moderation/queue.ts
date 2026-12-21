@@ -78,10 +78,8 @@ export async function runQueuedAction(store: ModerationStore, run: ActionRunner,
 	await store.setExecution(row.id, attempt > 1 ? 'retrying' : 'queued', { attempts: attempt });
 	const outcome = await run(row.action as AutomaticAction, row.subject_user_id, row.tenant_id || currentTenantId());
 	if (outcome.ok) {
-		const done = await store.transition(row.id, 'execute', 'actioned', { actioned: true, action_result: outcome.result ?? null, action_error: null });
+		const done = await store.completeExecution(row.id, { action_result: outcome.result ?? null, attempts: attempt });
 		if (!done) return 'skipped';
-		await store.setExecution(row.id, 'done');
-		await store.addEvent(row.id, 'actioned', { type: 'system', id: 'moderation-actions' }, null, { attempts: attempt });
 		await emitAuditEvent({
 			timestamp: new Date().toISOString(),
 			eventType: AuditEventType.MODERATION_REQUEST_ACTIONED,

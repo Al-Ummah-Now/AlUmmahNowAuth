@@ -37,19 +37,6 @@ test.describe('Admin User Creation', () => {
     expect(exists).toBe(true);
   });
 
-  test('should create a new user with role "admin"', async ({ page }) => {
-    const newAdmin = {
-      email: generateAdminCreatedEmail('admin-role-user'),
-      role: 'admin' as const,
-    };
-
-    // Create user
-    await createUser(page, newAdmin);
-
-    const userRow = page.getByRole('row').filter({ has: page.getByRole('cell', { name: newAdmin.email, exact: true }) });
-    await expect(userRow.getByRole('cell', { name: 'Admin', exact: true })).toBeVisible({ timeout: 20000 });
-  });
-
   test('should show validation error for invalid email', async ({ page }) => {
     // Navigate to users page
     await page.goto(`${TEST_URLS.adminDashboard}/users`);
@@ -149,5 +136,26 @@ test.describe('Admin User Creation', () => {
     const email = generateAdminCreatedEmail('count-test');
     await createUser(page, { email, role: 'member' }); // OpenAuth uses 'member' as default role
     await expect.poll(() => userRowsMatching(page, email), { timeout: 20000, intervals: [1000, 2000, 3000, 5000] }).toBe(1);
+  });
+});
+
+// Assigning the Admin role requires a Super Admin (#635)
+test.describe('Admin User Creation (Super Admin)', () => {
+  test.describe.configure({ timeout: 90_000 });
+
+  test.beforeEach(async ({ page }) => {
+    await loginAdmin(page, TEST_USERS.admin().email, { role: 'super_admin' });
+  });
+
+  test('should create a new user with role "admin"', async ({ page }) => {
+    const newAdmin = {
+      email: generateAdminCreatedEmail('admin-role-user'),
+      role: 'admin' as const,
+    };
+
+    await createUser(page, newAdmin);
+
+    const userRow = page.getByRole('row').filter({ has: page.getByRole('cell', { name: newAdmin.email, exact: true }) });
+    await expect(userRow.getByRole('cell', { name: 'Admin', exact: true })).toBeVisible({ timeout: 20000 });
   });
 });

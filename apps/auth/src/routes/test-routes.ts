@@ -76,11 +76,18 @@ export async function handleTestEmailGet(
 	}
 }
 
+const PROMOTE_ROLES = {
+	admin: 'role_admin',
+	super_admin: 'role_super_admin',
+} as const;
+
+type PromoteRole = keyof typeof PROMOTE_ROLES;
+
 /**
  * Handle test promote endpoint
- * POST /test/promote/:email
+ * POST /test/promote/:email[?role=admin|super_admin]
  *
- * Promotes a user to admin role. Requires TEST_PROMOTE_SECRET header.
+ * Promotes a user to admin (default) or super_admin role. Requires TEST_PROMOTE_SECRET header.
  * Used by E2E tests to set up admin users.
  */
 export async function handleTestPromotePost(
@@ -89,7 +96,18 @@ export async function handleTestPromotePost(
 	env: TestRoutesEnv,
 	ctx: TestRouteContext
 ): Promise<Response> {
-	logger.debug('Test endpoint: promoting user to admin', { email });
+	const requestedRole = new URL(request.url).searchParams.get('role') ?? 'admin';
+	if (!(requestedRole in PROMOTE_ROLES)) {
+		ctx.waitUntil(logger.finalizeRequest());
+		return new Response(JSON.stringify({ error: 'Invalid role' }), {
+			status: 400,
+			headers: { 'Content-Type': 'application/json' },
+		});
+	}
+	const role = requestedRole as PromoteRole;
+	const roleId = PROMOTE_ROLES[role];
+
+	logger.debug('Test endpoint: promoting user', { email, role });
 
 	// Additional security: require TEST_PROMOTE_SECRET header
 	const providedSecret = request.headers.get('X-Test-Secret');
@@ -127,24 +145,24 @@ export async function handleTestPromotePost(
 			});
 		}
 
-		// Assign admin role via RBAC (using OpenAuth's rbac_user_roles directly for upsert)
-		// Note: OpenAuth seeds role_admin (not role_admin_default) in 002_seed.sql
+		// Assign role via RBAC (using OpenAuth's rbac_user_roles directly for upsert)
+		// Note: OpenAuth seeds role_admin / role_super_admin (not *_default) in 002_seed.sql
 		await env.AUTH_DB.prepare(
 			`INSERT INTO rbac_user_roles (user_id, role_id, tenant_id, assigned_at, assigned_by)
-       VALUES (?, 'role_admin', ?, ?, 'system')
+       VALUES (?, ?, ?, ?, 'system')
        ON CONFLICT(user_id, role_id, tenant_id) DO UPDATE SET assigned_by = 'system'`
 		)
-			.bind(user.id, currentTenantId(), Date.now())
+			.bind(user.id, roleId, currentTenantId(), Date.now())
 			.run();
 
-		logger.info('User promoted to admin (E2E test)', { userId: user.id, email: user.email });
+		logger.info('User promoted (E2E test)', { userId: user.id, email: user.email, role });
 		ctx.waitUntil(logger.finalizeRequest());
-		return new Response(JSON.stringify({ success: true, user: { ...user, role: 'admin' } }), {
+		return new Response(JSON.stringify({ success: true, user: { ...user, role } }), {
 			status: 200,
 			headers: { 'Content-Type': 'application/json' },
 		});
 	} catch (error) {
-		logger.error('Error promoting user to admin', { email, error });
+		logger.error('Error promoting user', { email, role, error });
 		ctx.waitUntil(logger.finalizeRequest());
 		return new Response(JSON.stringify({ error: 'Internal server error' }), {
 			status: 500,
