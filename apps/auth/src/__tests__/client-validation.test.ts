@@ -1,17 +1,15 @@
 /**
- * /select-account checks the client against oauth_clients by its id (the
- * table has no client_id column: every lookup failed with a D1 error, so the
- * account picker answered 500), and its error page never echoes the input.
+ * Clients are looked up in oauth_clients by its id (the table has no client_id column), and each
+ * page language names the app in that language.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { env } from 'cloudflare:test';
 import { setupDatabase } from '../test-setup';
 import { clientNameAr, getClient, validateClient } from '../middleware/client-validation';
 import { renderAccountSelector } from '../ui/select-account';
-import { handleSelectAccountGet, handleSelectAccountPost } from '../routes/select-account';
 
 const DB = () => (env as unknown as Env).AUTH_DB;
-const CLIENT = { id: 'select-account-test-client', redirect: 'https://app.example.test/callback' };
+const CLIENT = { id: 'client-validation-test-client', redirect: 'https://app.example.test/callback' };
 
 beforeAll(async () => {
 	await setupDatabase();
@@ -37,36 +35,8 @@ describe('validateClient', () => {
 	});
 });
 
-describe('GET /select-account', () => {
-	const get = (query: string) => handleSelectAccountGet(new Request(`https://auth.test/select-account?${query}`), env as unknown as Env, null);
-
-	it('a valid client without a session goes on to sign-in (no 500)', async () => {
-		const res = await get(`client_id=${CLIENT.id}&redirect_uri=${encodeURIComponent(CLIENT.redirect)}&state=s1`);
-		expect(res.status).toBe(302);
-		const to = new URL(res.headers.get('Location')!);
-		expect(to.pathname).toBe('/authorize');
-		expect(to.searchParams.get('client_id')).toBe(CLIENT.id);
-	});
-
-	it('an unknown client is refused without echoing what was sent', async () => {
-		const res = await get(`client_id=${encodeURIComponent('<script>alert(1)</script>')}&redirect_uri=${encodeURIComponent(CLIENT.redirect)}`);
-		expect(res.status).toBe(400);
-		const body = await res.text();
-		expect(body).not.toContain('<script>');
-		expect(body).toContain('Invalid client_id');
-	});
-});
-
-it('refuses ambiguous account picker fields before forwarding sign-in', async () => {
-	const fields = new URLSearchParams({ client_id: CLIENT.id, redirect_uri: CLIENT.redirect, user_id: 'test-user', state: 'first' });
-	fields.append('state', 'second');
-	const response = await handleSelectAccountPost(new Request('https://auth.test/select-account', { method: 'POST', body: fields }), env as unknown as Env, null);
-	expect(response.status).toBe(400);
-	expect(response.headers.get('Location')).toBeNull();
-});
-
 describe('client display names (English + Arabic)', () => {
-	const AR_CLIENT = 'select-account-ar-client';
+	const AR_CLIENT = 'client-validation-ar-client';
 	beforeAll(async () => {
 		const now = Date.now();
 		await DB()

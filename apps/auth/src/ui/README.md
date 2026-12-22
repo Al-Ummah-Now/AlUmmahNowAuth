@@ -17,88 +17,22 @@ All components:
 
 ### 1. Account Selector (`select-account.ts`)
 
-**Purpose**: Full-page UI shown during OAuth authorize flow when user has multiple accounts.
-
-**When to use**:
-- `prompt=select_account` parameter in authorize request
-- User has multiple accounts AND no `account_hint` provided
-- During OAuth/OIDC login flows
-
-**Example usage**:
-```typescript
-import { renderAccountSelector, AccountSelectorProps } from './ui/select-account';
-
-app.get('/select-account', async (c) => {
-  const accounts = await getLoggedInAccounts(c);
-
-  const html = renderAccountSelector({
-    accounts: accounts.map(a => ({
-      userId: a.userId,
-      email: a.email,
-      lastUsed: a.lastUsed,
-      isActive: a.isActive,
-    })),
-    clientId: 'example-client',
-    clientName: 'Example App',
-    redirectUri: 'https://example.com/callback',
-    allowAddAccount: accounts.length < 3,
-  });
-
-  return c.html(html);
-});
-```
+An account list drawn for the theme builder's preview (`themes/preview.ts`). Sign-in with
+`prompt=select_account` shows openauth's own chooser; the old `/select-account` page is retired and
+goes to the profile app.
 
 ---
 
-### 2. Session List (`session-list.ts`)
+### 2. Sessions and devices (`sessions-page.ts`)
 
-**Purpose**: User-facing session management page showing all active sessions/devices.
+The page at `/settings/sessions`: every live sign-in of the signed-in person, "Sign out" for one
+device and for all the others. Drawn in openauth's Layout with the request's theme, English or
+Arabic (`?lang=ar`). It names a device by browser and system only and shows no network address.
 
-**When to use**:
-- Settings/Security pages
-- "Active sessions" or "Devices" management page
-- Allow users to view and revoke their own sessions
-
-**Features**:
-- List all active sessions across devices
-- Current session indicator
-- Device type icons (desktop, mobile, tablet)
-- IP address and last activity display
-- Revoke individual session button
-- Revoke all other sessions button
-- Security notice for unrecognized sessions
-
-**Example usage**:
-```typescript
-import { renderSessionList } from './ui/session-list';
-
-app.get('/settings/sessions', async (c) => {
-  const userId = c.get('userId'); // From auth middleware
-  const sessions = await getSessionsForUser(userId);
-  const currentSessionId = c.get('browserSessionId');
-
-  const html = renderSessionList({
-    sessions: sessions.map(s => ({
-      id: s.id,
-      browserSessionId: s.browserSessionId,
-      deviceType: s.deviceType,
-      deviceName: s.deviceName,
-      ipAddress: s.ipAddress,
-      lastActivity: s.lastActivity,
-      createdAt: s.createdAt,
-      isCurrentSession: s.id === currentSessionId,
-    })),
-    actionBaseUrl: '/session/devices',
-    showRevokeAll: true,
-  });
-
-  return c.html(wrapInPageTemplate(html, 'Active Sessions'));
-});
-```
-
-**Required endpoints**:
-- `DELETE /session/devices/:id` - Revoke specific session
-- `POST /session/devices/revoke-all` - Revoke all other sessions (keeps current)
+- Data and sign-out: `revocation/devices.ts` (`listDevices`, `endDevice`).
+- Requests: `handlers/session-ui-handlers.ts` (`handleSettingsSessions`): `GET` the page, `POST`
+  `action=device&device=<id>` or `action=others`, from this page only, then 303 back to it.
+- Confirmations: `confirm-dialog.ts`.
 
 ---
 

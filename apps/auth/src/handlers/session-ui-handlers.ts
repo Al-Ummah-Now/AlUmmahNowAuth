@@ -8,94 +8,121 @@
 
 import { logger } from '../logger';
 import { getUserSession } from '../session';
-import { parseSessionCookie } from '../utils/session-cookie';
-import { BrowserSessionService } from '../services/browser-session.service';
-import { AccountSessionService } from '../services/account-session.service';
-import { renderSessionList } from '../ui/session-list';
+import type { Theme } from '@al-ummah-now/openauth/ui/theme';
+import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
+import { getAuditEmitter } from '../audit-emitter';
+import { AuditEventSeverity, AuditEventType, createAuditEvent } from '../audit-events';
+import { coarseAgent } from '../passkeys/agent';
+import { signedInAccount, type SignedInAccount } from '../passkeys/session';
+import { getClientIP } from '../rate-limit';
+import { endDevice, listDevices, type DevicesEnv } from '../revocation/devices';
+import { parseAccessTtl } from '../revocation/token-gate';
 import { renderAdminSessionsDashboard } from '../ui/admin-sessions';
+import { renderSessionsPage, SESSIONS_RESULTS, sessionsPath, type SessionsResult } from '../ui/sessions-page';
 import { addSecurityHeaders } from '../utils/security-headers';
-import { uiLocale } from '../ui/confirm-dialog';
+import { uiLocale, type UiLocale } from '../ui/confirm-dialog';
 
-interface SessionUIEnv {
-	AUTH_DB: D1Database;
-	AUTH_STORAGE: KVNamespace;
+interface SessionUIEnv extends DevicesEnv {
 	PROFILE_APP_URL?: string;
+	SESSION_SECRET?: string;
+	ACCESS_TOKEN_TTL?: string;
 }
 
+export interface SettingsSessionsContext {
+	request: Request;
+	env: SessionUIEnv;
+	ctx: ExecutionContext;
+	requestId: string;
+	theme?: Theme;
+}
+
+/** The profile app's sign-in, which comes back here (its /settings/sessions leads to this page). */
+function signInUrl(env: SessionUIEnv, locale: UiLocale): string {
+	return `${profileUrl(env)}/login?return=${encodeURIComponent(sessionsPath(locale))}`;
+}
+
+const profileUrl = (env: SessionUIEnv) => (env.PROFILE_APP_URL || BRAND.hosts.auth.profile.production).replace(/\/$/, '');
+
+const redirect = (status: 302 | 303, location: string) => new Response(null, { status, headers: { Location: location, 'Cache-Control': 'no-store' } });
+
 /**
- * Handle /settings/sessions - User's session management page
+ * /settings/sessions - "Sessions and devices", the signed-in person's own sign-ins.
  *
- * @param request - The incoming request
- * @param env - Environment bindings
- * @param isProduction - Whether running in production
- * @returns HTML response with session list
+ * GET  the page. POST (from the page only) `action=device&device=<id>` signs one device out,
+ * `action=others` every device but this one; both answer 303 to the page, which says what happened.
  */
-export async function handleSettingsSessions(
-	request: Request,
-	env: SessionUIEnv,
-	isProduction: boolean
-): Promise<Response> {
+export async function handleSettingsSessions(rctx: SettingsSessionsContext): Promise<Response> {
+	const { request, env } = rctx;
+	const locale = uiLocale(request);
 	const url = new URL(request.url);
-
-	// Use browser session (multi-account) instead of OpenAuth session
-	const sessionToken = parseSessionCookie(request.headers.get('Cookie') || '');
-	if (!sessionToken) {
-		// Redirect to profile app to login
-		return Response.redirect(env.PROFILE_APP_URL || `${url.origin}/`, 302);
+	if (request.method !== 'GET' && request.method !== 'HEAD' && request.method !== 'POST') {
+		return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD, POST' } });
 	}
-
-	const browserSessionService = new BrowserSessionService(env.AUTH_DB);
-	const accountSessionService = new AccountSessionService(env.AUTH_DB);
-
-	// Get browser session
-	const browserSession = await browserSessionService.getBrowserSessionByToken(sessionToken);
-	if (!browserSession) {
-		return Response.redirect(env.PROFILE_APP_URL || `${url.origin}/`, 302);
+	// Only our own page may sign devices out (CSRF), as for /logout
+	if (request.method === 'POST' && request.headers.get('Origin') !== url.origin) {
+		return new Response('Forbidden', { status: 403, headers: { 'Cache-Control': 'no-store' } });
 	}
-
-	// Get active account from browser session
-	const activeAccount = await accountSessionService.getActiveAccount(browserSession.id);
-	if (!activeAccount) {
-		return Response.redirect(env.PROFILE_APP_URL || `${url.origin}/`, 302);
+	const account = await signedInAccount(request, env);
+	if (!account) {
+		// The POST goes through the page: a form's redirects stay on this host
+		return request.method === 'POST' ? redirect(303, sessionsPath(locale)) : redirect(302, signInUrl(env, locale));
 	}
+	if (request.method === 'POST') return redirect(303, sessionsPath(locale, await signOutDevices(rctx, account)));
 
-	// Get user's sessions across devices
-	const userSessions = await accountSessionService.getUserSessions(activeAccount.userId);
-
-	// Transform to UI format (DeviceSession interface)
-	const sessions = await Promise.all(
-		userSessions.map(async (s) => {
-			const browser = await browserSessionService.getBrowserSessionById(s.browserSessionId);
-			return {
-				id: s.id,
-				browserSessionId: s.browserSessionId,
-				deviceType: (browser?.deviceType || 'unknown') as
-					| 'desktop'
-					| 'mobile'
-					| 'tablet'
-					| 'unknown',
-				deviceName: browser?.deviceName || 'Unknown Device',
-				ipAddress: browser?.ipAddress || null,
-				lastActivity: s.lastUsed,
-				createdAt: s.authenticatedAt,
-				isCurrentSession: s.browserSessionId === browserSession.id,
-			};
-		})
-	);
-
-	const html = renderSessionList({
-		sessions,
-		actionBaseUrl: '/session/devices',
-		showRevokeAll: true,
-		locale: uiLocale(request),
+	const done = SESSIONS_RESULTS.find((r) => r === url.searchParams.get('done'));
+	return renderSessionsPage({
+		devices: await listDevices(env, account.userId, account.browserSessionId),
+		locale,
+		theme: rctx.theme,
+		accountUrl: `${profileUrl(env)}/${locale === 'ar' ? '?lang=ar' : ''}`,
+		accessTtlSeconds: parseAccessTtl(env.ACCESS_TOKEN_TTL),
+		timeZone: (request.cf as { timezone?: string } | undefined)?.timezone,
+		done,
 	});
+}
 
-	return addSecurityHeaders(
-		new Response(html, {
-			headers: { 'Content-Type': 'text/html; charset=utf-8' },
-		}),
-		isProduction
-	);
+/** Ends the devices the form names, looked up in the signed-in person's own list: nobody else's can be reached. */
+async function signOutDevices(rctx: SettingsSessionsContext, account: SignedInAccount): Promise<SessionsResult> {
+	const { request, env } = rctx;
+	const form = await request.formData().catch(() => new FormData());
+	const action = form.get('action');
+	const wanted = form.get('device');
+	const others = (await listDevices(env, account.userId, account.browserSessionId)).filter((d) => !d.current);
+	const targets = action === 'others' ? others : action === 'device' ? others.filter((d) => d.id === wanted) : [];
+	if (action !== 'others' && !targets.length) return 'gone';
+
+	let failed = false;
+	for (const device of targets) {
+		try {
+			await endDevice(env, account.userId, device);
+		} catch (error) {
+			failed = true;
+			logger.error('[sessions] A device could not be signed out', { userId: account.userId, error: error instanceof Error ? error.message : String(error) });
+			continue;
+		}
+		const agent = coarseAgent(device.userAgent);
+		rctx.ctx.waitUntil(
+			getAuditEmitter()
+				.emit(
+					createAuditEvent(AuditEventType.USER_TOKENS_REVOKED, {
+						severity: AuditEventSeverity.WARNING,
+						userId: account.userId,
+						ipAddress: getClientIP(request),
+						userAgent: request.headers.get('User-Agent'),
+						requestId: rctx.requestId,
+						metadata: {
+							action: action === 'others' ? 'account.sign_out_other_devices' : 'account.sign_out_device',
+							device: device.id,
+							browser: agent.browser,
+							os: agent.os,
+						},
+					})
+				)
+				.catch(() => undefined)
+		);
+	}
+	if (failed) return 'failed';
+	return action === 'others' ? 'others' : 'device';
 }
 
 /**

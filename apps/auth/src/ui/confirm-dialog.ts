@@ -26,6 +26,7 @@ export interface ConfirmCopy {
 	signOutAllOtherTitle: string;
 	signOutAllOtherMessage: string;
 	signOutAllOtherAction: string;
+	/** `{device}`: the device's name */
 	signOutDeviceTitle: string;
 	signOutDeviceMessage: string;
 	switchFailed: string;
@@ -39,7 +40,7 @@ export const CONFIRM_COPY: Record<UiLocale, ConfirmCopy> = {
 		signOutAllOtherTitle: 'Sign out all other devices?',
 		signOutAllOtherMessage: 'Every other device is signed out. You stay signed in on this device.',
 		signOutAllOtherAction: 'Sign out other devices',
-		signOutDeviceTitle: 'Sign out this device?',
+		signOutDeviceTitle: 'Sign out {device}?',
 		signOutDeviceMessage: 'That device will need to sign in again.',
 		switchFailed: "Couldn't switch account",
 		unknownError: 'Unknown error',
@@ -50,7 +51,7 @@ export const CONFIRM_COPY: Record<UiLocale, ConfirmCopy> = {
 		signOutAllOtherTitle: 'تسجيل الخروج من كل الأجهزة الأخرى؟',
 		signOutAllOtherMessage: 'سيتم تسجيل الخروج من كل الأجهزة الأخرى، وتبقى مسجّلًا على هذا الجهاز.',
 		signOutAllOtherAction: 'تسجيل الخروج من الأجهزة الأخرى',
-		signOutDeviceTitle: 'تسجيل الخروج من هذا الجهاز؟',
+		signOutDeviceTitle: 'تسجيل الخروج من {device}؟',
 		signOutDeviceMessage: 'سيحتاج ذلك الجهاز إلى تسجيل الدخول مجددًا.',
 		switchFailed: 'تعذّر تبديل الحساب',
 		unknownError: 'خطأ غير معروف',

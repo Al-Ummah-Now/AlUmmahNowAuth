@@ -301,6 +301,22 @@ describe("account menu app icons", () => {
   });
 });
 
+describe("sessions and devices", () => {
+  it("goes to the auth host's page in the same language", async () => {
+    for (const lang of ["", "?lang=ar"]) {
+      const res = await get(`/settings/sessions${lang}`);
+      expect(res.status).toBe(302);
+      expect(res.headers.get("location")).toBe(`${AUTH}/settings/sessions${lang}`);
+    }
+  });
+
+  it("signing in for it comes back to it", async () => {
+    const res = await get(`/login?return=${encodeURIComponent("/settings/sessions?lang=ar")}`);
+    expect(res.status).toBe(302);
+    expect(res.headers.getSetCookie().map(decodeURIComponent).join(" ")).toContain("/settings/sessions?lang=ar");
+  });
+});
+
 describe("passkeys in the hub (AUTH-PASSKEYS)", () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ["Date"] });

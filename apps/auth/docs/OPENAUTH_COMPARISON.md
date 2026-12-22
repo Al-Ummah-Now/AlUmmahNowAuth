@@ -174,7 +174,6 @@ Your codebase implements **significant duplicate and overlapping functionality**
 | Browser Session Service | `BrowserSessionService` | `/services/browser-session.service.ts` | **CUSTOM** (extends OpenAuth) |
 | Account Session Service | `AccountSessionService` | `/services/account-session.service.ts` | **CUSTOM** (extends OpenAuth) |
 | Session Routes | Admin session routes | `/routes/admin-session-routes.ts` | **CUSTOM** endpoints |
-| Select Account UI | `handleSelectAccountGet/Post` | `/routes/select-account.ts` | **CUSTOM** (not in base OpenAuth) |
 | Session Cookies | `parseSessionCookie()` | `/utils/session-cookie.ts` | **CUSTOM** parsing logic |
 | Session Storage | Uses OpenAuth's `SessionServiceImpl` | `/index.ts` imports | **USING OPENAUTH** |
 
@@ -364,7 +363,6 @@ Your codebase implements **significant duplicate and overlapping functionality**
 | `/api/users/:id/permissions` | User permission management | `/rbac-routes.ts` | **DUPLICATE** of OpenAuth |
 | `/api/permissions/check` | Permission checking | `/rbac-routes.ts` | **DUPLICATE** of OpenAuth |
 | `/api/permissions/bulk-check` | Bulk permission check | `/rbac-routes.ts` | **DUPLICATE** of OpenAuth |
-| `/select-account` | Account picker UI | `/routes/select-account.ts` | **CUSTOM** (extends OpenAuth session) |
 | `/admin/rbac/*` | Admin RBAC endpoints | `/admin-rbac-routes.ts` | **DUPLICATE** of OpenAuth |
 | `/admin/users/*` | Admin user endpoints | `/admin-user-routes.ts` | **DUPLICATE** of OpenAuth |
 | `/admin/tenants/*` | Admin tenant endpoints | `/admin-tenant-routes.ts` | **CUSTOM** |
@@ -639,7 +637,7 @@ If you migrate to OpenAuth's token system:
 
 | Feature | OpenAuth Enterprise | Your Implementation | Status |
 |---------|---------------------|---------------------|--------|
-| Account Picker UI | **YES** (themed) | Yes (`/select-account`) | DUPLICATE |
+| Account Picker UI | **YES** (themed) | No (retired) | -  |
 | Multi-account (3 max) | **YES** | Yes | DUPLICATE |
 | `prompt=select_account` | **YES** | Yes | DUPLICATE |
 | Tenant Branding/Theme | **YES** | Yes | DUPLICATE |

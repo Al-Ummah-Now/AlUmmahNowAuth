@@ -2000,7 +2000,7 @@ function formatRelativeTime(dateString: string): string {
 ### 2. Sessions Management Page
 
 Auth serves the sessions page at `/settings/sessions`. The renderer in
-`apps/auth/src/ui/session-list.ts` lists the current device and other sessions.
+`apps/auth/src/ui/sessions-page.ts` lists the current device and other sessions.
 Only the other sessions offer sign-out actions.
 
 Use `CONFIRM_COPY` and `confirmAttributes()` from

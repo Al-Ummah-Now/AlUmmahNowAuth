@@ -27,6 +27,13 @@ later sign-in on the same device or install works. Rows live in D1 `scoped_revoc
 
 - Admin `DELETE /admin/users/:userId/sessions/:sessionId` and `POST /admin/sessions/bulk-terminate`
   (up to 200 per call; repeat while `remaining` is true): `s:<sid>` plus the browser's account session.
+- The person themselves at `/settings/sessions` ("Sessions and devices", `revocation/devices.ts`):
+  `s:<sid>` plus the browser's account session, reason `device_signed_out`. A sign-in without a
+  browser session (a TV or a command line approved with a code) has no `sid`: its refresh token
+  family is marked revoked and its refresh tokens are removed. An access token already issued
+  lives on for `ACCESS_TOKEN_TTL` (15 minutes) at most; one with a `sid` is refused by the resource
+  servers sooner, once they see the KV entry. Audited (`admin.user.tokens_revoked`, action
+  `account.sign_out_device` / `account.sign_out_other_devices`).
 - `POST /internal/token-revocations`, for client apps holding the `tokens:revoke` scope
   (HTTP Basic client authentication, as `/token`; the videos admin M2M client has it):
 

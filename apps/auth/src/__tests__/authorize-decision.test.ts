@@ -282,17 +282,12 @@ describe('/authorize with an existing browser session (issuer as deployed)', () 
 		const res = await browser.fetch(
 			`/authorize?${new URLSearchParams({ client_id: ADMIN.id, response_type: 'code', state: 's', redirect_uri: ADMIN.redirect, prompt: 'select_account' })}`
 		);
-		const location = res.headers.get('location');
-		// Either the chooser page itself or a redirect to it; never a code.
-		if (res.status === 302) {
-			expect(new URL(location!, ISSUER).pathname).toBe('/select-account');
-		} else {
-			expect(res.status).toBe(200);
-			const html = await res.text();
-			expect(html).toContain(ALICE.email);
-			expect(html).toContain(BOB.email);
-		}
-		expect(location ?? '').not.toContain('code=');
+		// The issuer draws the chooser itself; never a redirect, never a code
+		expect(res.status).toBe(200);
+		expect(res.headers.get('location')).toBeNull();
+		const html = await res.text();
+		expect(html).toContain(ALICE.email);
+		expect(html).toContain(BOB.email);
 	});
 
 	it('prompt=none without a session -> error=login_required, no UI', async () => {

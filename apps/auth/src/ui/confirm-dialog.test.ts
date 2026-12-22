@@ -1,22 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIRM_COPY, CONFIRM_DIALOG_ID, confirmAttributes, renderConfirmDialog, uiLocale } from './confirm-dialog';
-import { renderSessionList, type DeviceSession } from './session-list';
+import type { Device } from '../revocation/devices';
+import { renderSessionsPage } from './sessions-page';
 import { renderAccountSelector } from './select-account';
 
 const BROWSER_PROMPT = /(?<![\w$.])(?:window\.)?(?:confirm|alert|prompt)\s*\(|beforeunload/;
 
-function session(overrides: Partial<DeviceSession>): DeviceSession {
-	return {
-		id: 'as_1',
-		browserSessionId: 'bs_1',
-		deviceType: 'desktop',
-		deviceName: 'Laptop',
-		ipAddress: '203.0.113.1',
-		lastActivity: new Date().toISOString(),
-		createdAt: new Date().toISOString(),
-		isCurrentSession: false,
-		...overrides,
-	};
+function device(overrides: Partial<Device>): Device {
+	return { id: 's.1', current: false, userAgent: null, apps: [], signedInAt: Date.now(), lastUsedAt: Date.now(), accountSessionIds: [], refreshKeys: [], ...overrides };
 }
 
 describe('confirm dialog markup', () => {
@@ -57,20 +48,23 @@ describe('confirm dialog markup', () => {
 	});
 });
 
-describe('session list sign-outs', () => {
-	it('confirm in the page dialog, never a browser prompt', () => {
-		const html = renderSessionList({
-			sessions: [session({ id: 'as_current', isCurrentSession: true }), session({ id: 'as_other' })],
-		});
+describe('sessions page sign-outs', () => {
+	const page = async (devices: Device[], locale: 'en' | 'ar' = 'en') => (await renderSessionsPage({ devices, locale, accountUrl: 'https://profile.test/' })).text();
+
+	it('confirm in the page dialog, never a browser prompt', async () => {
+		const html = await page([device({ id: 's.current', current: true }), device({ id: 's.other' })]);
 		expect(html).not.toMatch(BROWSER_PROMPT);
 		expect(html).not.toContain('onclick');
 		expect(html).toContain(`<dialog id="${CONFIRM_DIALOG_ID}"`);
-		expect(html).toMatch(/action="\/session\/devices\/revoke-all"[^>]*data-confirm-title="Sign out all other devices\?"/);
-		expect(html).toMatch(/action="\/session\/devices\/as_other"[^>]*data-confirm-title="Sign out this device\?"/);
+		const forms = [...html.matchAll(/<form\b[^>]*method="post"[^>]*>/g)].map(([f]) => f);
+		expect(forms).toHaveLength(2);
+		expect(forms[0]).toContain('data-confirm-title="Sign out Unknown device?"');
+		expect(forms[1]).toContain('data-confirm-title="Sign out all other devices?"');
+		for (const f of forms) expect(f).toContain('action="/settings/sessions"');
 	});
 
-	it('asks in Arabic for ?lang=ar', () => {
-		const html = renderSessionList({ sessions: [session({})], locale: 'ar' });
+	it('asks in Arabic for ?lang=ar', async () => {
+		const html = await page([device({})], 'ar');
 		expect(html).toContain(`data-confirm-title="${CONFIRM_COPY.ar.signOutAllOtherTitle}"`);
 		expect(html).toContain('dir="rtl"');
 	});
