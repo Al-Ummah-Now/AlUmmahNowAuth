@@ -56,16 +56,68 @@ function upsert(db: D1Database, repo: ReleaseRepo, tag: string, source: Source) 
       AND admin_release_jobs.state != 'running'`).bind(repo, tag, JSON.stringify(source));
 }
 
-async function fetchPublic(url: string, extra?: HeadersInit) {
-  return fetch(url, { headers: { ...headers, ...extra }, signal: AbortSignal.timeout(15_000) });
+type FailureCategory = "http" | "rate_limit" | "network" | "timeout" | "invalid_json" | "invalid_schema" |
+  "invalid_feed" | "invalid_archive" | "invalid_payload" | "database" | "unexpected";
+
+class IndexFailure extends Error {
+  constructor(
+    readonly category: FailureCategory,
+    readonly httpStatus: number | null = null,
+    readonly retryable = false,
+    readonly retryAt = 0,
+  ) {
+    super(httpStatus === null ? category : `${category} HTTP ${httpStatus}`);
+  }
+}
+
+async function fetchPublic(url: string, kind: "feed" | "archive" | "asset") {
+  const signal = AbortSignal.timeout(15_000);
+  let status: number | null = null;
+  try {
+    const response = await fetch(url, {
+      headers: kind === "feed" ? { ...headers, Accept: "application/atom+xml" } : headers, signal,
+    });
+    status = response.status;
+    if (kind === "asset" && status === 404) return { status, body: "", headers: response.headers };
+    if (response.ok) return { status, body: await response.text(), headers: response.headers };
+
+    // GitHub can use 403 for both access errors and rate limits. Secondary
+    // limits sometimes have only the response message, never log that body.
+    const retryAfter = response.headers.get("Retry-After");
+    const limited = status === 429 || (status === 403 && (retryAfter !== null ||
+      response.headers.get("X-RateLimit-Remaining") === "0" || /rate limit/i.test(await response.text())));
+    const retryable = limited || status === 408 || status >= 500;
+    const retryAt = retryAfter && /^\d+$/.test(retryAfter) ? Date.now() + Number(retryAfter) * 1000 : Date.parse(retryAfter ?? "");
+    const reset = limited ? Number(response.headers.get("X-RateLimit-Reset")) * 1000 : 0;
+    const next = Math.max(Number.isSafeInteger(retryAt) ? retryAt : 0, Number.isSafeInteger(reset) ? reset : 0);
+    throw new IndexFailure(limited ? "rate_limit" : "http", status, retryable, next);
+  } catch (error) {
+    if (error instanceof IndexFailure) throw error;
+    const timedOut = signal.aborted || (error instanceof Error && error.name === "TimeoutError");
+    throw new IndexFailure(timedOut ? "timeout" : "network", status, true);
+  }
+}
+
+function parseJson(response: { status: number; body: string }): unknown {
+  try {
+    return JSON.parse(response.body);
+  } catch {
+    throw new IndexFailure("invalid_json", response.status);
+  }
 }
 
 async function archive(db: D1Database, repo: ReleaseRepo, page: number) {
-  const response = await fetchPublic(`${api}${repo}/releases?per_page=30&page=${page}`);
-  if (!response.ok) throw new Error(`GitHub archive returned HTTP ${response.status}`);
-  const releases = await response.json<{ tag_name: string; published_at: string; created_at: string; draft: boolean; prerelease: boolean; body: string | null }[]>();
-  const writes = releases.filter((item) => !item.draft && !item.prerelease && releaseTag(repo, item.tag_name)).map((item) =>
-    upsert(db, repo, item.tag_name, { updated: item.published_at, published: item.published_at, body: item.body ?? "" }));
+  const response = await fetchPublic(`${api}${repo}/releases?per_page=30&page=${page}`, "archive");
+  const releases = parseJson(response);
+  if (!Array.isArray(releases)) throw new IndexFailure("invalid_archive", response.status);
+  const writes = [];
+  for (const item of releases) {
+    if (typeof item?.tag_name !== "string") throw new IndexFailure("invalid_archive", response.status);
+    if (item.draft || item.prerelease || !releaseTag(repo, item.tag_name)) continue;
+    if (typeof item.published_at !== "string" || !Number.isFinite(Date.parse(item.published_at)) ||
+        (item.body != null && typeof item.body !== "string")) throw new IndexFailure("invalid_archive", response.status);
+    writes.push(upsert(db, repo, item.tag_name, { updated: item.published_at, published: item.published_at, body: item.body ?? "" }));
+  }
   if (response.headers.get("Link")?.includes('rel="next"')) {
     writes.push(upsert(db, repo, `@archive-${page + 1}`, { updated: "", published: "", body: "", archive: page + 1 }));
   }
@@ -121,15 +173,33 @@ export function parseReleaseAsset(repo: ReleaseRepo, tag: string, value: unknown
 async function index(db: D1Database, job: ReleaseJob) {
   const { repo, tag } = job;
   if (tag === "@feed") {
-    const response = await fetchPublic(`${base}${repo}/releases.atom`, { Accept: "application/atom+xml" });
-    if (!response.ok) throw new Error(`GitHub release feed returned HTTP ${response.status}`);
-    return readFeed(repo, await response.text()).map(({ tag, source }) => upsert(db, repo, tag, source));
+    const response = await fetchPublic(`${base}${repo}/releases.atom`, "feed");
+    let entries;
+    try {
+      entries = readFeed(repo, response.body);
+    } catch {
+      // A feed changes over time. One malformed response must not stop future discovery.
+      throw new IndexFailure("invalid_feed", response.status, true);
+    }
+    return entries.map(({ tag, source }) => upsert(db, repo, tag, source));
   }
-  const source = JSON.parse(job.payload) as Source;
-  if (source.archive) return archive(db, repo, source.archive);
-  const response = await fetchPublic(`${base}${repo}/releases/download/${encodeURIComponent(tag)}/release-notes.json`);
-  if (!response.ok && response.status !== 404) throw new Error(`GitHub release asset returned HTTP ${response.status}`);
-  const releases = response.ok ? parseReleaseAsset(repo, tag, await response.json()) : await legacyNotes(repo, tag, source);
+  let source: Source;
+  try {
+    source = JSON.parse(job.payload);
+  } catch {
+    throw new IndexFailure("invalid_payload");
+  }
+  if (source?.archive) return archive(db, repo, source.archive);
+  if (typeof source?.body !== "string" || typeof source.published !== "string") throw new IndexFailure("invalid_payload");
+  const response = await fetchPublic(`${base}${repo}/releases/download/${encodeURIComponent(tag)}/release-notes.json`, "asset");
+  if (response.status === 404) return (await legacyNotes(repo, tag, source)).map(withNotes);
+  const value = parseJson(response);
+  let releases;
+  try {
+    releases = parseReleaseAsset(repo, tag, value);
+  } catch {
+    throw new IndexFailure("invalid_schema", response.status);
+  }
   return releases.map(withNotes);
 
   function withNotes(release: Release) {
@@ -156,18 +226,24 @@ async function drainReleaseJobs(db: D1Database) {
 
     const attempts = job.attempts + 1;
     try {
-      if (attempts > maxAttempts) throw new Error("The indexing job timed out");
+      if (attempts > maxAttempts) throw new IndexFailure("timeout");
       const writes = await index(db, job);
       await db.batch([...writes, db.prepare(`UPDATE admin_release_jobs SET state = 'done', updated_at = ?,
         logs = substr(logs || ?, -6000) WHERE repo = ? AND tag = ?`)
         .bind(Date.now(), `${new Date().toISOString()} Indexed\n`, job.repo, job.tag)]);
     } catch (error) {
-      const message = error instanceof Error ? error.message.slice(0, 400) : "Unknown indexing error";
-      logger.warn("Release notes indexing failed", { repo: job.repo, tag: job.tag, attempts, error: message });
+      // Only our own category and numeric status are safe in both log sinks.
+      const failure = error instanceof IndexFailure ? error :
+        new IndexFailure(error instanceof Error && error.message.startsWith("D1_") ? "database" : "unexpected", null, true);
+      const willRetry = failure.retryable && attempts < maxAttempts;
+      const jobKind = job.tag === "@feed" ? "feed" : job.tag.startsWith("@archive-") ? "archive" : "asset";
+      logger.warn("Release notes indexing failed", {
+        jobKind, repo: job.repo, tag: job.tag, attempt: attempts, category: failure.category, httpStatus: failure.httpStatus, willRetry,
+      });
       await db.prepare(`UPDATE admin_release_jobs SET state = ?, available_at = ?, updated_at = ?,
         logs = substr(logs || ?, -6000) WHERE repo = ? AND tag = ?`)
-        .bind(attempts >= maxAttempts ? "dead" : "queued", Date.now() + 60_000 * 2 ** attempts, Date.now(),
-          `${new Date().toISOString()} ${message}\n`, job.repo, job.tag).run();
+        .bind(willRetry ? "queued" : "dead", Math.max(failure.retryAt, Date.now() + 60_000 * 2 ** attempts), Date.now(),
+          `${new Date().toISOString()} ${failure.message}\n`, job.repo, job.tag).run();
     }
   }));
 }
