@@ -3430,28 +3430,11 @@
           "Pages"
         ],
         "operationId": "selectAccount",
-        "summary": "Choose an account",
-        "x-audience": "page",
-        "responses": {
-          "200": {
-            "description": "The page",
-            "content": {
-              "text/html": {}
-            }
-          }
-        },
-        "security": []
-      },
-      "post": {
-        "tags": [
-          "Pages"
-        ],
-        "operationId": "selectAccountSubmit",
-        "summary": "The account choice",
+        "summary": "To the profile app",
         "x-audience": "page",
         "responses": {
           "302": {
-            "description": "To the app"
+            "description": "To the profile app"
           }
         },
         "security": []
@@ -3479,7 +3462,7 @@
           "Pages"
         ],
         "operationId": "sessionsPage",
-        "summary": "The user’s sessions",
+        "summary": "The signed-in person’s sessions and devices",
         "x-audience": "page",
         "responses": {
           "200": {
@@ -3487,6 +3470,52 @@
             "content": {
               "text/html": {}
             }
+          },
+          "302": {
+            "description": "Signed out: to sign in, then back to the page"
+          }
+        },
+        "security": []
+      },
+      "post": {
+        "tags": [
+          "Pages"
+        ],
+        "operationId": "sessionsPageSubmit",
+        "summary": "Sign out one device, or every other device",
+        "x-audience": "page",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "action"
+                ],
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "device",
+                      "others"
+                    ]
+                  },
+                  "device": {
+                    "type": "string",
+                    "description": "With `action=device`: the device’s id on the page"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "303": {
+            "description": "Back to the page, which says what happened"
+          },
+          "403": {
+            "description": "Not sent from the page"
           }
         },
         "security": []

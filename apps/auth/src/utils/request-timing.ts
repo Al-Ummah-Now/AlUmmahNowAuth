@@ -278,7 +278,7 @@ export function instrumentCtx(ctx: ExecutionContext, timer: RequestTimer): Execu
 }
 
 /** Sign-in chain paths whose timings are always logged; others only when slow. */
-const SIGN_IN_PATH = /^\/(authorize|token|password\/|code\/|session\/|select-account|activate|device)/;
+const SIGN_IN_PATH = /^\/(authorize|token|password\/|code\/|session\/|activate|device)/;
 const SLOW_MS = 1000;
 
 export function shouldLogTiming(pathname: string, elapsedMs: number): boolean {

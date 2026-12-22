@@ -20,7 +20,6 @@ import {
 	handleSettingsSessions,
 	handleAdminSessionsDashboard,
 } from './handlers/session-ui-handlers';
-import { handleSelectAccountGet, handleSelectAccountPost } from './routes/select-account';
 import { RATE_LIMIT_PERIOD_SECONDS, getClientIP, withinRateLimit } from './rate-limit';
 import { recordTokenRejection } from './security/bounded-audit';
 import type { TokenRateLimitBucket } from './utils/token-rate-limit-subject';
@@ -31,9 +30,8 @@ import { AdminTenantRoutes } from './admin-tenant-routes';
 import { routeAdminDLQ } from './admin-dlq-routes';
 import adminSessionRoutes from './routes/admin-session-routes';
 import adminStatsRoutes from './routes/admin-stats-routes';
-import { BrowserSessionService } from './services/browser-session.service';
-import { parseSessionCookie } from './utils/session-cookie';
 import { routePasskeys } from './passkeys/routes';
+import { SESSIONS_PATH } from './ui/sessions-page';
 import { requireAdmin } from './middleware/admin-auth';
 import { refuseRoleChange } from './security/role-changes';
 import { verifyAdminAuth } from './auth-middleware';
@@ -338,36 +336,6 @@ function handleSessionCorsOptions(rctx: RouterContext): RouteResult {
 }
 
 /**
- * Handle account selection page (/select-account)
- */
-async function handleSelectAccountRoute(rctx: RouterContext): Promise<RouteResult> {
-	const { url, request, env, isProduction } = rctx;
-
-	if (url.pathname !== '/select-account') {
-		return null;
-	}
-
-	// Get browser session for multi-account support
-	const sessionToken = parseSessionCookie(request.headers.get('Cookie') || '');
-	let browserSession = null;
-
-	if (sessionToken) {
-		const browserSessionService = new BrowserSessionService(env.AUTH_DB);
-		browserSession = await browserSessionService.getBrowserSessionByToken(sessionToken);
-	}
-
-	if (request.method === 'GET') {
-		const response = await handleSelectAccountGet(request, env, browserSession);
-		return addSecurityHeaders(response, isProduction);
-	} else if (request.method === 'POST') {
-		const response = await handleSelectAccountPost(request, env, browserSession);
-		return addSecurityHeaders(response, isProduction);
-	}
-
-	return null;
-}
-
-/**
  * Handle user-facing RBAC routes (/api/permissions/*)
  */
 async function handleApiPermissionsRoutes(rctx: RouterContext): Promise<RouteResult> {
@@ -557,7 +525,7 @@ async function enforceAdmin(rctx: RouterContext): Promise<Response | null> {
 	return addSecurityHeaders(m2m, rctx.isProduction);
 }
 
-/** The passkey pages use Auth's default sign-in theme, like the invite page. */
+/** The passkey and sessions pages use Auth's default sign-in theme, like the invite page. */
 function passkeyPageTheme(url: URL) {
 	return openauthThemeFor(compileBuiltin(builtinDefaultTheme(), url.origin)!);
 }
@@ -668,7 +636,8 @@ export async function routeRequest(rctx: RouterContext): Promise<RouteResult> {
 		case '/':
 		case '':
 		case '/docs':
-		case '/ui/account-switcher': // retired page: old bookmarks get the profile app, whose header has the account menu
+		case '/ui/account-switcher': // retired pages: old bookmarks get the profile app, whose header has the account menu
+		case '/select-account':
 			return handleRedirectRoutes(rctx);
 
 		case '/logout':
@@ -677,11 +646,10 @@ export async function routeRequest(rctx: RouterContext): Promise<RouteResult> {
 		case '/callback':
 			return await handleCallback(rctx.request, rctx.ctx, rctx.isProduction);
 
-		case '/select-account':
-			return await handleSelectAccountRoute(rctx);
-
-		case '/settings/sessions':
-			return await handleSettingsSessions(rctx.request, rctx.env, rctx.isProduction);
+		case SESSIONS_PATH: {
+			const response = await handleSettingsSessions({ request, env: rctx.env, ctx: rctx.ctx, requestId: rctx.requestId, theme: passkeyPageTheme(url) });
+			return addSecurityHeaders(await withSignInChrome(response, url, rctx.env), rctx.isProduction);
+		}
 
 		case '/admin/sessions/dashboard':
 			return await handleAdminSessionsDashboard(rctx.request, rctx.env, rctx.isProduction);

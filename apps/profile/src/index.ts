@@ -367,6 +367,12 @@ const profile = {
       if (ticket) target.searchParams.set('ticket', ticket);
       return new Response(null, { status: 302, headers: { Location: target.toString(), 'Cache-Control': 'no-store' } });
     }
+    // Sessions and devices is a page of the auth host; signing in from it comes back through here
+    if (url.pathname === '/settings/sessions' && request.method === 'GET') {
+      const target = new URL('/settings/sessions', authServerUrl);
+      if (url.searchParams.get('lang') === 'ar') target.searchParams.set('lang', 'ar');
+      return new Response(null, { status: 302, headers: { Location: target.toString(), 'Cache-Control': 'no-store' } });
+    }
     if (url.pathname === '/api/passkeys' || url.pathname.startsWith('/api/passkeys/')) {
       const json = (body: unknown, status = 200) =>
         new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });

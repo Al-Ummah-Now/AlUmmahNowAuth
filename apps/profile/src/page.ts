@@ -820,7 +820,7 @@ export function renderHomePage(o: HomePageOptions): string {
         }
 
         function handleAddAccount() { window.location.href = loginUrl('login'); }
-        function handleManageSessions() { window.location.href = authServerUrl + '/settings/sessions'; }
+        function handleManageSessions() { window.location.href = authServerUrl + '/settings/sessions' + (PAGE_LANG === 'ar' ? '?lang=ar' : ''); }
         async function handleSignOutAll() {
             try {
                 await fetch(authServerUrl + '/session/all', { method: 'DELETE', credentials: 'include' });

@@ -16,7 +16,7 @@ export type AuthPage = 'sign-in' | 'register' | 'code' | 'reset' | 'consent' | '
 export const THEME_PARAM = 'theme';
 
 export function pageKind(pathname: string, html: string): AuthPage {
-	if (/class="accounts-list"|class="accounts"/.test(html) || pathname === '/select-account') return 'account-switcher';
+	if (/class="accounts-list"|class="accounts"/.test(html)) return 'account-switcher';
 	const hasCode = /name="code"/.test(html);
 	if (pathname.endsWith('/password/authorize')) return 'sign-in';
 	if (pathname.endsWith('/password/register')) return hasCode ? 'code' : 'register';
