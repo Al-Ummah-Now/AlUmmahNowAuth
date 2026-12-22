@@ -734,6 +734,8 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
         expiresIn: 600,
         interval: 5,
         ipHeader: "cf-connecting-ip",
+        // A short address to type on a phone: the main site sends it to /activate here. Without one, the issuer's own
+        verificationUri: env.DEVICE_ACTIVATE_URL || undefined,
       },
       tenantResolver: {
         customDomains: tenantCustomDomains(request),
