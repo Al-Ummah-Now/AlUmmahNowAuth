@@ -36,7 +36,7 @@ describe('brand strings', () => {
 		expect(BRAND.theme.defaultThemeId).toBe('fawanees');
 		expect(BRAND.theme.email.header).toBe('#0b3443');
 		expect(BRAND.theme.email.lantern).toBe('#f5a443');
-		expect(BRAND.site).toEqual({ url: 'https://www.alummahnow.net', emailLogoUrl: 'https://www.alummahnow.net/brand/alummah-now-logo.png' });
+		expect(BRAND.site).toEqual({ url: 'https://www.alummahnow.net', emailLogoUrl: 'https://www.alummahnow.net/brand/alummah-now-logo-email.png' });
 	});
 
 	it("Al Ummah Now's hosts are unchanged", () => {
