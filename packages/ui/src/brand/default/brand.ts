@@ -8,8 +8,8 @@ export const ALUMMAHNOW_BRAND: Brand = {
 	nameWithLam: { ar: 'لأمة الآن' },
 	site: {
 		url: 'https://www.alummahnow.net',
-		// The owner's logo as is (AlUmmahNowUI public/brand/alummah-now-logo.png), served from www
-		emailLogoUrl: 'https://www.alummahnow.net/brand/alummah-now-logo.png',
+		// The owner's logo as is (AlUmmahNowUI public/brand/alummah-now-logo-email.png), served from www
+		emailLogoUrl: 'https://www.alummahnow.net/brand/alummah-now-logo-email.png',
 	},
 	hosts: {
 		zone: 'alummahnow.net',
