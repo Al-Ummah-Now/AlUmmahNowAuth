@@ -38,6 +38,8 @@ declare global {
     ASSETS?: Fetcher;
     /** Where the "Start sign-in again" page links when the sign-in's app is unknown. */
     SIGN_IN_FALLBACK_URL?: string;
+    /** The short address TVs show for typing their code (the main site's /activate); default `{issuer}/activate` */
+    DEVICE_ACTIVATE_URL?: string;
     /** Comma-separated app logout URLs walked on single sign-out */
     FRONTCHANNEL_LOGOUT_URLS?: string;
     /** "enforce" | "report": check /authorize against oauth_clients */

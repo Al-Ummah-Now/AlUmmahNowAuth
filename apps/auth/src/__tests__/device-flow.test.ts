@@ -13,12 +13,12 @@ const WEB = '0d3f1c2e-7a5b-4c3d-9e8f-device000002';
 const ORIGIN = 'http://localhost:3301';
 const DEVICE_GRANT = 'urn:ietf:params:oauth:grant-type:device_code';
 
-async function call(path: string, init: RequestInit = {}) {
+async function call(path: string, init: RequestInit = {}, vars: Record<string, string> = {}) {
 	const ctx = createExecutionContext();
 	const headers = new Headers(init.headers);
 	headers.set('host', 'localhost:3301');
 	headers.set('cf-connecting-ip', '203.0.113.9');
-	const res = await worker.fetch(new Request(`${ORIGIN}${path}`, { ...init, headers, redirect: 'manual' }), env as unknown as Env, ctx);
+	const res = await worker.fetch(new Request(`${ORIGIN}${path}`, { ...init, headers, redirect: 'manual' }), { ...(env as unknown as Env), ...vars }, ctx);
 	await waitOnExecutionContext(ctx);
 	return res;
 }
@@ -77,6 +77,14 @@ describe('device authorization grant (worker)', () => {
 		expect(body.interval).toBe(5);
 		expect(body.verification_uri).toBe(`${ORIGIN}/activate`);
 		expect(body.verification_uri_complete).toContain('user_code=');
+	});
+
+	it('a TV shows the short address when the brand has one, with the code in the QR link', async () => {
+		const short = 'https://alummahnow.net/activate';
+		const res = await call('/device_authorization', form({ client_id: TV, scope: 'openid' }), { DEVICE_ACTIVATE_URL: short });
+		const body = (await res.json()) as any;
+		expect(body.verification_uri).toBe(short);
+		expect(body.verification_uri_complete).toBe(`${short}?user_code=${body.user_code}`);
 	});
 
 	it('clients without the device grant are refused', async () => {

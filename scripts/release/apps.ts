@@ -59,6 +59,8 @@ export const APPS: AppRule[] = [
 				// 15-minute access tokens (#437); clients refresh silently
 				ACCESS_TOKEN_TTL: '900',
 				SIGN_IN_FALLBACK_URL: 'https://videos.alummahnow.net/',
+				// What a TV shows for typing its code: the main site's redirect to /activate
+				DEVICE_ACTIVATE_URL: 'https://alummahnow.net/activate',
 				FRONTCHANNEL_LOGOUT_URLS: 'https://profile.auth.alummahnow.net/logout,https://admin.auth.alummahnow.net/logout,https://videos.alummahnow.net/api/auth/logout,https://admin.alummahnow.net/api/auth/logout,https://www.alummahnow.net/auth/logout,https://cms.alummahnow.net/sso/logout',
 				CLIENT_REGISTRY_MODE: 'enforce',
 				// Agent access (wiki AUN-AGENTS) stays off in production until the owner decides; QA and stage have it on

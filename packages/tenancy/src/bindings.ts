@@ -61,6 +61,7 @@ export const BINDING_RULES: Readonly<Record<string, Rule>> = {
 	TURNSTILE_SECRET: 'optional',
 	ANDROID_APP_CERTS: 'optional',
 	WEBAUTHN_RP_ID: 'optional',
+	DEVICE_ACTIVATE_URL: 'optional',
 	SITES_CLIENT_ID: 'optional',
 	SITES_REGISTRY_URL: 'optional',
 	AGENT_ACCESS: 'optional',
