@@ -3,7 +3,6 @@
  *
  * Handles session management UI pages:
  * - /settings/sessions - User's session management page
- * - /ui/account-switcher - Account switcher component
  * - /admin/sessions/dashboard - Admin sessions dashboard
  */
 
@@ -13,7 +12,6 @@ import { parseSessionCookie } from '../utils/session-cookie';
 import { BrowserSessionService } from '../services/browser-session.service';
 import { AccountSessionService } from '../services/account-session.service';
 import { renderSessionList } from '../ui/session-list';
-import { renderAccountSwitcher } from '../ui/account-switcher';
 import { renderAdminSessionsDashboard } from '../ui/admin-sessions';
 import { addSecurityHeaders } from '../utils/security-headers';
 import { uiLocale } from '../ui/confirm-dialog';
@@ -89,65 +87,6 @@ export async function handleSettingsSessions(
 		sessions,
 		actionBaseUrl: '/session/devices',
 		showRevokeAll: true,
-		locale: uiLocale(request),
-	});
-
-	return addSecurityHeaders(
-		new Response(html, {
-			headers: { 'Content-Type': 'text/html; charset=utf-8' },
-		}),
-		isProduction
-	);
-}
-
-/**
- * Handle /ui/account-switcher - Account switcher component
- *
- * @param request - The incoming request
- * @param env - Environment bindings
- * @param isProduction - Whether running in production
- * @returns HTML response with account switcher or 204 if no session
- */
-export async function handleAccountSwitcher(
-	request: Request,
-	env: SessionUIEnv,
-	isProduction: boolean
-): Promise<Response> {
-	// Use browser session (multi-account) instead of OpenAuth session
-	const sessionToken = parseSessionCookie(request.headers.get('Cookie') || '');
-	if (!sessionToken) {
-		return addSecurityHeaders(new Response('', { status: 204 }), isProduction);
-	}
-
-	const browserSessionService = new BrowserSessionService(env.AUTH_DB);
-
-	// First get the session by token to get the ID
-	const session = await browserSessionService.getBrowserSessionByToken(sessionToken);
-	if (!session) {
-		return addSecurityHeaders(new Response('', { status: 204 }), isProduction);
-	}
-
-	// Then get the session with accounts using the ID
-	const browserSession = await browserSessionService.getBrowserSessionWithAccounts(session.id);
-
-	if (!browserSession) {
-		return addSecurityHeaders(new Response('', { status: 204 }), isProduction);
-	}
-
-	// Transform to AccountSwitcherAccount interface
-	const accounts = browserSession.accounts.map((a) => ({
-		userId: a.userId,
-		email: a.user.email,
-		name: a.user.name,
-		avatarUrl: a.user.avatarUrl,
-		lastUsed: a.lastUsed,
-		isActive: a.isActive,
-	}));
-
-	const html = renderAccountSwitcher({
-		accounts,
-		actionBaseUrl: '/session',
-		showAccountCount: true,
 		locale: uiLocale(request),
 	});
 

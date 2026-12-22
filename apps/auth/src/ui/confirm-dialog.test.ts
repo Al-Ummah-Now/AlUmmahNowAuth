@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIRM_COPY, CONFIRM_DIALOG_ID, confirmAttributes, renderConfirmDialog, uiLocale } from './confirm-dialog';
 import { renderSessionList, type DeviceSession } from './session-list';
-import { renderAccountSwitcher } from './account-switcher';
 import { renderAccountSelector } from './select-account';
 
 const BROWSER_PROMPT = /(?<![\w$.])(?:window\.)?(?:confirm|alert|prompt)\s*\(|beforeunload/;
@@ -74,22 +73,6 @@ describe('session list sign-outs', () => {
 		const html = renderSessionList({ sessions: [session({})], locale: 'ar' });
 		expect(html).toContain(`data-confirm-title="${CONFIRM_COPY.ar.signOutAllOtherTitle}"`);
 		expect(html).toContain('dir="rtl"');
-	});
-});
-
-describe('account switcher sign-outs', () => {
-	const accounts = [
-		{ userId: 'u1', email: 'active@example.com', lastUsed: new Date().toISOString(), isActive: true },
-		{ userId: 'u2', email: "o'brien@example.com", lastUsed: new Date().toISOString(), isActive: false },
-	];
-
-	it('confirm in the page dialog, with the email as text only', () => {
-		const html = renderAccountSwitcher({ accounts });
-		expect(html).not.toMatch(BROWSER_PROMPT);
-		expect(html).not.toContain('onclick');
-		expect(html).toContain('data-confirm-message="o&#039;brien@example.com is signed out of this browser."');
-		expect(html).toMatch(/action="\/session\/signout-all"[^>]*data-confirm-title="Sign out of all accounts\?"/);
-		expect(html).toContain(`<dialog id="${CONFIRM_DIALOG_ID}"`);
 	});
 });
 

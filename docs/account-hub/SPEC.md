@@ -29,7 +29,7 @@ Every section below has been checked against this rule. §12 lists what it chang
 | Auth browser session | `apps/auth`, `__session` cookie on the auth host | Multi-account sessions (Lane 1): `browser_sessions` and `account_sessions` in D1. |
 | Session APIs (cookie) | `apps/auth/src/routes/session-routes.ts` | `GET /session/accounts`, `POST /session/switch`, `DELETE /session/accounts/:userId`, `DELETE /session/all`, `GET /session/check`, `GET /session/devices`, `DELETE /session/devices/:id`. Rate-limited, CORS by `ALLOWED_ORIGINS`. Hard sign-out revokes tokens. |
 | Account APIs (Bearer, user token) | `apps/auth/src/routes/account-routes.ts` | `DELETE /account` (needs `auth_time` within 600 s, RFC 9470 step-up challenge otherwise), `GET /account/export`, `POST /account/sign-out-all` (revocation list, #437). |
-| Account picker | `routes/select-account.ts`, `ui/select-account.ts`, `ui/account-switcher.ts` | `prompt=select_account` page and an embeddable switcher. |
+| Account picker | `routes/select-account.ts`, `ui/select-account.ts` | `prompt=select_account` page. |
 | Password change | openauth fork, `PasswordProvider` `/password/change` | Change by emailed code. `onPasswordChanged` revokes every sign-in for that email (#437). |
 | Audit | `apps/audit-consumer` → D1 `audit_events` | Indexed on `user_id` and `timestamp` separately. Login, logout, password reset, revoke and admin events. |
 | Videos settings | AlUmmahNow `apps/web` | Profile (display name, bio, photo, cover, timezone), channel settings, upload defaults, privacy (Videos data export and erasure, link to the account app via `getAuthProfileUrl()`). |
