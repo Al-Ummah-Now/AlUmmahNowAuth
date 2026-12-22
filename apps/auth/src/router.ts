@@ -18,7 +18,6 @@ import { handleLogout } from './handlers/logout-handler';
 import { handleCallback } from './handlers/callback-handler';
 import {
 	handleSettingsSessions,
-	handleAccountSwitcher,
 	handleAdminSessionsDashboard,
 } from './handlers/session-ui-handlers';
 import { handleSelectAccountGet, handleSelectAccountPost } from './routes/select-account';
@@ -669,6 +668,7 @@ export async function routeRequest(rctx: RouterContext): Promise<RouteResult> {
 		case '/':
 		case '':
 		case '/docs':
+		case '/ui/account-switcher': // retired page: old bookmarks get the profile app, whose header has the account menu
 			return handleRedirectRoutes(rctx);
 
 		case '/logout':
@@ -682,9 +682,6 @@ export async function routeRequest(rctx: RouterContext): Promise<RouteResult> {
 
 		case '/settings/sessions':
 			return await handleSettingsSessions(rctx.request, rctx.env, rctx.isProduction);
-
-		case '/ui/account-switcher':
-			return await handleAccountSwitcher(rctx.request, rctx.env, rctx.isProduction);
 
 		case '/admin/sessions/dashboard':
 			return await handleAdminSessionsDashboard(rctx.request, rctx.env, rctx.isProduction);

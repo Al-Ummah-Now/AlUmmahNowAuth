@@ -3498,14 +3498,11 @@
           "Pages"
         ],
         "operationId": "accountSwitcher",
-        "summary": "The account menu",
+        "summary": "To the profile app",
         "x-audience": "page",
         "responses": {
-          "200": {
-            "description": "The page",
-            "content": {
-              "text/html": {}
-            }
+          "302": {
+            "description": "To the profile app"
           }
         },
         "security": []

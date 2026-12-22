@@ -50,78 +50,7 @@ app.get('/select-account', async (c) => {
 
 ---
 
-### 2. Account Switcher (`account-switcher.ts`)
-
-**Purpose**: Dropdown component for quick account switching in header/navbar.
-
-**When to use**:
-- Profile/settings pages
-- Any authenticated page where user can switch accounts
-- Always visible when user has multiple accounts
-
-**Features**:
-- Displays up to 3 logged-in accounts
-- Shows active account indicator
-- Switch account button
-- Add account button (if < 3 accounts)
-- Sign out individual account button
-- Sign out all accounts button
-
-**Example usage**:
-```typescript
-import { renderAccountSwitcher } from './ui/account-switcher';
-
-// In your route handler
-app.get('/profile', async (c) => {
-  const accounts = await getAccountsForBrowserSession(c);
-
-  const accountSwitcherHtml = renderAccountSwitcher({
-    accounts: accounts.map(a => ({
-      userId: a.userId,
-      email: a.email,
-      lastUsed: a.lastUsed,
-      isActive: a.isActive,
-    })),
-    actionBaseUrl: '/session',
-    showAccountCount: true,
-  });
-
-  // Embed in your page template
-  return c.html(`
-    <!DOCTYPE html>
-    <html>
-      <head>
-        <title>Profile</title>
-        <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
-      </head>
-      <body>
-        <header>
-          <nav>
-            ${accountSwitcherHtml}
-          </nav>
-        </header>
-        <!-- Rest of page -->
-      </body>
-    </html>
-  `);
-});
-```
-
-**Required endpoints**:
-- `POST /session/switch` - Switch active account
-- `POST /session/signout/:userId` - Sign out specific account
-- `POST /session/signout-all` - Sign out all accounts
-- `GET /session/add` - Add new account (redirects to login)
-
-**Dependencies**:
-- Alpine.js (for dropdown interactivity) - Add to your HTML:
-  ```html
-  <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
-  ```
-
----
-
-### 3. Session List (`session-list.ts`)
+### 2. Session List (`session-list.ts`)
 
 **Purpose**: User-facing session management page showing all active sessions/devices.
 
@@ -173,7 +102,7 @@ app.get('/settings/sessions', async (c) => {
 
 ---
 
-### 4. Admin Sessions Dashboard (`admin-sessions.ts`)
+### 3. Admin Sessions Dashboard (`admin-sessions.ts`)
 
 **Purpose**: Admin dashboard for system-wide session monitoring and management.
 
@@ -347,17 +276,21 @@ When testing these components:
 
 **Example test**:
 ```typescript
-import { renderAccountSwitcher } from './account-switcher';
+import { renderAccountSelector } from './select-account';
 
-describe('Account Switcher', () => {
+describe('Account Selector', () => {
   it('should escape HTML in email addresses', () => {
-    const html = renderAccountSwitcher({
+    const html = renderAccountSelector({
       accounts: [{
         userId: '1',
         email: '<script>alert("xss")</script>@example.com',
         lastUsed: new Date().toISOString(),
         isActive: true,
       }],
+      clientId: 'example-client',
+      clientName: 'Example App',
+      redirectUri: 'https://example.com/callback',
+      allowAddAccount: true,
     });
 
     // Should NOT contain raw script tag

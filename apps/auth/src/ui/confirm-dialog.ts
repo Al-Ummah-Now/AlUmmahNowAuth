@@ -28,12 +28,6 @@ export interface ConfirmCopy {
 	signOutAllOtherAction: string;
 	signOutDeviceTitle: string;
 	signOutDeviceMessage: string;
-	signOutAccountTitle: string;
-	/** `{email}` is replaced with the account's email */
-	signOutAccountMessage: string;
-	signOutAllAccountsTitle: string;
-	signOutAllAccountsMessage: string;
-	signOutAllAccountsAction: string;
 	switchFailed: string;
 	unknownError: string;
 }
@@ -47,11 +41,6 @@ export const CONFIRM_COPY: Record<UiLocale, ConfirmCopy> = {
 		signOutAllOtherAction: 'Sign out other devices',
 		signOutDeviceTitle: 'Sign out this device?',
 		signOutDeviceMessage: 'That device will need to sign in again.',
-		signOutAccountTitle: 'Sign out of this account?',
-		signOutAccountMessage: '{email} is signed out of this browser.',
-		signOutAllAccountsTitle: 'Sign out of all accounts?',
-		signOutAllAccountsMessage: 'Every account is signed out of this browser. You will need to sign in again.',
-		signOutAllAccountsAction: 'Sign out of all',
 		switchFailed: "Couldn't switch account",
 		unknownError: 'Unknown error',
 	},
@@ -63,11 +52,6 @@ export const CONFIRM_COPY: Record<UiLocale, ConfirmCopy> = {
 		signOutAllOtherAction: 'تسجيل الخروج من الأجهزة الأخرى',
 		signOutDeviceTitle: 'تسجيل الخروج من هذا الجهاز؟',
 		signOutDeviceMessage: 'سيحتاج ذلك الجهاز إلى تسجيل الدخول مجددًا.',
-		signOutAccountTitle: 'تسجيل الخروج من هذا الحساب؟',
-		signOutAccountMessage: 'سيتم تسجيل خروج {email} من هذا المتصفح.',
-		signOutAllAccountsTitle: 'تسجيل الخروج من كل الحسابات؟',
-		signOutAllAccountsMessage: 'سيتم تسجيل الخروج من كل الحسابات في هذا المتصفح، وستحتاج إلى تسجيل الدخول مجددًا.',
-		signOutAllAccountsAction: 'تسجيل الخروج من الكل',
 		switchFailed: 'تعذّر تبديل الحساب',
 		unknownError: 'خطأ غير معروف',
 	},

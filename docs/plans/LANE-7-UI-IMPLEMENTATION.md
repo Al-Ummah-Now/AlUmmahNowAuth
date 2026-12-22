@@ -1491,10 +1491,9 @@ const navigationItems = [
 
 ### 1. Account Switcher Component
 
-The React sketch below predates the shared sign-out dialog. Use the
-server-rendered forms in `apps/auth/src/ui/account-switcher.ts` as the reference
-for account sign-out. They use `confirmAttributes()` for single-account and
-all-account sign-out and render `renderConfirmDialog(locale)` once.
+The React sketch below predates the shared sign-out dialog. The profile app's
+account menu (`apps/profile/src/page.ts`) is the reference for account sign-out:
+it asks in the page's own dialog, never in a browser prompt.
 
 ```tsx
 import { useState, useEffect, useRef } from 'react';
