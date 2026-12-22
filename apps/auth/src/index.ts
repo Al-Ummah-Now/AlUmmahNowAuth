@@ -82,6 +82,7 @@ import { passwordEmail } from './security/password-input';
 import { guardPasswordRequest, isPasswordPage, RETRY_AFTER_SECONDS, routedPath, type PasswordCopy } from "./security/password-guard";
 import { isEmailAvailable, isEmailOnlyPasswordRoute, withoutEmailLinks } from "./utils/email-availability";
 import { ADMIN_NATIVE_CLIENT_IDS } from "./admin-native-clients";
+import { observeAuthorization } from './errors/authorize';
 import { invalidAuthorizeInput, tokenInputError, withTrustedIssuerUrl } from './security/issuer-input';
 import { isAllowedPasswordChangeRedirect, safePasswordChangeRequest } from "./security/password-change-redirect";
 import { injectTurnstile, widgetScriptUrl } from "./security/turnstile";
@@ -500,7 +501,8 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
     const isDeferRevoke = request.method === 'POST' && pathname === DEFERRED_TOKEN_REVOKE_PATH;
     const isTokenEndpoint = /^\/token(?:\/(?:introspect|revoke))?\/?$/.test(path);
     const emailAvailable = !isTokenEndpoint && !isDeferRevoke && await isEmailAvailable(env);
-    if (request.method === 'GET' && path.replace(/\/+$/, '') === '/authorize' && invalidAuthorizeInput(url.searchParams)) {
+    const isAuthorize = request.method === 'GET' && path.replace(/\/+$/, '') === '/authorize';
+    if (isAuthorize && invalidAuthorizeInput(url.searchParams)) {
       return addSecurityHeaders(Response.json({ error: 'invalid_request' }, { status: 400 }), isProduction);
     }
     let deferredBodyText: string | undefined;
@@ -680,6 +682,7 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
       : withPreviewRedirects(env.AUTH_DB, env, request);
     const agentRequest = await prepareAgentRequest(env, request, url, path, registryDb);
     if ('response' in agentRequest) return addSecurityHeaders(agentRequest.response, isProduction);
+    const authorization = isAuthorize ? observeAuthorization(storage, requestId) : undefined;
     const { app } = createMultiTenantIssuer({
       // Pin the issuer: used for the `iss` claim, discovery documents and token
       // verification instead of the request Host / X-Forwarded-* headers.
@@ -688,7 +691,7 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
       // the current access-token lifetime on their next refresh (#437), and the
       // current refresh lifetime; one-year tokens unused for 30 days are refused (#419)
       // Codes and device grants of suspended/deleted accounts (D1) are refused (#662)
-      storage: guardIssuerStorage(storage, { revocations: env.TOKEN_REVOCATIONS, revocationsDb: env.AUTH_DB, accessTtl, refreshTtl, db: env.AUTH_DB }),
+      storage: guardIssuerStorage(authorization?.storage ?? storage, { revocations: env.TOKEN_REVOCATIONS, revocationsDb: env.AUTH_DB, accessTtl, refreshTtl, db: env.AUTH_DB }),
       // Codes live 10 minutes (RFC 6749 maximum): the after-sign-in passkey card
       // (AUTH-PASSKEYS) shows before the redirect that carries the code
       // Refresh tokens: REFRESH_TOKEN_TTL (30 days) sliding: each refresh rotates
@@ -828,6 +831,7 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
     // Call issuer to handle the request
     // OpenAuth enterprise issuer manages sessions via D1SessionAdapter and sets the __session cookie
     const issued = await timer.stage('issuer', () => app.fetch(withTrustedIssuerUrl(passwordGuard.request), env, ctx));
+    authorization?.logFailure(issued);
     if (pathname === '/token' && request.method === 'POST' && issued.status >= 400 && issued.status < 500) {
       const [bucket] = tokenBuckets;
       if (bucket) recordTokenRejection(routerContext, pathname, bucket.key, issued.status);
