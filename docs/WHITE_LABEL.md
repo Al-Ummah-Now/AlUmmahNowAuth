@@ -94,6 +94,11 @@ To add a tenant: an entry in `packages/tenancy/src/registry.ts`, its brand, its 
 the suffix, its hosts, and its own database from `d1-bootstrap.ts --tenant <id> --brand <brand.json>`. Use
 `packages/tenancy/src/testing.ts` in tests.
 
+### The first Super Admin
+
+A fresh database has roles and no one holding them. Set `BOOTSTRAP_ADMIN_EMAILS` on the auth Worker
+(`BOOTSTRAP_ADMIN_EMAILS__<SUFFIX>` for another tenant) and sign in: [BOOTSTRAP_ADMIN.md](BOOTSTRAP_ADMIN.md).
+
 ### Platform admins
 
 The `Platform Admin` role exists on the default tenant only and may open every tenant. It gives nothing

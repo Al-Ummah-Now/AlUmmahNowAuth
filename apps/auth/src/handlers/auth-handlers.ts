@@ -28,6 +28,7 @@ import type { RequestTimer } from '../utils/request-timing';
 import { passkeyDeadline } from '../passkeys/policy';
 import { afterSignInCard } from '../passkeys/card';
 import { flagSystemAccountAttempt, isSystemUser, type SystemAccountEnv } from '../security/system-accounts';
+import { bootstrapSuperAdmin, type BootstrapAdminEnv } from '../security/bootstrap-admin';
 import { isPlatformAccountId, type PlatformDesk } from '../platform/desk';
 import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
 import { deliveryFailureOf, type DeliveryFailureReason } from '../email/delivery-failure';
@@ -316,6 +317,11 @@ export function createOnSuccessHandler(
 
 			// Get roles from RBAC
 			const userId = existingUser.id;
+			// The environment's first Super Admin (docs/BOOTSTRAP_ADMIN.md). The password provider only:
+			// its passwords are set with a code emailed to this address. A passkey or a session proves the account, not the address.
+			if (db && value.provider === 'password') {
+				await staged(timer, 'onsuccess.bootstrap', () => bootstrapSuperAdmin(db, env as BootstrapAdminEnv, { tenantId, userId, verifiedEmail: email, requestId }));
+			}
 			const rbacResult = await staged(timer, 'onsuccess.roles', () => rbacService.getUserRoles(userId, tenantId));
 			const roles = rbacResult.map((r) => r.name);
 

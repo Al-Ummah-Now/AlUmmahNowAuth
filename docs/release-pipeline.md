@@ -27,6 +27,10 @@ It is left out of `rollback.yml` on purpose: it accepts every audit message form
 
 The consumer also reads each env's DLQ, so dead letters are replayed once the cause is fixed. Inserts skip exact duplicates. A message that still fails is logged as `audit_events_backup` in Workers logs.
 
+## Super admin check
+
+`scripts/release/check-super-admin.ts` counts the real Super Admins of an environment ([BOOTSTRAP_ADMIN.md](BOOTSTRAP_ADMIN.md)) and prints only the number. With none, it warns on stage and QA. On production it runs after the promote and turns the release red without rolling back.
+
 ## Issuer and clients on stage
 
 Tokens carry `iss`, so stage has its own issuer, `https://auth.stage.alummahnow.net`. It also has its own D1 (`al-ummah-now-d1-stage`), KV and signing keys. A stage token is never valid in prod.

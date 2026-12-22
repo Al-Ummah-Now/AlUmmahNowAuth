@@ -222,6 +222,14 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: node --experimental-strip-types --no-warnings scripts/release/audit-check.ts --env stage
 
+      # At least one real Super Admin (docs/BOOTSTRAP_ADMIN.md); prints a count only. Only a
+      # warning: a failure here would stop every production release.
+      - name: Super admin check (stage)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node --experimental-strip-types --no-warnings scripts/release/check-super-admin.ts --env stage --warn-only
+
       - name: Install Playwright
         uses: ./.github/actions/playwright-install
         with:
@@ -387,6 +395,15 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: node --experimental-strip-types --no-warnings scripts/release/audit-check.ts --env production
+
+      # After the promote: the release that lets an environment get its first Super Admin must be able
+      # to go out. Fails the run visibly; nothing is held back or rolled back.
+      - name: Super admin check (production)
+        if: steps.head.outputs.current == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node --experimental-strip-types --no-warnings scripts/release/check-super-admin.ts --env production
 
       - name: Summary
         if: always() && steps.head.outputs.current == 'true'

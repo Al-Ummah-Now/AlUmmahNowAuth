@@ -22,6 +22,12 @@ export function runCheck(root: string): string[] {
 		}
 		errors.push(...checkApp(rule, parseJsonc(readFileSync(path, 'utf8')) as WranglerConfig));
 	}
+	for (const dir of new Set(APPS.map((rule) => rule.dir))) {
+		if (!existsSync(join(root, dir))) continue;
+		for (const file of readdirSync(join(root, dir)).filter((f) => /^wrangler.*\.jsonc?$/.test(f))) {
+			errors.push(...checkNoBootstrapEmails(`${dir}/${file}`, readFileSync(join(root, dir, file), 'utf8')));
+		}
+	}
 
 	errors.push(...checkAccountEvents(root));
 
@@ -40,6 +46,11 @@ export function runCheck(root: string): string[] {
 	}
 	errors.push(...checkDeployCommands(commands, APPS));
 	return errors;
+}
+
+/** Who may become the first Super Admin is a Worker secret (docs/BOOTSTRAP_ADMIN.md): this repository is public. */
+export function checkNoBootstrapEmails(path: string, text: string): string[] {
+	return text.includes('BOOTSTRAP_ADMIN_EMAILS') ? [`${path}: BOOTSTRAP_ADMIN_EMAILS must be a Worker secret, never in a config file`] : [];
 }
 
 /** The admin shows Account events exactly where the Auth server sends them (#507): the same ACCOUNT_EVENTS in every environment. */
