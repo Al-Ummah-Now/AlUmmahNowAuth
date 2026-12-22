@@ -8,8 +8,8 @@ overview and owner steps: wiki page "Bot Protection".
 
 | Page / post | Turnstile | Other limits |
 | --- | --- | --- |
-| Sign-up (`/password/register`, the "Continue" that sends the code) | always | `PASSWORD_IP_LIMITER`, `PASSWORD_EMAIL_LIMITER` |
-| Forgot password / email code send (`/password/change`, `action=code`, also "Resend code") | always | same, plus `SEND_CODE_LIMITER` |
+| Sign-up (`/password/register`, the "Continue" that sends the code, also "Resend code") | always | `PASSWORD_IP_LIMITER`, `PASSWORD_EMAIL_LIMITER`, `SEND_CODE_LIMITER` |
+| Forgot password / email code send (`/password/change`, `action=code`, also "Resend code") | always | same |
 | Sign-in (`/password/authorize`) | from the 3rd failed attempt in 15 minutes for that email (`TURNSTILE_AFTER_FAILURES`) | same, plus the D1 attempt slots (10 per 15 min) |
 | Code entry (`action=verify`) | no (5 guesses per code, in D1) | same |
 

@@ -35,6 +35,24 @@ export const SEND_CODE_UNAVAILABLE = {
 	ar: 'تعذّر علينا إرسال الرمز الآن. المشكلة من جهتنا وليست في عنوان بريدك. يُرجى المحاولة مرة أخرى بعد بضع دقائق.',
 } as const;
 
+/** The sign-up code page after "Resend code". */
+export const CODE_RESENT = {
+	en: 'We sent you a new code. Use the newest one.',
+	ar: 'أرسلنا إليك رمزًا جديدًا. استخدم أحدث رمز.',
+} as const;
+
+/** The show/hide button's name on each password box: what pressing it does. */
+export const PASSWORD_TOGGLE = {
+	en: {
+		password: { show: 'Show password', hide: 'Hide password' },
+		repeat: { show: 'Show repeated password', hide: 'Hide repeated password' },
+	},
+	ar: {
+		password: { show: 'إظهار كلمة المرور', hide: 'إخفاء كلمة المرور' },
+		repeat: { show: 'إظهار تأكيد كلمة المرور', hide: 'إخفاء تأكيد كلمة المرور' },
+	},
+} as const;
+
 export function sendCodeRateLimitMessage(locale: keyof typeof PASSWORD_COPY, retryAfterSeconds: number): string {
 	const minutes = Math.max(1, Math.ceil(retryAfterSeconds / 60));
 	if (locale === 'en') {

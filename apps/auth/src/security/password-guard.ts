@@ -15,14 +15,18 @@
  * - Production with TURNSTILE_MODE=enforce: command-line clients (curl, python-requests, …) are refused.
  *
  * A throttled request still goes to the provider, with the field it would check
- * blanked, so the user gets the normal page (their email kept) with a "too many
+ * blanked, so the user gets the normal page with a "too many
  * attempts" message and HTTP 429. The provider never sees the guess.
+ *
+ * Every page shown again keeps the email as typed: `finish` puts it back in the
+ * HTML (ui/password-pages.ts). The provider only gets an address our parser accepts.
  */
 import { normalizePasswordForm, passwordEmail } from './password-input';
 import { toAsciiDigits } from '../../../../packages/ui/src/format.ts';
 import { getClientIP } from '../rate-limit';
 import { logger } from '../logger';
 import { CARD_LANGUAGE_PATH } from '../passkeys/pages';
+import { keepTypedEmail, typedEmail } from '../ui/password-pages';
 import type { PasswordSignInFailure } from './bounded-audit';
 import { checkCode, releaseLoginAttempt, reserveLoginSlot } from './password-attempts';
 import {
@@ -53,7 +57,7 @@ const COPY = {
 } as const;
 
 /** Seconds a throttled client is told to wait (both limiters use a 60 s period). */
-const RETRY_AFTER_SECONDS = 60;
+export const RETRY_AFTER_SECONDS = 60;
 
 const PASSWORD_POST = /^\/password\/(authorize|register|change)$/;
 
@@ -84,6 +88,11 @@ export interface PasswordGuard {
 	request: Request;
 	/** For PasswordProvider's `checkCode` hook. */
 	checkCode: (email: string, code: string) => Promise<boolean>;
+	/**
+	 * The per-email limit for a code about to go to `email`. "Resend code" on sign-up names no
+	 * address (the provider knows it), so the form's own check could not count it.
+	 */
+	allowSend: (email: string) => Promise<boolean>;
 	/** Called by the provider when it rejects a submitted credential. */
 	invalidCredentials: () => void;
 	/** Post-processing of the issuer's response. */
@@ -95,6 +104,7 @@ export interface PasswordGuard {
 /** The widget's action name per password page (shown in the Turnstile analytics). */
 const WIDGET_ACTION: Record<string, string> = { authorize: 'sign_in', register: 'sign_up', change: 'password_reset' };
 const PASSWORD_PAGE = /^\/password\/(authorize|register|change)$/;
+export const isPasswordPage = (pathname: string) => PASSWORD_PAGE.test(routedPath(pathname));
 
 function langOf(url: URL): Lang {
 	return url.searchParams.get('lang') === 'ar' ? 'ar' : 'en';
@@ -119,6 +129,23 @@ export async function guardPasswordRequest(
 	waitUntil?: WaitUntil,
 	onSignInFailure?: (outcome: PasswordSignInFailure) => void,
 ): Promise<PasswordGuard> {
+	const typed: { email?: string } = {};
+	const guard = await guardRequest(request, env, url, copy, typed, waitUntil, onSignInFailure);
+	const finish = guard.finish;
+	guard.finish = async (response) => keepTypedEmail(await finish(response), typed.email);
+	return guard;
+}
+
+/** The guard itself; notes the email as typed, before it is normalized or blanked, in `typed`. */
+async function guardRequest(
+	request: Request,
+	env: PasswordGuardEnv,
+	url: URL,
+	copy: PasswordCopy,
+	typed: { email?: string },
+	waitUntil?: WaitUntil,
+	onSignInFailure?: (outcome: PasswordSignInFailure) => void,
+): Promise<PasswordGuard> {
 	const lang = langOf(url);
 	const guard: PasswordGuard = {
 		request,
@@ -127,6 +154,7 @@ export async function guardPasswordRequest(
 			if (result === 'locked') copy.error_invalid_code = COPY.codeLocked[lang];
 			return result === 'ok';
 		},
+		allowSend: async () => true,
 		invalidCredentials: () => {},
 		finish: async (response) => response,
 		widget: null,
@@ -147,6 +175,7 @@ export async function guardPasswordRequest(
 	} catch {
 		return guard; // not a form post; the provider rejects it
 	}
+	typed.email = typedEmail(form);
 	// A code typed with Eastern Arabic (Hindi) numerals ٠–٩ is the same code in Arabic numerals 0–9
 	let rewrite = normalizePasswordForm(form, TURNSTILE_FIELD);
 	const typedCode = form.get('code');
@@ -165,6 +194,13 @@ export async function guardPasswordRequest(
 
 	const endpoint = `auth.${WIDGET_ACTION[step]}`;
 	const ip = getClientIP(request);
+	guard.allowSend = async (to) => {
+		if (to === email || (await underLimit(env.PASSWORD_EMAIL_LIMITER, `email:${to}`))) return true;
+		recordAbuse(env, endpoint, 'rate_limited');
+		logger.warn('Password attempt throttled', { step, action, hasEmail: true });
+		copy.error_code_send_failed = COPY.throttled[lang];
+		return false;
+	};
 
 	// Command-line clients never fill in these forms. Production with Turnstile enforced only,
 	// so tests and scripts against QA/stage are never refused
