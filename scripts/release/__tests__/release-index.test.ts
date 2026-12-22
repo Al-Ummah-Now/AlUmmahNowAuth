@@ -164,3 +164,16 @@ it('recognizes a secondary throttle without headers and discards its message', a
 	expect(JSON.stringify([job(), warn.mock.calls])).not.toContain('private-marker');
 	sqlite.close();
 });
+
+it('starts a permanently failed feed again on the schedule, after its wait', async () => {
+	const { sqlite, db, job } = singleJob('@feed');
+	vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 404 })));
+	await runReleaseQueue(db);
+	expect(job()).toMatchObject({ state: 'dead', attempts: 1 });
+	await enqueueReleaseChecks(db);
+	expect(job()).toMatchObject({ state: 'dead' });
+	sqlite.exec('UPDATE admin_release_jobs SET available_at = 1');
+	await enqueueReleaseChecks(db);
+	expect(job()).toMatchObject({ state: 'queued', attempts: 0 });
+	sqlite.close();
+});

@@ -125,9 +125,11 @@ async function archive(db: D1Database, repo: ReleaseRepo, page: number) {
 }
 
 export async function enqueueReleaseChecks(db: D1Database) {
+  // A failed feed starts again once its wait is over: every new release is found through it.
   await db.batch(repos.flatMap((repo) => [
     db.prepare(`INSERT INTO admin_release_jobs (repo, tag, payload) VALUES (?, '@feed', '{}')
-      ON CONFLICT(repo, tag) DO UPDATE SET state = 'queued', available_at = 0, attempts = 0 WHERE state = 'done'`).bind(repo),
+      ON CONFLICT(repo, tag) DO UPDATE SET state = 'queued', available_at = 0, attempts = 0
+      WHERE state = 'done' OR (state = 'dead' AND available_at <= ?)`).bind(repo, Date.now()),
     db.prepare(`INSERT OR IGNORE INTO admin_release_jobs (repo, tag, payload) VALUES (?, '@archive-1', ?)`)
       .bind(repo, JSON.stringify({ archive: 1 })),
   ]));
