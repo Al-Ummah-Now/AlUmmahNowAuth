@@ -238,6 +238,7 @@ The source of truth is [`scripts/release/secrets-manifest.ts`](scripts/release/s
 | | `CLIENT_SECRET_SALT` | Secrets Store (`…_QA`, `…_STAGE`) | all | Legacy: required by deep health, read by no code (client secrets use per-secret PBKDF2 salts) |
 | | `E2E_CODE_SINK_SECRET` | Secrets Store (`…_QA`, `…_STAGE`) | qa, stage only | Gates `/test/*` and the E2E email-code sink. **Forbidden in production** |
 | | `TEST_PROMOTE_SECRET` | worker secret | qa, stage only | E2E role-promotion route. **Forbidden in production** |
+| | `BOOTSTRAP_ADMIN_EMAILS` | worker secret | optional, any | Who may become the environment's first Super Admin ([docs/BOOTSTRAP_ADMIN.md](docs/BOOTSTRAP_ADMIN.md)). Nothing needs it to sign in or deploy |
 | admin (`al-ummah-now-auth-admin[-qa\|-stage]`) | `ADMIN_CLIENT_SECRET` | worker secret | all | `client_credentials` secret of `ADMIN_CLIENT_ID` (the "Auth Admin" client) for M2M calls to auth `/admin/*` |
 | profile, audit-consumer | none | | | |
 

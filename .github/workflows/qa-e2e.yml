@@ -289,6 +289,14 @@ jobs:
 
           echo "✅ Admin M2M authentication working! Retrieved $roles_count roles"
 
+      # At least one real Super Admin (docs/BOOTSTRAP_ADMIN.md); prints a count only. A warning, so
+      # the E2E jobs that need this one still run.
+      - name: Super admin check (QA)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node --experimental-strip-types --no-warnings scripts/release/check-super-admin.ts --env qa --warn-only
+
   # Parallel E2E test jobs by category
   e2e-admin-audit:
     runs-on: ubuntu-24.04  # Playwright has no browser builds for ubuntu-latest (26.04)

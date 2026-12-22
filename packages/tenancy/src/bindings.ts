@@ -57,6 +57,7 @@ export const BINDING_RULES: Readonly<Record<string, Rule>> = {
 	AUTH_ANALYTICS: 'optional',
 	ABUSE_EVENTS: 'optional',
 	RESEND_API_KEY: 'optional',
+	BOOTSTRAP_ADMIN_EMAILS: 'optional',
 	TURNSTILE_SITE_KEY: 'optional',
 	TURNSTILE_SECRET: 'optional',
 	ANDROID_APP_CERTS: 'optional',

@@ -81,6 +81,8 @@ declare global {
     /** Abuse counters (Turnstile outcomes, rate-limit hits) for the videos admin Abuse panel */
     ABUSE_EVENTS?: AnalyticsEngineDataset;
     TEST_PROMOTE_SECRET?: string;
+    /** Worker secret, optional: who may become the first Super Admin (security/bootstrap-admin.ts, docs/BOOTSTRAP_ADMIN.md) */
+    BOOTSTRAP_ADMIN_EMAILS?: SecretBinding;
     ACCESS_TOKEN_EXPIRY?: number;
     /**
      * Access-token lifetime in seconds (#437), e.g. "900". Unset: the issuer
