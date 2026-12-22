@@ -13,6 +13,7 @@ import { renderHomePage } from '../../../profile/src/page';
 import { appsForUser } from '../../../profile/src/apps';
 import { renderAccountSelector } from '../ui/select-account';
 import { PASSWORD_COPY } from '../ui/copy';
+import { addCodeResend } from '../ui/password-pages';
 
 export const PREVIEW_PAGES = ['sign-in', 'register', 'code', 'reset', 'consent', 'account-switcher', 'profile'] as const;
 export type PreviewPage = (typeof PREVIEW_PAGES)[number];
@@ -75,6 +76,7 @@ export async function renderPreview(compiled: CompiledTheme, opts: PreviewOption
 			break;
 		case 'code':
 			response = await ui.register(req, { type: 'code', code: '000000', email: SAMPLE_EMAIL, password: 'x' } as never, undefined, undefined, render);
+			response = addCodeResend(response, { lang, url: req.url, sent: false });
 			kind = 'code';
 			break;
 		case 'reset':

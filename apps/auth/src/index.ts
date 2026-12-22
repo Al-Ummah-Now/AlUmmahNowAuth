@@ -79,7 +79,7 @@ import { enqueueDeferredRevocation } from "./revocation/deferred-messages";
 import { revokeOnAdminUserAction, revokeOnPasswordChange } from "./revocation/lifecycle";
 import { MaintenanceFreezeError } from './revocation/revocation-list';
 import { passwordEmail } from './security/password-input';
-import { guardPasswordRequest, routedPath, type PasswordCopy } from "./security/password-guard";
+import { guardPasswordRequest, isPasswordPage, RETRY_AFTER_SECONDS, routedPath, type PasswordCopy } from "./security/password-guard";
 import { isEmailAvailable, isEmailOnlyPasswordRoute, withoutEmailLinks } from "./utils/email-availability";
 import { ADMIN_NATIVE_CLIENT_IDS } from "./admin-native-clients";
 import { invalidAuthorizeInput, tokenInputError, withTrustedIssuerUrl } from './security/issuer-input';
@@ -99,6 +99,7 @@ import { serveAssetLinks } from './passkeys/asset-links';
 import { PASSWORD_COPY, SEND_CODE_UNAVAILABLE, sendCodeRateLimitMessage } from "./ui/copy";
 import { ThemeStore } from "./themes/store";
 import { brandedPageTheme } from './ui/branded-layout';
+import { addCodeResend, addPasswordToggles } from './ui/password-pages';
 import { assetBaseOf, resolveRequestTheme } from "./themes/runtime";
 import { finishThemedResponse, requestedTheme, signInHeaderFor, wantsPage } from "./themes/pages";
 
@@ -648,21 +649,26 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
     // Scholar sites: the one exact callback of a live site's primary host (site-redirects.ts)
     const siteRedirect = await allowedSiteRedirect(env, request);
     let sendCodeRetryAfter: number | undefined;
-    const passwordUI = PasswordUI({
-      sendCode: createSendCodeHandler(
-        userService,
-        {
-          request, env, ctx, requestId, url, emailTheme: theme.email, timer,
-          onRateLimit(retryAfterSeconds) {
-            sendCodeRetryAfter = retryAfterSeconds;
-            passwordCopy.error_code_send_failed = sendCodeRateLimitMessage(locale, retryAfterSeconds);
-          },
-          onServiceUnavailable() {
-            passwordCopy.error_code_send_failed = SEND_CODE_UNAVAILABLE[locale];
-          },
+    const sendCode = createSendCodeHandler(
+      userService,
+      {
+        request, env, ctx, requestId, url, emailTheme: theme.email, timer,
+        onRateLimit(retryAfterSeconds) {
+          sendCodeRetryAfter = retryAfterSeconds;
+          passwordCopy.error_code_send_failed = sendCodeRateLimitMessage(locale, retryAfterSeconds);
         },
-        storage,
-      ),
+        onServiceUnavailable() {
+          passwordCopy.error_code_send_failed = SEND_CODE_UNAVAILABLE[locale];
+        },
+      },
+      storage,
+    );
+    const passwordUI = PasswordUI({
+      sendCode: async (email, code) => {
+        if (await passwordGuard.allowSend(email)) return sendCode(email, code);
+        sendCodeRetryAfter = RETRY_AFTER_SECONDS;
+        return { type: 'code_send_failed' };
+      },
       copy: passwordCopy,
       // "Sign in with a passkey" and passkeys in the email autofill (AUTH-PASSKEYS)
       passkey: true,
@@ -755,6 +761,13 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
           login: (req, form, error, render) => {
             if (error?.type === 'invalid_password') passwordGuard.invalidCredentials();
             return passwordUI.login(req, form, error, render);
+          },
+          // The code page gets "Resend code": action=register while the provider waits for a code
+          register: async (req, state, form, error, render) => {
+            const page = await passwordUI.register(req, state, form, error, render);
+            if (state.type !== 'code') return page;
+            const sent = !error && form?.get('action') === 'register' && !form.has('password');
+            return addCodeResend(page, { lang: locale === 'ar' ? 'ar' : 'en', url: req.url, sent });
           },
           // Every submitted email code is counted in D1: 5 tries, 15 minutes, single use
           checkCode: passwordGuard.checkCode,
@@ -884,6 +897,11 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
         headers.delete('Content-Length');
         issuerResponse = new Response(html, { status: issuerResponse.status, statusText: issuerResponse.statusText, headers });
       }
+    }
+
+    // Show/hide on every password box; last, because the steps above edit the page as a string
+    if (isPage && isPasswordPage(url.pathname)) {
+      issuerResponse = addPasswordToggles(issuerResponse, locale === 'ar' ? 'ar' : 'en');
     }
 
     // Picker "Sign out" of the last account: single sign-out (#219)
