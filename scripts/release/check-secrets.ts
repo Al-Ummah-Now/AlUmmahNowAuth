@@ -1,7 +1,7 @@
 /**
  * Live secrets check (release pipeline pre-promote gate).
  *
- *   node --experimental-strip-types scripts/release/check-secrets.ts [--env production|qa|stage] [--json]
+ *   node --experimental-strip-types scripts/release/check-secrets.ts --live [--env production|qa|stage] [--json]
  *
  * For every Worker x env in secrets-manifest.ts, against what is DEPLOYED:
  *   - the Worker exists
@@ -11,6 +11,8 @@
  *   - every client id the Worker uses (deployed var or fixed in code) exists and is
  *     enabled in that env's auth D1 `oauth_clients`
  * Prints names and client ids only, never values. Exits 1 if anything fails.
+ *
+ * It contacts the live accounts, production too, so outside GitHub Actions it stops unless `--live` is given.
  *
  * Needs CLOUDFLARE_API_TOKEN with Workers Scripts:Read, D1:Read and Secrets Store:Read
  * (locally, `wrangler login` is enough). Same file in AlUmmahNow and AlUmmahNowAuth;
@@ -120,11 +122,17 @@ export async function runSecretsCheck(env: EnvName | undefined, deps: Deps): Pro
 	return (await Promise.all(entries.map((e) => checkWorker(e, deps)))).flat();
 }
 
-function parse(argv: string[]): { env?: EnvName; json: boolean } {
-	const out: { env?: EnvName; json: boolean } = { json: false };
+/** GitHub Actions runs it as a release gate. Anywhere else, someone may take it for a local check: they must say so. */
+export function mayContactLive(live: boolean, env: Record<string, string | undefined>): boolean {
+	return live || env.GITHUB_ACTIONS === 'true';
+}
+
+function parse(argv: string[]): { env?: EnvName; json: boolean; live: boolean } {
+	const out: { env?: EnvName; json: boolean; live: boolean } = { json: false, live: false };
 	for (let i = 0; i < argv.length; i++) {
 		if (argv[i] === '--env') out.env = argv[++i] as EnvName;
 		else if (argv[i] === '--json') out.json = true;
+		else if (argv[i] === '--live') out.live = true;
 		else throw new Error(`Unknown flag ${argv[i]}`);
 	}
 	if (out.env && !(out.env in AUTH_DBS)) throw new Error(`--env must be one of ${Object.keys(AUTH_DBS).join(', ')}`);
@@ -135,6 +143,9 @@ const isMain = process.argv[1] && resolve(process.argv[1]) === resolve(fileURLTo
 if (isMain) {
 	try {
 		const args = parse(process.argv.slice(2));
+		if (!mayContactLive(args.live, process.env)) {
+			throw new Error(`stopped, nothing was sent. This is not a local check: it reads the live Cloudflare accounts (${args.env ?? 'production, stage and qa'}). To run it anyway, add --live.`);
+		}
 		const findings = await runSecretsCheck(args.env, liveDeps(createCfClient()));
 		const failed = findings.filter((f) => !f.ok);
 		if (args.json) {

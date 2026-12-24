@@ -252,7 +252,7 @@ Client ids that must exist (enabled) in each env's auth D1 `oauth_clients`:
 
 GitHub secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` (deploys), `RESEND_API_KEY`, `E2E_CODE_SINK_SECRET_QA` and `E2E_ADMIN_CLIENT_SECRET` (QA E2E; the last must equal the QA admin worker's `ADMIN_CLIENT_SECRET`, and `qa-e2e.yml` writes it there), plus the `*_STAGE` equivalents.
 
-**Check:** `pnpm check:secrets [--env production|qa|stage]` reads what is *deployed* and fails on any missing secret, any Secrets Store binding to a deleted secret, any test-only secret in production, or any client id missing from that env's auth D1. It runs daily, on PRs that touch configs, and as a reusable workflow (`.github/workflows/secrets-check.yml`) for the release pipeline's pre-promote step.
+**Check:** `pnpm check:secrets --live [--env production|qa|stage]` contacts the live accounts (without `--live` it stops; GitHub Actions needs no flag). It reads what is *deployed* and fails on any missing secret, any Secrets Store binding to a deleted secret, any test-only secret in production, or any client id missing from that env's auth D1. It runs daily, on PRs that touch configs, and as a reusable workflow (`.github/workflows/secrets-check.yml`) for the release pipeline's pre-promote step.
 
 **Rotating a client secret:** secrets are stored only as hashes, so "seeding" one means rotating it. First list **every** consumer: worker secrets, Secrets Store secrets and GitHub secrets in both repos. Then run:
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkWorker, type Deps } from '../check-secrets.ts';
+import { checkWorker, mayContactLive, type Deps } from '../check-secrets.ts';
 import type { WorkerBinding } from '../cf-api.ts';
 import { generateClientSecret, hashClientSecret, parseArgs, putStoreSecret, secretAccepted, verifyClientSecret } from '../rotate-client-secret.ts';
 import type { CfClient } from '../cf-api.ts';
@@ -133,4 +133,11 @@ describe('rotate-client-secret', () => {
 			body: [{ name: 'mcp-gateway-client-secret', value: 'v2', scopes: ['workers'], comment: 'OAuth client secret (rotate-client-secret.ts)' }],
 		});
 	});
+});
+
+it('contacts the live accounts only in GitHub Actions or when asked to', () => {
+	expect(mayContactLive(false, {})).toBe(false);
+	expect(mayContactLive(false, { CI: 'true' })).toBe(false);
+	expect(mayContactLive(true, {})).toBe(true);
+	expect(mayContactLive(false, { GITHUB_ACTIONS: 'true' })).toBe(true);
 });
