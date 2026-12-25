@@ -40,8 +40,8 @@ importers:
   .:
     dependencies:
       '@al-ummah-now/openauth':
-        specifier: 1.5.3-pr.85.422
-        version: 1.5.3-pr.85.422(arctic@3.7.0)(hono@4.13.27)
+        specifier: 1.5.3
+        version: 1.5.3(arctic@3.7.0)(hono@4.13.27)
     devDependencies:
       '@axe-core/playwright':
         specifier: 4.14.1
@@ -95,8 +95,8 @@ importers:
   apps/admin:
     dependencies:
       '@al-ummah-now/openauth':
-        specifier: 1.5.3-pr.85.422
-        version: 1.5.3-pr.85.422(arctic@3.7.0)(hono@4.13.27)
+        specifier: 1.5.3
+        version: 1.5.3(arctic@3.7.0)(hono@4.13.27)
       '@al-ummah-now/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -213,8 +213,8 @@ importers:
   apps/audit-consumer:
     dependencies:
       '@al-ummah-now/openauth':
-        specifier: 1.5.3-pr.85.422
-        version: 1.5.3-pr.85.422(arctic@3.7.0)(hono@4.13.27)
+        specifier: 1.5.3
+        version: 1.5.3(arctic@3.7.0)(hono@4.13.27)
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
@@ -241,8 +241,8 @@ importers:
   apps/auth:
     dependencies:
       '@al-ummah-now/openauth':
-        specifier: 1.5.3-pr.85.422
-        version: 1.5.3-pr.85.422(arctic@3.7.0)(hono@4.13.27)
+        specifier: 1.5.3
+        version: 1.5.3(arctic@3.7.0)(hono@4.13.27)
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
@@ -281,8 +281,8 @@ importers:
   apps/profile:
     dependencies:
       '@al-ummah-now/openauth':
-        specifier: 1.5.3-pr.85.422
-        version: 1.5.3-pr.85.422(arctic@3.7.0)(hono@4.13.27)
+        specifier: 1.5.3
+        version: 1.5.3(arctic@3.7.0)(hono@4.13.27)
       valibot:
         specifier: ^1.6.0
         version: 1.6.0(typescript@6.0.3)
@@ -308,8 +308,8 @@ importers:
   packages/ui:
     dependencies:
       '@al-ummah-now/openauth':
-        specifier: 1.5.3-pr.85.422
-        version: 1.5.3-pr.85.422(arctic@3.7.0)(hono@4.13.27)
+        specifier: 1.5.3
+        version: 1.5.3(arctic@3.7.0)(hono@4.13.27)
     devDependencies:
       '@types/react':
         specifier: ^19.3.4
@@ -326,8 +326,8 @@ importers:
 
 packages:
 
-  '@al-ummah-now/openauth@1.5.3-pr.85.422':
-    resolution: {integrity: sha512-CWl1HfVkKwlIWX+heqXqxHicHZZAI3uZegkTm6gHK/mnw3Mgidp2tKqL/BHo+LOKWp8MnTht9XQRcHhAkaQnLQ==, tarball: https://npm.pkg.github.com/download/@al-ummah-now/openauth/1.5.3-pr.85.422/0879ed185cbacf2d71a43b84931743b2cd0b4ab8}
+  '@al-ummah-now/openauth@1.5.3':
+    resolution: {integrity: sha512-xU0JM0qmG3YEa50JggE0h6B1GonGm5fVHldoKWB5g2KJBaGXgs2Txs6J1ptBFReHK3PuHe8rQUB/HOHXpj+kUw==, tarball: https://npm.pkg.github.com/download/@al-ummah-now/openauth/1.5.3/0174998023721a2af6fcb6377a30c6fa1f635aaf}
     hasBin: true
     peerDependencies:
       arctic: ^2.2.2
@@ -3076,7 +3076,7 @@ packages:
 
 snapshots:
 
-  '@al-ummah-now/openauth@1.5.3-pr.85.422(arctic@3.7.0)(hono@4.13.27)':
+  '@al-ummah-now/openauth@1.5.3(arctic@3.7.0)(hono@4.13.27)':
     dependencies:
       '@simplewebauthn/server': 13.3.3
       '@standard-schema/spec': 1.0.0-beta.3
