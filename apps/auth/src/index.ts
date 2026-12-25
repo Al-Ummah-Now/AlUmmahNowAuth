@@ -725,6 +725,8 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
       // reference (AlUmmahNowAuth#341), never raw JSON
       onServerError: (error, req) =>
         reportAuthError(env, ctx, error, { route: new URL(req.url).pathname, method: req.method, requestId, request: req }),
+      // A failed /authorize goes back to the app without details: its log line names the error (errors/authorize.ts)
+      onFlowError: authorization?.onFlowError,
       // Unknown/disabled clients and unregistered redirect_uris (exact match)
       // get a clear error page (enforce) or are only logged (report)
       clientRegistry: clientRegistryMode(env),
