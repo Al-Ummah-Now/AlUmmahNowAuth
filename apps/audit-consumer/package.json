@@ -18,7 +18,7 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
-    "@al-ummah-now/openauth": "1.5.2",
+    "@al-ummah-now/openauth": "1.5.3-pr.85.422",
     "@types/node": "^26.6.12"
   },
   "devDependencies": {
