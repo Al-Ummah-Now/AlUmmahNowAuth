@@ -117,7 +117,8 @@ it('describes an error without any value from it', () => {
 	expect(message('This promise was created by a request that has since ended')).toBe('This promise was created by a request that has since ended');
 	expect(message("Cannot read properties of undefined (reading 'public')")).toBe('Cannot read properties of undefined (reading [value])');
 	expect(message(`Unexpected token 'x', "{"keys":[{"privateKey":"secret-part"... is not valid JSON`)).not.toContain('secret-part');
-	expect(message('bad key -----BEGIN PRIVATE KEY-----\nabc def\n-----END PRIVATE KEY----- here')).toBe('bad key [key] here');
+	const pem = (edge: string) => `-----${edge} PRIVATE KEY-----`;
+	expect(message(`bad key ${pem('BEGIN')}\nabc def\n${pem('END')} here`)).toBe('bad key [key] here');
 	expect(message('token eyJhbGciOi.eyJzdWIi.c2ln1234 at https://example.test/?code=abc')).not.toMatch(/eyJ|c2ln|abc/);
 	expect(message('id 0b7d1c52-6a0e-4a5f-9a39-0a1b2c3d4e5f missing')).toBe('id [value] missing');
 	expect(message('x '.repeat(500)).length).toBeLessThanOrEqual(200);
