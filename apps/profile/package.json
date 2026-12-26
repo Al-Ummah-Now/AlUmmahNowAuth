@@ -17,7 +17,7 @@
     "types": "wrangler types --env-file .dev.vars.example --strict-vars=false"
   },
   "dependencies": {
-    "@al-ummah-now/openauth": "1.6.0",
+    "@al-ummah-now/openauth": "1.7.0-pr.87.435",
     "valibot": "^1.6.0"
   },
   "devDependencies": {
