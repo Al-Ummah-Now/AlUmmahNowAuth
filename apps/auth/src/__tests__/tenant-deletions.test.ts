@@ -7,6 +7,10 @@ import { purgeDeleted } from '../deletions/purge';
 import { deletionAdminRoutes } from '../deletions/routes';
 import { RETENTION_MS } from '../deletions/store';
 import { TenantService } from '../services/tenant.service';
+import { LEGACY_USER_KEYS } from '../services/d1-user-service';
+import { authStorage } from '../storage/auth-storage';
+import { tracesOf } from './helpers/address-traces';
+import { Storage } from '@al-ummah-now/openauth/storage/storage';
 
 vi.mock(import('../auth-middleware'), async (original) => ({
 	...await original(),
@@ -62,6 +66,13 @@ it('protects default and deletes, lists, restores and purges a tenant in the mig
 			expect(await count('default'), table).toBe(1);
 		}
 	};
+	const storage = authStorage(bindings);
+	for (const email of ['user@example.com', 'default@example.com']) {
+		await Storage.set(storage, ['email', email, 'password'], { hash: 'h' });
+		await Storage.set(storage, ['email', email, 'subject'], 'user:1');
+	}
+	await Storage.set(storage, LEGACY_USER_KEYS.user('other', 'tenant-user'), { id: 'tenant-user', email: 'user@example.com' });
+	await Storage.set(storage, LEGACY_USER_KEYS.email('other', 'user@example.com'), { userId: 'tenant-user' });
 	const routes = new AdminTenantRoutes(db);
 	const tenants = new TenantService(db);
 	const requestTenant = (path: string, method = 'GET') =>
@@ -104,7 +115,9 @@ it('protects default and deletes, lists, restores and purges a tenant in the mig
 	expect(await list()).toMatchObject({ items: [] });
 	await expectDependencies(0);
 	expect(await db.prepare("SELECT active_user_id FROM browser_sessions WHERE id = 'control-browser'").first()).toEqual({ active_user_id: null });
-	expect((await db.prepare("SELECT key FROM openauth_atomic ORDER BY key").all()).results).toEqual([{ key: 'oauth:refresh::default' }, { key: 'sign_up_codes::default@example.com::all' }]);
+	expect(await tracesOf(bindings, 'user@example.com')).toEqual([]);
+	expect(await Storage.get(storage, ['email', 'default@example.com', 'password'])).toEqual({ hash: 'h' });
+	expect((await db.prepare("SELECT key FROM openauth_atomic WHERE key NOT LIKE '%password%' ORDER BY key").all()).results).toEqual([{ key: 'oauth:refresh::default' }, { key: 'sign_up_codes::default@example.com::all' }]);
 	expect((await db.prepare("SELECT email FROM password_login_attempts ORDER BY email").all()).results).toEqual([{ email: 'default@example.com' }]);
 	expect((await db.prepare("SELECT email FROM password_codes ORDER BY email").all()).results).toEqual([{ email: 'reset:default@example.com' }, { email: 'sign_up:default@example.com:b1' }]);
 	expect(await db.prepare("SELECT seq FROM account_events WHERE id = 'shared-event'").first()).toEqual({ seq: 1 });
