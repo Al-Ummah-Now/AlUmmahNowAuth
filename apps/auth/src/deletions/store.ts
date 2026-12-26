@@ -148,13 +148,14 @@ export class DeletionStore {
 		return (res.meta?.changes ?? 0) > 0;
 	}
 
-	/** Items the cleanup should remove now: asked for, or deleted 30+ days ago. Failing items go last. */
+	/** Items the cleanup should remove now: asked for, or deleted 30+ days ago. Failing items go last, and tenants
+	 *  after everything else: one can need many runs, and must not hold up another deletion. */
 	async due(now: number, limit: number): Promise<DeletionRow[]> {
 		const { results } = await this.db
 			.prepare(
 				`SELECT * FROM admin_deletions
 				 WHERE purge_requested_at IS NOT NULL OR deleted_at <= ?1
-				 ORDER BY attempts, COALESCE(purge_requested_at, deleted_at)
+				 ORDER BY kind = 'tenant', attempts, COALESCE(purge_requested_at, deleted_at)
 				 LIMIT ?2`
 			)
 			.bind(now - RETENTION_MS, limit)

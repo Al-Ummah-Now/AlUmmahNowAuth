@@ -39,6 +39,7 @@ export type RevocationReason =
 	| 'account_deleted'
 	| 'sign_out_all'
 	| 'password_changed'
+	| 'email_changed'
 	| 'admin_suspended'
 	| 'admin_deleted'
 	| 'admin_sessions_revoked'
@@ -89,6 +90,20 @@ async function write(kv: KVNamespace, userId: string, entry: RevocationEntry): P
 }
 
 /**
+ * The D1 half of a revocation in one statement: bind the user, `before`, the reason and the time in ms (?1 to ?4).
+ * Monotonic: concurrent revocations keep the latest `before`. `onlyIf` is a condition for a batch with other changes.
+ */
+export const revokeUserSql = (onlyIf = 'true') => `INSERT INTO user_revocations (user_id, revoked_before, reason, updated_at) SELECT ?1, ?2, ?3, ?4 WHERE ${onlyIf}
+	ON CONFLICT(user_id) DO UPDATE SET
+	  revoked_before = MAX(revoked_before, excluded.revoked_before),
+	  reason = excluded.reason,
+	  updated_at = excluded.updated_at
+	RETURNING revoked_before`;
+
+/** The next whole second: see revokeUser. */
+export const revokedBefore = (now: number) => nowSeconds(now) + 1;
+
+/**
  * Kill every sign-in of the user made up to now. `before` is the next whole
  * second, so a token issued in the same second as the revocation is covered;
  * a fresh sign-in a moment later is not.
@@ -110,18 +125,10 @@ export async function revokeUser(
 		logger.warn('[revocation] No revocation store is bound; user revocation skipped', { userId, reason });
 		return null;
 	}
-	let before = nowSeconds(now) + 1;
+	let before = revokedBefore(now);
 	if (stores.db) {
-		// One statement, monotonic: concurrent revocations keep the latest `before`
 		const row = await stores.db
-			.prepare(
-				`INSERT INTO user_revocations (user_id, revoked_before, reason, updated_at) VALUES (?1, ?2, ?3, ?4)
-				 ON CONFLICT(user_id) DO UPDATE SET
-				   revoked_before = MAX(revoked_before, excluded.revoked_before),
-				   reason = excluded.reason,
-				   updated_at = excluded.updated_at
-				 RETURNING revoked_before`
-			)
+			.prepare(revokeUserSql())
 			.bind(userId, before, reason, now)
 			.first<{ revoked_before: number }>();
 		if (row) before = row.revoked_before;

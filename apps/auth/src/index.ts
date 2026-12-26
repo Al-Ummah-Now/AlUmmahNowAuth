@@ -440,7 +440,7 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
       db: env.AUTH_DB,
       adapter: userAdapter,
       legacy: storage,
-      onAddressChanged: (userId) => signOutAccounts({ db: env.AUTH_DB, kv: env.TOKEN_REVOCATIONS, appConfig: env.APP_CONFIG, queue: env.MODERATION_QUEUE }, [userId]),
+      onAddressChanged: (userId) => signOutAccounts({ db: env.AUTH_DB, kv: env.TOKEN_REVOCATIONS, appConfig: env.APP_CONFIG, queue: env.MODERATION_QUEUE }, [userId], 'email_changed'),
       onCleanupFailed: (error) => {
         reportNeedsAction(env, ctx, {
           key: 'auth-address-cleanup',

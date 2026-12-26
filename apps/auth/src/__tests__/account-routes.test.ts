@@ -128,6 +128,33 @@ describe('self-service account endpoints (worker)', () => {
 		expect(await Storage.get(kv, ['oauth:refresh', 'user:abc', 'tok-late'])).toBeFalsy();
 	});
 
+	it('a deletion ends the codes that are out for the address, of every kind, and no other', async () => {
+		const code = (email: string) => E.AUTH_DB.prepare("INSERT OR REPLACE INTO password_codes (email, code_hash, expires_at, created_at) VALUES (?, 'h', 9e15, 1)").bind(email).run();
+		const purposes = ['', 'reset:', 'passkey:'].map((p) => `${p}usr_alice@example.com`).concat('sign_up:usr_alice@example.com:b1');
+		for (const email of [...purposes, 'reset:usr_bob@example.com']) await code(email);
+		expect((await del(await userToken('usr_alice'))).status).toBe(200);
+		const { results } = await E.AUTH_DB.prepare('SELECT email FROM password_codes WHERE expires_at > ?').bind(Date.now()).all<{ email: string }>();
+		expect(results.map((r) => r.email)).toEqual(['reset:usr_bob@example.com']);
+		await E.AUTH_DB.prepare('DELETE FROM password_codes').run();
+	});
+
+	it('a clean-up that failed is done by the retry, but never on an address someone else has by now', async () => {
+		const kv = CloudflarePatchedStorage({ namespace: E.AUTH_STORAGE });
+		const key = ['email', 'usr_alice@example.com', 'password'];
+		const t = await userToken('usr_alice');
+		expect((await del(t)).status).toBe(200);
+		await Storage.set(kv, key, { hash: 'left over' });
+		expect((await del(t)).status).toBe(200);
+		expect(await Storage.get(kv, key)).toBeFalsy();
+
+		await E.AUTH_DB.prepare("UPDATE users SET email = 'usr_alice@example.com' WHERE id = 'usr_bob'").run();
+		await Storage.set(kv, key, { hash: 'bob' });
+		expect((await del(t)).status).toBe(200);
+		expect(await Storage.get(kv, key)).toEqual({ hash: 'bob' });
+		await E.AUTH_DB.prepare("UPDATE users SET email = 'usr_bob@example.com' WHERE id = 'usr_bob'").run();
+		await Storage.remove(kv, key);
+	});
+
 	it('a 30-day token from before 15-minute tokens is refused once ACCESS_TOKEN_TTL is set', async () => {
 		const legacy = await new SignJWT({ mode: 'access', type: 'user', aud: 'viewer-mobile', properties: { id: 'usr_alice', roles: ['Admin'] }, auth_time: now() - 60 })
 			.setProtectedHeader({ alg: 'ES256', kid: 'acct-kid' })

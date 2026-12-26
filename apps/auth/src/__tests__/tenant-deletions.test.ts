@@ -5,10 +5,12 @@ import { AdminTenantRoutes } from '../admin-tenant-routes';
 import { emitAuditEvent } from '../audit-emitter';
 import { purgeDeleted } from '../deletions/purge';
 import { deletionAdminRoutes } from '../deletions/routes';
-import { RETENTION_MS } from '../deletions/store';
+import { HANDLERS } from '../deletions/kinds';
+import { DeletionStore, RETENTION_MS } from '../deletions/store';
 import { TenantService } from '../services/tenant.service';
 import { LEGACY_USER_KEYS } from '../services/d1-user-service';
 import { authStorage } from '../storage/auth-storage';
+import { D1AtomicStorage } from '../storage/d1-atomic';
 import { tracesOf } from './helpers/address-traces';
 import { Storage } from '@al-ummah-now/openauth/storage/storage';
 
@@ -133,3 +135,86 @@ it('protects default and deletes, lists, restores and purges a tenant in the mig
 		}));
 	}
 });
+
+/** A deleted tenant that is due, with these accounts; each has a password. */
+async function dueTenant(id: string, emails: string[]) {
+	const bindings = env as unknown as Env;
+	const db = bindings.AUTH_DB;
+	if (!(await db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'admin_deletions'").first())) {
+		await db.batch(schema.split('\n').filter((line) => line.startsWith('CREATE ')).map((sql) => db.prepare(sql)));
+	}
+	await db.batch([
+		db.prepare("INSERT INTO tenants (id, name, status, created_at, updated_at) VALUES (?1, ?1, 'deleted', 1, 1)").bind(id),
+		db.prepare("INSERT INTO admin_deletions (kind, item_id, tenant_id, label, deleted_at, deleted_by) VALUES ('tenant', ?1, 'default', ?1, 1, 'admin')").bind(id),
+		...emails.map((email, i) => db.prepare("INSERT INTO users (id, tenant_id, email, created_at, updated_at) VALUES (?, ?, ?, 1, 1)").bind(`${id}-${String(i).padStart(2, '0')}`, id, email)),
+	]);
+	for (const email of emails) await Storage.set(authStorage(bindings), ['email', email, 'password'], { hash: 'h' });
+	return { bindings, db, storage: authStorage(bindings) };
+}
+
+it('slow KV deletes: a big tenant goes on where its last run stopped, and holds no other deletion up', async () => {
+	const { bindings, db } = await dueTenant('big', Array.from({ length: 14 }, (_, i) => `person-${i}@big.example.com`));
+	// Due after the tenant: one deleted later, and one whose last run failed
+	await db.batch(['later', 'failed'].flatMap((id, attempts) => [
+		db.prepare("INSERT INTO users (id, tenant_id, email, status, created_at, updated_at, deleted_at) VALUES (?1, 'default', ?1 || '@example.com', 'deleted', 1, 1, 2)").bind(id),
+		db.prepare("INSERT INTO admin_deletions (kind, item_id, tenant_id, label, deleted_at, deleted_by, attempts) VALUES ('user', ?1, 'default', ?1 || '@example.com', 2, 'admin', ?2)").bind(id, attempts),
+	]));
+	const AUTH_STORAGE = new Proxy(bindings.AUTH_STORAGE, {
+		get(kv, name) {
+			const value = Reflect.get(kv, name) as unknown;
+			if (typeof value !== 'function') return value;
+			return async (...args: unknown[]) => {
+				if (name === 'delete') await new Promise((resolve) => setTimeout(resolve, 100));
+				return (value as (...a: unknown[]) => unknown).apply(kv, args);
+			};
+		},
+	});
+	const left = async () => (await tracesOf(bindings, '@big.example.com')).length;
+	const waiting = async () => (await db.prepare("SELECT item_id FROM admin_deletions WHERE item_id IN ('later', 'failed') ORDER BY item_id").all<{ item_id: string }>()).results.map((r) => r.item_id);
+	const counts = [await left()];
+	expect(counts).toEqual([14]);
+	for (let run = 0; run < 10 && (await db.prepare("SELECT 1 FROM tenants WHERE id = 'big'").first()); run++) {
+		const others = await waiting();
+		// A short run: time for some of the accounts only
+		await purgeDeleted({ ...bindings, AUTH_STORAGE }, { timeBudgetMs: 400 });
+		counts.push(await left());
+		if ((await waiting()).length) expect(counts.at(-1)).toBe(14);
+		if (!others.length && counts.at(-2)) expect(counts.at(-1)!).toBeLessThan(counts.at(-2)!);
+	}
+	expect(new Set(counts).size).toBeGreaterThan(2);
+	expect(counts.at(-1)).toBe(0);
+	expect(await db.prepare("SELECT 1 FROM tenants WHERE id = 'big'").first()).toBeNull();
+	expect(await waiting()).toEqual([]);
+}, 60_000);
+
+it("an address that is also another tenant's account keeps all it has", async () => {
+	const { bindings, db, storage } = await dueTenant('shared', ['both@example.com', 'only@example.com']);
+	await db.batch([
+		db.prepare("INSERT INTO users (id, tenant_id, email, created_at, updated_at) VALUES ('both-default', 'default', 'Both@example.com', 1, 1)"),
+		...['both', 'only'].flatMap((name) => [
+			db.prepare("INSERT INTO password_codes (email, code_hash, expires_at, created_at) VALUES ('reset:' || ?1, 'h', 9e15, 1)").bind(`${name}@example.com`),
+			db.prepare("INSERT INTO password_login_attempts (email, window_start) VALUES (?1, 1)").bind(`${name}@example.com`),
+			db.prepare("INSERT INTO openauth_atomic (key, value) VALUES ('sign_up_codes::' || ?1 || '::all', '1')").bind(`${name}@example.com`),
+		]),
+	]);
+	expect((await purgeDeleted(bindings)).purged.tenant).toBe(1);
+	expect(await Storage.get(storage, ['email', 'both@example.com', 'password'])).toEqual({ hash: 'h' });
+	expect(await D1AtomicStorage(db).get(['password:changed', 'both@example.com'])).toBeUndefined();
+	expect((await db.prepare("SELECT email, expires_at FROM password_codes WHERE email IN ('reset:both@example.com', 'reset:only@example.com')").all()).results).toEqual([{ email: 'reset:both@example.com', expires_at: 9e15 }]);
+	expect((await db.prepare("SELECT email FROM password_login_attempts WHERE email IN ('both@example.com', 'only@example.com')").all()).results).toEqual([{ email: 'both@example.com' }]);
+	expect(await tracesOf(bindings, 'both@example.com')).toContain('D1 sign_up_codes::both@example.com::all');
+	expect(await tracesOf(bindings, 'only@example.com')).toEqual([]);
+	expect(await db.prepare("SELECT 1 FROM users WHERE id = 'both-default'").first()).not.toBeNull();
+}, 30_000);
+
+it('an address that was shared when its turn came, and no longer is at the end, is deleted too', async () => {
+	const { bindings, db } = await dueTenant('freed', Array.from({ length: 6 }, (_, i) => `f${i}@freed.example.com`));
+	await db.prepare("INSERT INTO users (id, tenant_id, email, created_at, updated_at) VALUES ('freed-other', 'default', 'f0@freed.example.com', 1, 1)").run();
+	// Time for one step only
+	const run = async () => HANDLERS.tenant.purge(bindings, (await new DeletionStore(db).get('tenant', 'freed'))!, { deadline: Date.now() });
+	expect(await run()).toBe('deferred');
+	expect(await tracesOf(bindings, 'f0@freed.example.com')).not.toEqual([]);
+	await db.prepare("DELETE FROM users WHERE id = 'freed-other'").run();
+	while ((await run()) === 'deferred');
+	expect(await tracesOf(bindings, '@freed.example.com')).toEqual([]);
+}, 30_000);

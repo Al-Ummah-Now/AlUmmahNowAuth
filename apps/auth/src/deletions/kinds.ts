@@ -479,23 +479,33 @@ const tenant: KindHandler = {
 		const clients = 'SELECT id FROM oauth_clients WHERE tenant_id = ?1';
 		const exclusiveEmails = `SELECT lower(u.email) AS email FROM users u WHERE u.tenant_id = ?1
 			AND NOT EXISTS (SELECT 1 FROM users other WHERE lower(other.email) = lower(u.email) AND other.tenant_id != ?1)`;
-		// The storage first: the rows that name the addresses go below, so a run that stops here starts again
+		// The storage first: the rows that name the addresses go below. Each step is noted, so the next run
+		// goes on from there.
 		const storage = authStorage(env);
 		const deadline = opts?.deadline ?? Date.now() + PURGE_TIME_BUDGET_MS;
-		for (let after = ''; ; ) {
-			const { results: page } = await prepare(
+		const progress = snapshotOf<{ erased_to: string; shared: string[] }>(row);
+		const shared = progress.shared ?? [];
+		for (let after = progress.erased_to ?? ''; ; ) {
+			const { results: accounts } = await prepare(
 				`SELECT u.id, u.email, NOT EXISTS (SELECT 1 FROM users other WHERE lower(other.email) = lower(u.email) AND other.tenant_id != ?1) AS exclusive
-				 FROM users u WHERE u.tenant_id = ?1 AND u.id > ?3 AND ${eligible} ORDER BY u.id LIMIT 25`, after
+				 FROM users u WHERE u.tenant_id = ?1 AND u.id > ?3 AND ${eligible} ORDER BY u.id LIMIT 5`, after
 			).all<{ id: string; email: string; exclusive: number }>();
-			if (!page.length) break;
-			for (const { id, email, exclusive } of page) {
-				if (Date.now() >= deadline) return 'deferred';
+			if (!accounts.length) break;
+			await Promise.all(accounts.map(async ({ id, email, exclusive }) => {
 				await Storage.remove(storage, LEGACY_USER_KEYS.user(row.item_id, id));
 				await Storage.remove(storage, LEGACY_USER_KEYS.email(row.item_id, email.toLowerCase()));
 				if (exclusive) await forgetAddresses(db, storage, email);
-			}
-			after = page.at(-1)!.id;
+				else shared.push(id);
+			}));
+			after = accounts.at(-1)!.id;
+			await prepare("UPDATE admin_deletions SET snapshot = json_set(COALESCE(snapshot, '{}'), '$.erased_to', ?3, '$.shared', json(?4)) WHERE kind = 'tenant' AND item_id = ?1 AND deleted_at = ?2", after, JSON.stringify(shared)).run();
+			if (Date.now() >= deadline) return 'deferred';
 		}
+		// An address another tenant had too when its turn came, and nobody else has any more
+		const { results: freed } = await prepare(
+			`SELECT e.email FROM (${exclusiveEmails} AND u.id IN (SELECT value FROM json_each(?3))) e WHERE ${eligible}`, JSON.stringify(shared)
+		).all<{ email: string }>();
+		await forgetAddresses(db, storage, ...freed.map(({ email }) => email));
 		// Remove dependencies while the tenant's user and client IDs still exist.
 		// Delivery events can be shared with other clients. The event janitor owns their retention.
 		const results = await db.batch([

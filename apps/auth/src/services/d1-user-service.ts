@@ -35,6 +35,7 @@ import type {
 import { UserError } from '@al-ummah-now/openauth';
 import { Storage, type StorageAdapter } from '@al-ummah-now/openauth/storage/storage';
 import { logger } from '../logger';
+import { revokedBefore, revokeUserSql } from '../revocation/revocation-list';
 import { forgetAddresses } from '../security/address-records';
 import { D1AtomicStorage } from '../storage/d1-atomic';
 
@@ -320,7 +321,7 @@ export class D1UserService implements UserService {
 		let row: UserRow | undefined;
 		try {
 			row = moves
-				? (await this.db.batch<UserRow>([change, ...this.moveInvites(tenantId, userId, email!, now)]))[0]!.results[0]
+				? (await this.db.batch<UserRow>([change, ...this.moveInvites(tenantId, userId, email!, now), ...this.signOutMoved(tenantId, userId, email!, now)]))[0]!.results[0]
 				: ((await change.first<UserRow>()) ?? undefined);
 		} catch (error) {
 			if (isUniqueViolation(error)) throw new UserError('email_already_exists', `Email '${email}' is already registered`);
@@ -367,6 +368,20 @@ export class D1UserService implements UserService {
 				.prepare(`UPDATE user_invites SET email = ?3, token_hash = NULL, last_sent_at = NULL, updated_at = ?4 WHERE tenant_id = ?1 AND user_id = ?2 AND ${moved}`)
 				.bind(tenantId, userId, email, now),
 			this.db.prepare(`DELETE FROM user_invite_superseded_tokens WHERE user_id = ?2 AND ${moved}`).bind(tenantId, userId, email),
+		];
+	}
+
+	/**
+	 * Refresh and every browser sign-in end in the change itself, so nothing that fails after it leaves them
+	 * open; onAddressChanged then tells the apps. The entry also says that nobody has signed in with the new
+	 * address yet (packages/ui/src/super-admins.ts).
+	 */
+	private signOutMoved(tenantId: string, userId: string, email: string, now: number): D1PreparedStatement[] {
+		const moved = (tenant: string, address: string) => `EXISTS (SELECT 1 FROM users WHERE tenant_id = ${tenant} AND id = ?1 AND email = ${address})`;
+		return [
+			this.db.prepare(revokeUserSql(moved('?5', '?6'))).bind(userId, revokedBefore(now), 'email_changed', now, tenantId, email),
+			this.db.prepare(`DELETE FROM account_sessions WHERE user_id = ?1 AND ${moved('?2', '?3')}`).bind(userId, tenantId, email),
+			this.db.prepare(`UPDATE browser_sessions SET active_user_id = NULL WHERE active_user_id = ?1 AND ${moved('?2', '?3')}`).bind(userId, tenantId, email),
 		];
 	}
 

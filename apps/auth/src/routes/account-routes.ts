@@ -195,7 +195,9 @@ export async function handleDeleteAccount(request: Request, env: Env, ctx: Execu
 	if (!row) return json({ error: 'not_found', error_description: 'Account not found' }, 404);
 	const storage = authStorage(env);
 	if (row.status === 'deleted') {
-		// Idempotent retry; also cleans refresh tokens of accounts deleted before this was fixed
+		// Idempotent retry of whatever the first try did not finish. The address can be another account's by now
+		const live = await env.AUTH_DB.prepare('SELECT 1 FROM users WHERE lower(email) = lower(?) AND deleted_at IS NULL').bind(row.email).first();
+		if (!live) await forgetAddresses(env.AUTH_DB, storage, row.email);
 		await deleteBirthDate(env.AUTH_DB, row.id).run();
 		const removed = await removeRefreshTokens(storage, user.subject);
 		await revokeUser({ kv: env.TOKEN_REVOCATIONS, db: env.AUTH_DB, appConfig: env.APP_CONFIG, queue: env.MODERATION_QUEUE }, row.id, 'account_deleted');

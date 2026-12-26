@@ -73,23 +73,24 @@ export async function endBrowserSignIns(db: D1Database | undefined, userId: stri
 /** A sign-out that failed is tried again this soon. */
 const SIGN_OUT_RETRY_SECONDS = 5;
 
-/** Signs accounts out everywhere after their password changed or ended. What fails goes to the queue; without one it throws, after the others. */
+/** Signs accounts out everywhere after their password changed or, with their email address, ended. What fails goes to the queue; without one it throws, after the others. */
 export async function signOutAccounts(
 	{ db, kv, appConfig, queue }: { db: D1Database; kv?: KVNamespace; appConfig?: FreezeConfig; queue?: Pick<Queue<unknown>, 'send'> },
 	ids: string[],
+	reason: 'password_changed' | 'email_changed' = 'password_changed',
 ): Promise<void> {
 	const failures: unknown[] = [];
 	for (const id of ids) {
 		try {
-			await revokeUser({ kv, db, appConfig, queue }, id, 'password_changed');
+			await revokeUser({ kv, db, appConfig, queue }, id, reason);
 			await endBrowserSignIns(db, id);
 		} catch (error) {
-			logger.error('[revocation] Sign-out after a password change failed', { userId: id, queued: !!queue, error: error instanceof Error ? error.message : String(error) });
+			logger.error('[revocation] Sign-out failed', { userId: id, reason, queued: !!queue, error: error instanceof Error ? error.message : String(error) });
 			// In a write freeze revokeUser has queued it already
 			if (queue && error instanceof MaintenanceFreezeError) continue;
 			try {
 				if (!queue) throw error;
-				await enqueueDeferredRevocation(queue, { type: 'revocation.user', userId: id, reason: 'password_changed', now: Date.now(), pinned: true }, SIGN_OUT_RETRY_SECONDS);
+				await enqueueDeferredRevocation(queue, { type: 'revocation.user', userId: id, reason, now: Date.now(), pinned: true }, SIGN_OUT_RETRY_SECONDS);
 			} catch (notQueued) {
 				failures.push(notQueued);
 			}
