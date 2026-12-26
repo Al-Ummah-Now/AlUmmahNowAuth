@@ -209,7 +209,12 @@ it("an address that is also another tenant's account keeps all it has", async ()
 
 it('an address that was shared when its turn came, and no longer is at the end, is deleted too', async () => {
 	const { bindings, db } = await dueTenant('freed', Array.from({ length: 6 }, (_, i) => `f${i}@freed.example.com`));
-	await db.prepare("INSERT INTO users (id, tenant_id, email, created_at, updated_at) VALUES ('freed-other', 'default', 'f0@freed.example.com', 1, 1)").run();
+	// Both accounts with capitals, each its own; passwords saved under those too
+	await db.batch([
+		db.prepare("UPDATE users SET email = 'F0@freed.example.com' WHERE id = 'freed-00'"),
+		db.prepare("INSERT INTO users (id, tenant_id, email, created_at, updated_at) VALUES ('freed-other', 'default', 'f0@Freed.example.com', 1, 1)"),
+	]);
+	for (const email of ['F0@freed.example.com', 'f0@Freed.example.com']) await Storage.set(authStorage(bindings), ['email', email, 'password'], { hash: 'h' });
 	// Time for one step only
 	const run = async () => HANDLERS.tenant.purge(bindings, (await new DeletionStore(db).get('tenant', 'freed'))!, { deadline: Date.now() });
 	expect(await run()).toBe('deferred');

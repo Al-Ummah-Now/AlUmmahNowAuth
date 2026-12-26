@@ -91,16 +91,18 @@ async function write(kv: KVNamespace, userId: string, entry: RevocationEntry): P
 
 /**
  * The D1 half of a revocation in one statement: bind the user, `before`, the reason and the time in ms (?1 to ?4).
- * Monotonic: concurrent revocations keep the latest `before`. 'email_changed' stays the reason until someone has
- * signed in with the new address or set a password there (packages/ui/src/super-admins.ts reads it). `onlyIf` is a condition for a batch with other changes.
+ * Monotonic: the latest `before` stays, with its reason, also when the queue sends an older one late. 'email_changed'
+ * stays the reason until someone has signed in with the new address or set a password there
+ * (packages/ui/src/super-admins.ts reads it). `onlyIf` is a condition for a batch with other changes.
  */
 export const revokeUserSql = (onlyIf = 'true') => `INSERT INTO user_revocations (user_id, revoked_before, reason, updated_at) SELECT ?1, ?2, ?3, ?4 WHERE ${onlyIf}
 	ON CONFLICT(user_id) DO UPDATE SET
 	  revoked_before = MAX(revoked_before, excluded.revoked_before),
-	  reason = CASE WHEN user_revocations.reason = 'email_changed' AND excluded.reason <> 'password_changed'
+	  reason = CASE WHEN excluded.revoked_before < user_revocations.revoked_before THEN user_revocations.reason
+	    WHEN user_revocations.reason = 'email_changed' AND excluded.reason <> 'password_changed'
 	    AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = user_revocations.user_id AND u.last_login_at >= user_revocations.revoked_before * 1000)
 	    THEN 'email_changed' ELSE excluded.reason END,
-	  updated_at = excluded.updated_at
+	  updated_at = MAX(updated_at, excluded.updated_at)
 	RETURNING revoked_before`;
 
 /** The next whole second: see revokeUser. */
