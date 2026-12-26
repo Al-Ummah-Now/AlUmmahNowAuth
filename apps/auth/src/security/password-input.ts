@@ -1,6 +1,10 @@
 import * as v from 'valibot';
 
-const Email = v.pipe(v.string(), v.maxLength(254), v.email());
+/** The longest address accepted, and the rule it must match. The page's script checks the same two (ui/field-errors.ts). */
+export const MAX_EMAIL_LENGTH = 254;
+export const EMAIL_RULE = v.EMAIL_REGEX;
+
+const Email = v.pipe(v.string(), v.maxLength(MAX_EMAIL_LENGTH), v.regex(EMAIL_RULE));
 
 export function passwordEmail(value: unknown): string | undefined {
 	if (typeof value !== 'string') return undefined;

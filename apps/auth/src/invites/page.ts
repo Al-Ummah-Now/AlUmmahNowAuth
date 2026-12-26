@@ -21,6 +21,7 @@ import { html, raw } from 'hono/html';
 import { brandedLayout } from '../ui/branded-layout';
 import type { Theme } from '@al-ummah-now/openauth/ui/theme';
 import { BRAND, sentenceStart, perBrand } from '../../../../packages/ui/src/brand/index.ts';
+import { FIELD_ERRORS } from '../ui/copy';
 
 export type Locale = 'en' | 'ar';
 
@@ -55,7 +56,7 @@ const COPY = perBrand(() => ({
 		unknownTitle: 'We can’t use this link',
 		unknown: 'This link may have been used already, or the invite may have been withdrawn. If your account is set up, sign in. If it isn’t, enter the email address the invite was sent to and we’ll email you a new link.',
 		emailLabel: 'Email address',
-		invalidEmail: 'Enter a valid email address.',
+		invalidEmail: FIELD_ERRORS.en.emailInvalid,
 		requested: `If an invite is waiting for that address, we’ve emailed it a new link. It works once. If nothing arrives in a few minutes, contact the person who invited you or the ${BRAND.name.en} team.`,
 		home: `Go to ${BRAND.name.en}`,
 		busyTitle: 'Too many tries',
@@ -94,7 +95,7 @@ const COPY = perBrand(() => ({
 		unknownTitle: 'لا يمكننا استخدام هذا الرابط',
 		unknown: 'ربما استُخدم هذا الرابط من قبل، أو سُحبت الدعوة. إن كان حسابك مُعدًّا فسجّل الدخول، وإلا فأدخل البريد الذي أُرسلت إليه الدعوة وسنرسل إليك رابطًا جديدًا.',
 		emailLabel: 'البريد الإلكتروني',
-		invalidEmail: 'أدخل بريدًا إلكترونيًا صحيحًا.',
+		invalidEmail: FIELD_ERRORS.ar.emailInvalid,
 		requested: `إن كانت هناك دعوة بانتظار هذا البريد، فقد أرسلنا إليه رابطًا جديدًا. يعمل مرة واحدة. إن لم يصلك شيء خلال دقائق، فتواصل مع من دعاك أو مع فريق ${BRAND.name.ar}.`,
 		home: `الانتقال إلى ${BRAND.name.ar}`,
 		busyTitle: 'محاولات كثيرة',
@@ -263,7 +264,7 @@ export function renderInviteState(lang: Locale, state: InvitePageState, opts: Pa
 				<label data-slot="field">
 					<span>${t.emailLabel}</span>
 					<input data-component="input" type="email" name="email" autocomplete="email" inputmode="email" dir="ltr" required
-						value="${state.email ?? ''}" ${state.invalidEmail ? html`aria-invalid="true" aria-describedby="invite-email-error"` : ''} />
+						value="${state.email ?? ''}" ${state.invalidEmail ? html`autofocus aria-invalid="true" aria-describedby="invite-email-error"` : ''} />
 				</label>
 				${state.invalidEmail ? html`<p id="invite-email-error" data-slot="error" role="alert">${t.invalidEmail}</p>` : ''}
 				${csrfField(state.csrf)}

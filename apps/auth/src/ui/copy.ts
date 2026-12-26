@@ -41,6 +41,25 @@ export const CODE_RESENT = {
 	ar: 'أرسلنا إليك رمزًا جديدًا. استخدم أحدث رمز.',
 } as const;
 
+/**
+ * What a sign-in form says at a field it cannot send (ui/field-errors.ts): the page's own words in
+ * the page's language, not the browser's bubble. The invite and sign-in link pages use the same ones.
+ */
+export const FIELD_ERRORS = {
+	en: {
+		emailMissing: 'Enter your email address.',
+		emailInvalid: 'Enter a valid, complete email address.',
+		password: 'Enter your password.',
+		repeat: 'Enter the password again.',
+	},
+	ar: {
+		emailMissing: 'أدخل بريدك الإلكتروني.',
+		emailInvalid: 'أدخل بريدًا إلكترونيًا صحيحًا وكاملًا.',
+		password: 'أدخل كلمة المرور.',
+		repeat: 'أدخل كلمة المرور مرة أخرى.',
+	},
+} as const;
+
 /** The show/hide button's name on each password box: what pressing it does. */
 export const PASSWORD_TOGGLE = {
 	en: {

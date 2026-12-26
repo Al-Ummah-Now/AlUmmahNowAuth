@@ -711,7 +711,7 @@ describe('a refused link says the true reason', () => {
 		const html = await res.text();
 		expect(stateOf(html)).toBe('unknown');
 		expect(html).toContain('aria-invalid="true"');
-		expect(html).toContain('Enter a valid email address.');
+		expect(html).toContain('Enter a valid, complete email address.');
 		expect(sent).toHaveLength(0);
 	});
 

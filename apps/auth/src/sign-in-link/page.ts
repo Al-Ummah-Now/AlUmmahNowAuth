@@ -1,11 +1,12 @@
 /**
- * The sign-in page's two options for an email with no password (routes.ts).
+ * The sign-in page's options for an email with no password (routes.ts).
  *
  * The issuer renders the password sign-in page; this adds, after its form, the
- * "no password yet" block (Email me a sign-in link / Add a password) and the
+ * "no password" block (Create an account / Email me a sign-in link / Add a
+ * password; the same for an email with no account and one with no password) and the
  * script that shows it. Once the email is typed (change, blur, or Continue with
  * an empty password) the script asks POST /sign-in/method; with no password the
- * password field, Continue and the footer step aside for the two options.
+ * password field, Continue and the footer step aside for the options.
  * Without JavaScript, a sign-in POST for such an email comes back with the
  * options already showing (`noPassword`).
  *
@@ -17,6 +18,7 @@
  *
  * The register page with `setup=1` (from "Add a password") gets the title
  * "Add a password", its explanation, and the email typed on the sign-in page.
+ * With `setup=new` (from "Create an account") it is the normal page with that email.
  */
 import { CSRF_COOKIE, LINK_EMAIL_FIELD, SETUP_EMAIL_KEY, SIGN_IN_LINK_PATH, SIGN_IN_METHOD_PATH, signInLinkCopy, type Lang } from './routes';
 
@@ -28,6 +30,8 @@ const STYLE = `
 [data-aun-no-password] form { display:contents; }
 [data-aun-no-password] [data-component="button"] { width:100%; text-decoration:none; text-align:center; }
 [data-aun-no-password] [data-component="button"][data-color="ghost"] { background:transparent; color:inherit; border:1px solid color-mix(in srgb, currentColor 55%, transparent); box-shadow:none; }
+[data-aun-no-password] [data-slot="choice"] { display:flex; flex-direction:column; gap:.625rem; }
+[data-aun-no-password] [data-slot="choice"] > h2 { font-size:var(--font-size-sm); font-weight:600; line-height:1.4; margin:0; }
 [data-aun-no-password] [data-slot="hint"] { font-size:var(--font-size-sm); opacity:.85; margin:0; }
 form[data-aun-mode="no-password"] input[name="password"],
 form[data-aun-mode="no-password"] > button[data-component="button"],
@@ -49,7 +53,7 @@ var em=f.querySelector('input[name="email"]'),pw=f.querySelector('input[name="pa
 if(!em||!pw)return;
 // The options live in the DOM only while they show: the page otherwise has the sign-in form's controls alone
 function show(){if(box)return box;box=tpl.content.firstElementChild.cloneNode(true);f.after(box);wire();return box;}
-function wire(){var add=box.querySelector('[data-aun-add-password]');if(add)add.addEventListener('click',function(){try{sessionStorage.setItem(C.key,em.value.trim());}catch(_){}});}
+function wire(){box.querySelectorAll('[data-aun-setup]').forEach(function(a){a.addEventListener('click',function(){try{sessionStorage.setItem(C.key,em.value.trim());}catch(_){}});});}
 if(box)wire();
 var checked=f.getAttribute('data-aun-mode')==='no-password'?em.value.trim().toLowerCase():'',seq=0,asking='',waiters=[];
 if(checked)pw.required=false;
@@ -68,15 +72,16 @@ function check(then){var v=em.value.trim().toLowerCase();
 em.addEventListener('change',function(){check();});
 em.addEventListener('blur',function(){check();});
 em.addEventListener('input',function(){if(em.value.trim().toLowerCase()!==checked&&f.getAttribute('data-aun-mode'))mode(false);});
-// Continue with an empty password: look the email up first, never ask for a password it doesn't have
-if(go)go.addEventListener('click',function(e){if(pw.value||!em.value.trim()||!em.checkValidity())return;e.preventDefault();check(function(none){if(none)return;pw.focus();if(f.reportValidity)f.reportValidity();});});
+// Continue with an empty password: look the email up first, never ask for a password it doesn't have.
+// Sending the form then says what is missing at the field (ui/field-errors.ts)
+if(go)go.addEventListener('click',function(e){if(pw.value||!em.value.trim()||!em.checkValidity())return;e.preventDefault();check(function(none){if(none)return;pw.focus();if(f.requestSubmit)f.requestSubmit();});});
 // A browser that filled the email in by itself
 if(!checked&&em.value.trim())check();
 })();`;
 }
 
 /**
- * The sign-in page HTML with the two options added; unchanged when the page is
+ * The sign-in page HTML with the options added; unchanged when the page is
  * not the password sign-in form or has no "Create account" link (no email: then
  * neither option can work).
  */
@@ -93,17 +98,24 @@ export function addNoPasswordOptions(
 	const register = /href="(register\?[^"]*)"/.exec(form)?.[1];
 	if (!register) return page;
 	const t = signInLinkCopy(opts.lang);
-	const setupHref = `${register}&amp;setup=1${opts.lang === 'ar' ? '&amp;lang=ar' : ''}`;
+	const setupHref = (setup: 'new' | '1') => `${register}&amp;setup=${setup}${opts.lang === 'ar' ? '&amp;lang=ar' : ''}`;
 	const options = `<div data-component="form" data-aun-no-password data-testid="no-password-options">
 <p data-component="description" style="margin:0">${escapeText(t.noPassword)}</p>
+<div data-slot="choice">
+<h2>${escapeText(t.newHere)}</h2>
+<a data-component="button" data-aun-setup data-aun-create-account href="${setupHref('new')}">${escapeText(t.create)}</a>
+</div>
+<div data-slot="choice">
+<h2>${escapeText(t.notNew)}</h2>
 <form method="post" action="${SIGN_IN_LINK_PATH}">
 <input type="hidden" name="csrf" value="${escapeAttr(opts.csrf)}"/>
 <input type="hidden" name="${LINK_EMAIL_FIELD}" value="${escapeAttr(opts.email ?? '')}"/>
 <input type="hidden" name="lang" value="${opts.lang}"/>
 <input type="hidden" name="back" value="${escapeAttr(opts.back)}"/>
-<button data-component="button" data-aun-email-link>${escapeText(t.link)}</button>
+<button data-component="button" data-color="ghost" data-aun-email-link>${escapeText(t.link)}</button>
 </form>
-<a data-component="button" data-color="ghost" data-aun-add-password href="${setupHref}">${escapeText(t.addPassword)}</a>
+<a data-component="button" data-color="ghost" data-aun-setup data-aun-add-password href="${setupHref('1')}">${escapeText(t.addPassword)}</a>
+</div>
 <p data-slot="hint">${escapeText(t.hint)}</p>
 </div>`;
 	// Kept in a template (shown again after a no-JavaScript POST): the page has one input named email and one submit button
@@ -121,11 +133,16 @@ export function addSetupHeading(page: string, lang: Lang): string {
 	// The first step (email + password + repeat) explains the code; the code step only keeps the title
 	const firstStep = page.includes('name="repeat"');
 	const heading = `<h1 data-component="title" data-testid="add-password-title">${escapeText(t.setupTitle)}</h1>${firstStep ? `<p data-component="description">${escapeText(t.setupText)}</p>` : ''}`;
-	const prefill = firstStep
-		? `<script>(function(){try{var v=sessionStorage.getItem(${JSON.stringify(SETUP_EMAIL_KEY).replace(/</g, '\\u003c')});var e=document.querySelector('form[data-component="form"] input[name="email"]');if(v&&e&&!e.value){e.value=v;var p=document.querySelector('form[data-component="form"] input[name="password"]');if(p)p.focus();}}catch(_){}})();</script>`
-		: '';
 	const at = start + LOGIN_FORM.length;
-	return page.slice(0, at) + heading + page.slice(at).replace('</form>', `</form>${prefill}`);
+	return withTypedEmail(page.slice(0, at) + heading + page.slice(at));
+}
+
+/** The register page's first step with the email typed on the sign-in page (kept in this tab only, never in a URL). */
+export function withTypedEmail(page: string): string {
+	const start = page.indexOf(LOGIN_FORM);
+	if (start < 0 || !page.includes('name="repeat"')) return page;
+	const prefill = `<script>(function(){try{var v=sessionStorage.getItem(${JSON.stringify(SETUP_EMAIL_KEY).replace(/</g, '\\u003c')});var e=document.querySelector('form[data-component="form"] input[name="email"]');if(v&&e&&!e.value){e.value=v;var p=document.querySelector('form[data-component="form"] input[name="password"]');if(p)p.focus();}}catch(_){}})();</script>`;
+	return page.slice(0, start) + page.slice(start).replace('</form>', () => `</form>${prefill}`);
 }
 
 export { CSRF_COOKIE };

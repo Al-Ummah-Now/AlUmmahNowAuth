@@ -139,7 +139,12 @@ passkey. The normal sign-in page never asks it for a password
 - Once the email is typed (change, blur, or Continue with the password empty)
   the page asks `POST /sign-in/method {email}` → `{ password: boolean }`. With
   no password, the password field, Continue and the footer step aside for:
-  "This email has no password yet. Choose how to sign in:"
+  "There’s no password for this email. Check it for typos, or choose what fits
+  you." An email with no account gets the same page, so its words are true for
+  both and it offers a way to register:
+  - **Create an account** ("Don’t have an account?"): `/password/register?…&setup=new`,
+    the normal sign-up page with the email filled in (from this tab's
+    `sessionStorage`, never in a URL).
   - **Email me a sign-in link** (`POST /sign-in/link`, CSRF: the
     `signin_csrf` cookie, `SameSite=Strict`, `Path=/sign-in`). The same
     single-use invite link and the same send rules as "Email me a new link"
@@ -152,7 +157,10 @@ passkey. The normal sign-in page never asks it for a password
     then the password is set and the account signs in (an invited account is
     claimed). That finishes setup: the account has a way in.
 - Without JavaScript, a sign-in POST for such an email comes back (still 401)
-  with the two options showing.
+  with the options showing.
+- **An address that cannot be sent** (`apps/auth/src/ui/field-errors.ts`): sign in,
+  sign up and forgot password say so at the box, in the page's language, before
+  anything is sent; the server's answer says the same without JavaScript.
 - **What it reveals**: only whether the email has a password, which the
   sign-in page already said (registering with it answers "email taken"). An
   unknown email and an account with no method get the very same options and

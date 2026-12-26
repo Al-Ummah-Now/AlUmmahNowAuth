@@ -19,13 +19,15 @@
  * attempts" message and HTTP 429. The provider never sees the guess.
  *
  * Every page shown again keeps the email as typed: `finish` puts it back in the
- * HTML (ui/password-pages.ts). The provider only gets an address our parser accepts.
+ * HTML (ui/password-pages.ts). The provider only gets an address our parser accepts; for any other
+ * the page says so at the email box (ui/field-errors.ts).
  */
 import { normalizePasswordForm, passwordEmail } from './password-input';
 import { toAsciiDigits } from '../../../../packages/ui/src/format.ts';
 import { getClientIP } from '../rate-limit';
 import { logger } from '../logger';
 import { CARD_LANGUAGE_PATH } from '../passkeys/pages';
+import { markRefusedEmail } from '../ui/field-errors';
 import { keepTypedEmail, typedEmail } from '../ui/password-pages';
 import type { PasswordSignInFailure } from './bounded-audit';
 import { checkCode, releaseLoginAttempt, reserveLoginSlot } from './password-attempts';
@@ -129,11 +131,21 @@ export async function guardPasswordRequest(
 	waitUntil?: WaitUntil,
 	onSignInFailure?: (outcome: PasswordSignInFailure) => void,
 ): Promise<PasswordGuard> {
-	const typed: { email?: string } = {};
+	const typed: TypedEmail = {};
 	const guard = await guardRequest(request, env, url, copy, typed, waitUntil, onSignInFailure);
 	const finish = guard.finish;
-	guard.finish = async (response) => keepTypedEmail(await finish(response), typed.email);
+	guard.finish = async (response) => {
+		const page = keepTypedEmail(await finish(response), typed.email);
+		return typed.refused === undefined ? page : markRefusedEmail(page, langOf(url), typed.refused);
+	};
 	return guard;
+}
+
+interface TypedEmail {
+	/** As typed, to put back in the box. */
+	email?: string;
+	/** Set when the address is missing or not one, and that is why the page comes back. */
+	refused?: string;
 }
 
 /** The guard itself; notes the email as typed, before it is normalized or blanked, in `typed`. */
@@ -142,7 +154,7 @@ async function guardRequest(
 	env: PasswordGuardEnv,
 	url: URL,
 	copy: PasswordCopy,
-	typed: { email?: string },
+	typed: TypedEmail,
 	waitUntil?: WaitUntil,
 	onSignInFailure?: (outcome: PasswordSignInFailure) => void,
 ): Promise<PasswordGuard> {
@@ -244,6 +256,9 @@ async function guardRequest(
 	} else if (!throttled && sends && turnstileOn) {
 		refusedAsBot = !(await checkHuman(env, request, token, endpoint, { ip })).allowed;
 	}
+
+	// Refused for another reason first: the page keeps that message
+	if (!throttled && !refusedAsBot && email === undefined && form.has('email')) typed.refused = typed.email ?? '';
 
 	if (throttled || refusedAsBot) {
 		const message = refusedAsBot ? HUMAN_CHECK_FAILED[lang] : COPY.throttled[lang];

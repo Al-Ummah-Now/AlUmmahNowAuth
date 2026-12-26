@@ -163,7 +163,7 @@ describe('POST /sign-in/method', () => {
 });
 
 describe('the sign-in page', () => {
-	it.each([undefined, 'ar'] as const)('carries the two options, hidden until the email has no password (%s)', async (lang) => {
+	it.each([undefined, 'ar'] as const)('carries the options, hidden until the email has no password (%s)', async (lang) => {
 		const b = new Browser();
 		const { html } = await b.signInPage(lang);
 		const t = signInLinkCopy(lang ?? 'en');
@@ -171,6 +171,8 @@ describe('the sign-in page', () => {
 		expect(html).toContain('data-aun-login');
 		expect(html).toContain(t.link);
 		expect(html).toContain(t.addPassword);
+		expect(html).toContain(t.create);
+		expect(html).toMatch(/href="register\?auth_flow=[^"]*&amp;setup=new/);
 		expect(html).toContain('action="/sign-in/link"');
 		expect(html).toMatch(/href="register\?auth_flow=[^"]*&amp;setup=1/);
 		expect(b.jar.get('signin_csrf')).toBe(csrfOf(html));
@@ -205,6 +207,57 @@ describe('the sign-in page', () => {
 		const res = await b.form(path, { email: `nobody-${unique()}@example.com`, password: 'anything at all' });
 		expect(res.status).toBe(401);
 		expect(loginMode(await res.text())).toBe('no-password');
+	});
+
+	it.each([undefined, 'ar'] as const)('a passwordless account and an unknown email cannot be told apart: page, status, headers and codes sent (%s)', async (lang) => {
+		const active = await invitedAccount({ active: true });
+		const invited = await invitedAccount();
+		const unknown = { email: `no-method-${unique()}@example.com` };
+		const walk = async (email: string) => {
+			sent.length = 0;
+			const b = new Browser();
+			const { path, html } = await b.signInPage(lang);
+			const seen: unknown[] = [];
+			// Everything the browser gets, without what differs on every visit (the address, tokens, flow ids, the random backdrop)
+			const note = async (res: Response) => {
+				const clean = (v: string) => v.replaceAll(email, 'EMAIL').replace(/[0-9a-f]{64}/g, 'TOKEN').replace(/auth_flow(=|%3D)[\w-]+/g, 'auth_flow$1FLOW').replace(/street-variant="\d"/, 'street-variant="N"');
+				seen.push([res.status, [...res.headers].filter(([k]) => !/^(x-request-id|date|server-timing|set-cookie)$/.test(k)).map(([k, v]) => [k, clean(v)]), clean(await res.text())]);
+			};
+			await note(await b.json('/sign-in/method', { email }));
+			await note(await b.form(path, { email, password: 'anything at all' }));
+			await note(await b.form('/sign-in/link', { csrf: csrfOf(html), link_email: email, lang: lang ?? 'en', back: path }));
+			await settle();
+			sent.length = 0; // the link itself only ever reaches the inbox of an invited account
+			for (const setup of ['new', '1']) {
+				const href = new RegExp(`href="(register\\?[^"]*setup=${setup}[^"]*)"`).exec(html)![1].replace(/&amp;/g, '&');
+				await note(await b.fetch(`/password/${href}`));
+				await note(await b.form(`/password/${href}`, { action: 'register', email, password: PASSWORD, repeat: PASSWORD }));
+			}
+			await settle();
+			expect(sent).toHaveLength(2);
+			return { seen, mail: sent.map((m) => [m.to.replace(email, 'EMAIL'), m.subject.replace(/\d|[٠-٩]/g, '#')]) };
+		};
+		const answer = await walk(unknown.email);
+		for (const { email } of [active, invited]) {
+			const got = await walk(email);
+			got.seen.forEach((step, i) => expect(step, `step ${i}`).toEqual(answer.seen[i]));
+			expect(got.mail).toEqual(answer.mail);
+		}
+	});
+
+	it.each(['en', 'ar'] as const)('its words are true with and without an account, and offer a way to register (%s)', (lang) => {
+		const t = signInLinkCopy(lang);
+		expect(t.noPassword).not.toMatch(/\byet\b|no account|بعد|لا يوجد حساب/i);
+		expect(t.create).toBe(lang === 'en' ? 'Create an account' : 'إنشاء حساب');
+	});
+
+	it('"Create an account" is the normal register page, with the email typed at sign-in', async () => {
+		const b = new Browser();
+		const { html } = await b.signInPage();
+		const href = /href="(register\?[^"]*setup=new)"/.exec(html)![1].replace(/&amp;/g, '&');
+		const page = await (await b.fetch(`/password/${href}`)).text();
+		expect(page).toContain('aun.setupEmail');
+		expect(page).not.toContain('add-password-title');
 	});
 
 	it('a wrong password for an account that has one is the normal error, options hidden', async () => {
@@ -376,8 +429,8 @@ describe('the passkey card after an invite sign-in', () => {
 		// The place in the account never breaks across lines
 		expect(t.noPasskeyYet).toContain('«الحساب\u00a0←\u00a0مفاتيح\u00a0المرور»');
 		expect(copyFor('en').noPasskeyYet).toContain('Account\u00a0→\u00a0Passkeys');
-		expect(signInLinkCopy('en').noPassword).toContain('sign\u00a0in:');
-		expect(signInLinkCopy('ar').noPassword).toContain('تسجيل\u00a0الدخول:');
+		expect(signInLinkCopy('en').noPassword).toContain('fits\u00a0you.');
+		expect(signInLinkCopy('ar').noPassword).toContain('ما\u00a0يناسبك.');
 		expect(t.noPasskeyYet).not.toMatch(/[,0-9]/);
 		expect(t.continueWithout).toBe('المتابعة دون مفتاح مرور');
 	});

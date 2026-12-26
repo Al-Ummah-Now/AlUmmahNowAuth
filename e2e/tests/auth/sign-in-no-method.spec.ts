@@ -3,7 +3,8 @@
  * an invited account that skipped (or failed) the passkey has no password and no passkey.
  *
  * - The sign-in page never asks it for a password: once the email is typed, it offers
- *   "Email me a sign-in link" and "Add a password".
+ *   "Create an account", "Email me a sign-in link" and "Add a password". An email with no
+ *   account gets the very same page.
  * - "Email me a sign-in link": the single-use link reaches the inbox, signs in, and offers the
  *   passkey card again; Skip there says how to sign in next time, then Continue goes on.
  * - "Add a password": register (setup=1) with the email filled in; the emailed code proves the
@@ -144,7 +145,7 @@ test.describe('No sign-in method yet', () => {
     await typeEmail(page, s.email);
     const options = page.getByTestId('no-password-options');
     await expect(options).toBeVisible();
-    await expect(options).toContainText('This email has no password yet');
+    await expect(options).toContainText('There’s no password for this email');
     await expect(page.locator('form[data-aun-login] input[name="password"]')).toBeHidden();
 
     await options.getByRole('button', { name: 'Email me a sign-in link' }).click();
@@ -217,15 +218,37 @@ test.describe('No sign-in method yet', () => {
     expect(d1Rows<{ dismissed_at: number }>(`SELECT dismissed_at FROM webauthn_prompts WHERE user_id = ${sql(s.userId)}`)).toEqual([]);
   });
 
-  test('Arabic: the two options in Arabic, right to left', async ({ page }) => {
+  test('an email with no account gets the same options, and "Create an account" opens Register with it filled in', async ({ page }) => {
+    const s = seedNoMethodAccount();
+    const unknown = `no-method-${hex(5)}@e2e.alummahnow.net`;
+    const shown = async (email: string) => {
+      await openSignIn(page);
+      await typeEmail(page, email);
+      const options = page.getByTestId('no-password-options');
+      await expect(options).toBeVisible();
+      return options.innerText();
+    };
+    const known = await shown(s.email);
+    expect(await shown(unknown)).toBe(known);
+
+    await page.getByTestId('no-password-options').getByRole('link', { name: 'Create an account' }).click();
+    await expect(page).toHaveURL(/\/password\/register\?/);
+    expect(page.url()).not.toContain(encodeURIComponent(unknown));
+    await expect(page.locator('input[name="email"]')).toHaveValue(unknown);
+    await expect(page.locator('input[name="repeat"]')).toBeVisible();
+    await expect(page.getByTestId('add-password-title')).toHaveCount(0);
+  });
+
+  test('Arabic: the options in Arabic, right to left', async ({ page }) => {
     const s = seedNoMethodAccount();
     await openSignIn(page);
     await page.goto(`${page.url()}&lang=ar`);
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await typeEmail(page, s.email);
     const options = page.getByTestId('no-password-options');
-    await expect(options).toContainText('لا كلمة مرور لهذا البريد بعد');
+    await expect(options).toContainText('لا توجد كلمة مرور لهذا البريد');
     await expect(options.getByRole('button', { name: 'أرسل لي رابط تسجيل الدخول' })).toBeVisible();
     await expect(options.getByRole('link', { name: 'إضافة كلمة مرور' })).toBeVisible();
+    await expect(options.getByRole('link', { name: 'إنشاء حساب' })).toBeVisible();
   });
 });
