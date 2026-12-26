@@ -120,6 +120,7 @@ beforeEach(async () => {
 
 
 const sinkCode = async (email: string) => {
+	await Promise.all(background);
 	const raw = await env.AUTH_STORAGE.get(sinkKey(email));
 	return raw ? (JSON.parse(raw) as { code: string }).code : null;
 };

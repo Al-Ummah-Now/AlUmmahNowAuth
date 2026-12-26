@@ -1,0 +1,265 @@
+/**
+ * Forgot password, through the real Worker: every address gets the same answer. The code is looked
+ * up and sent after the answer, a failed send is reported to the admin Errors page, and the page
+ * says what to do when no email comes.
+ */
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { env } from 'cloudflare:test';
+import '../test-setup';
+import worker from '../index';
+import { ScryptHasher } from '@al-ummah-now/openauth/provider/password';
+import { Storage } from '@al-ummah-now/openauth/storage/storage';
+import { resetErrorReporter } from '../errors/report';
+import { createSendCodeHandler, type UserServiceLike } from '../handlers/auth-handlers';
+import { MAX_CODE_ATTEMPTS } from '../security/password-attempts';
+import { CloudflarePatchedStorage } from '../storage/cloudflare-patched';
+import { FIELD_ERRORS, RESET_CODE_NOTE } from '../ui/copy';
+import { backgroundContext } from './helpers/background';
+import { PROFILE, registerTestClients } from './helpers/clients';
+import { fakeLimiter } from './helpers/fake-limiter';
+
+const ORIGIN = 'http://localhost';
+const INGEST = 'https://ingest.test/internal/errors';
+const { ctx, settle } = backgroundContext();
+const testEnv = (extra: Record<string, unknown> = {}) =>
+	({
+		...(env as unknown as Env),
+		ENVIRONMENT: 'development',
+		OPENAUTH_ISSUER: ORIGIN,
+		RESEND_API_KEY: 're_test_unused',
+		ERRORS_INGEST_URL: INGEST,
+		INTERNAL_API_KEY: 'internal-key',
+		PASSWORD_IP_LIMITER: undefined,
+		PASSWORD_EMAIL_LIMITER: undefined,
+		SEND_CODE_LIMITER: undefined,
+		...extra,
+	}) as unknown as Env;
+
+/** What Resend answers; the codes it was asked to send, and what the Errors page was told. */
+let resend: () => Response | Promise<Response>;
+let sent: { to: string; code: string }[];
+let reports: string[];
+const accepted = () => Response.json({ id: 'email-1' });
+const failures = {
+	'an outage': () => Response.json({ statusCode: 500, name: 'internal_server_error', message: 'Internal server error' }, { status: 500 }),
+	'a refused key': () => Response.json({ statusCode: 401, name: 'validation_error', message: 'API key is invalid' }, { status: 401 }),
+	'a refused address': () => Response.json({ statusCode: 422, name: 'validation_error', message: 'Invalid `to` field.' }, { status: 422 }),
+};
+
+beforeAll(async () => {
+	await registerTestClients();
+});
+beforeEach(async () => {
+	await env.AUTH_DB.prepare('DELETE FROM password_codes').run();
+	resetErrorReporter();
+	resend = accepted;
+	sent = [];
+	reports = [];
+	const real = globalThis.fetch;
+	vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+		const request = new Request(input as RequestInfo, init as RequestInit);
+		if (request.url === INGEST) {
+			reports.push(await request.text());
+			return new Response(null, { status: 202 });
+		}
+		if (new URL(request.url).hostname !== 'api.resend.com') return real(input as RequestInfo, init as RequestInit);
+		const body = (await request.json()) as { to: string | string[]; text: string };
+		sent.push({ to: String(body.to), code: /\b\d{6}\b/.exec(body.text)![0] });
+		return resend();
+	});
+});
+afterEach(async () => {
+	await settle();
+	vi.restoreAllMocks();
+});
+
+const newEmail = (kind: string) => `${kind}-${crypto.randomUUID().slice(0, 8)}@mail.alummahnow.net`;
+async function withAccount() {
+	const email = newEmail('a');
+	await Storage.set(CloudflarePatchedStorage({ namespace: env.AUTH_STORAGE }), ['email', email, 'password'], await ScryptHasher().hash('Original-pass-123'));
+	return email;
+}
+const withoutAccount = async () => newEmail('b');
+
+async function open(lang: 'en' | 'ar' = 'en') {
+	const jar = new Map<string, string>();
+	const call = async (path: string, init: RequestInit = {}, e = testEnv()) => {
+		const headers = new Headers(init.headers);
+		headers.set('cookie', [...jar].map(([k, v]) => `${k}=${v}`).join('; '));
+		headers.set('Host', 'localhost');
+		headers.set('Accept', 'text/html');
+		const res = await worker.fetch(new Request(`${ORIGIN}${path}`, { ...init, headers, redirect: 'manual' }), e, ctx());
+		for (const c of res.headers.getSetCookie()) {
+			const [pair] = c.split(';');
+			jar.set(pair.slice(0, pair.indexOf('=')), pair.slice(pair.indexOf('=') + 1));
+		}
+		return res;
+	};
+	const start = await call(`/authorize?client_id=${PROFILE.id}&redirect_uri=${encodeURIComponent(PROFILE.redirect)}&response_type=code&provider=password`);
+	const path = `/password/change${new URL(start.headers.get('location')!, ORIGIN).search}${lang === 'ar' ? '&lang=ar' : ''}`;
+	await (await call(path)).text();
+	return (fields: Record<string, string>, e?: Env) =>
+		call(path, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(fields).toString() }, e);
+}
+
+/** The whole answer: status, headers (cookies by name and length) and page, without this request's own ids. */
+async function answer(res: Response, email: string) {
+	const headers = [...res.headers].filter(([k]) => !['set-cookie', 'server-timing', 'x-request-id'].includes(k)).map(([k, v]) => `${k}: ${v}`);
+	const cookies = res.headers.getSetCookie().map((c) => `${c.slice(0, c.indexOf('='))} ${c.length}`);
+	const page = (await res.text())
+		.replaceAll(email, 'EMAIL')
+		.replace(/auth_flow=[^"&]+/g, 'auth_flow=F')
+		.replace(/data-fanous-street-variant="[^"]*"/g, '')
+		.replace(/nonce="[^"]*"/g, '');
+	const timings = (res.headers.get('server-timing') ?? '').replace(/;dur=[\d.]+/g, '').replace(/;desc="[^"]*"/g, '');
+	return { status: res.status, headers, cookies, page, timings };
+}
+
+/** One person's whole visit: ask, ask again, then one try more than a code allows. */
+async function visit(email: string, lang: 'en' | 'ar') {
+	const post = await open(lang);
+	const answers = [await answer(await post({ action: 'code', email }), email)];
+	await settle();
+	answers.push(await answer(await post({ action: 'code', email, resend: '1' }), email));
+	await settle();
+	// Never the code of this visit
+	const used = sent.filter((s) => s.to === email).map((s) => s.code);
+	const wrong = ['000000', '000001', '000002'].find((c) => !used.includes(c))!;
+	for (let i = 0; i <= MAX_CODE_ATTEMPTS; i++) answers.push(await answer(await post({ action: 'verify', code: wrong }), email));
+	return answers;
+}
+
+/** The database, telling `seen` each statement first. */
+function watchSql(seen: (sql: string) => void) {
+	return new Proxy(env.AUTH_DB, {
+		get(target, key) {
+			const value = Reflect.get(target, key);
+			if (key === 'prepare') return (sql: string) => (seen(sql), target.prepare(sql));
+			return typeof value === 'function' ? value.bind(target) : value;
+		},
+	});
+}
+
+type Answer = Awaited<ReturnType<typeof answer>>;
+/** Line by line, so a difference is readable. */
+function expectSame(got: Answer[], want: Answer[]) {
+	const lines = (all: Answer[]) => all.map((a) => ({ ...a, page: a.page.split(/(?=<)/) }));
+	expect(lines(got)).toEqual(lines(want));
+}
+
+describe('every address gets the same answers', () => {
+	it.each(['en', 'ar'] as const)('with an account, without one, and when sending fails (%s)', async (lang) => {
+		const known = await visit(await withAccount(), lang);
+		expect(sent).toHaveLength(2);
+		expect(known[0].status).toBe(200);
+		expect(known[0].page).toContain('name="code"');
+		expect(known[0].page).toContain(RESET_CODE_NOTE[lang].help);
+
+		expectSame(await visit(await withoutAccount(), lang), known);
+		expect(sent).toHaveLength(2);
+
+		for (const failure of Object.values(failures)) {
+			resend = failure;
+			expectSame(await visit(await withAccount(), lang), known);
+		}
+	}, 60_000);
+
+	it('the limit on codes answers the same', async () => {
+		const [known, unknown] = await Promise.all(
+			[await withAccount(), await withoutAccount()].map(async (email) => {
+				const post = await open();
+				return answer(await post({ action: 'code', email }, testEnv({ SEND_CODE_LIMITER: fakeLimiter(0) })), email);
+			}),
+		);
+		expect(known.status).toBe(429);
+		expectSame([unknown], [known]);
+		await settle();
+		expect(sent).toEqual([]);
+	});
+
+	it.each([['with', withAccount], ['without', withoutAccount]] as const)('nothing about the address is looked up before the answer is ready (%s an account)', async (_name, address) => {
+		const email = await address();
+		const asked: string[] = [];
+		const db = watchSql((sql) => void asked.push(sql));
+		const answered = Promise.withResolvers<void>();
+		const url = new URL(`${ORIGIN}/password/change`);
+		const sendCode = createSendCodeHandler(
+			{ getUserByEmail: async () => null, createUser: vi.fn(), updateLastLogin: vi.fn() } as unknown as UserServiceLike,
+			{ request: new Request(url, { method: 'POST' }), env: testEnv({ AUTH_DB: db }), ctx: ctx(), requestId: 'reset', url, answered: answered.promise },
+			CloudflarePatchedStorage({ namespace: env.AUTH_STORAGE }),
+		);
+		await expect(sendCode(email, '123456')).resolves.toBeUndefined();
+		await scheduler.wait(20);
+		expect(asked).toEqual([]);
+		expect(sent).toEqual([]);
+		answered.resolve();
+		await settle();
+		expect(asked.length).toBeGreaterThan(1);
+		expect(sent).toHaveLength(address === withAccount ? 1 : 0);
+	});
+
+	it('the page does not wait for a slow send', async () => {
+		const slow = Promise.withResolvers<Response>();
+		resend = () => slow.promise;
+		const email = await withAccount();
+		const res = await (await open())({ action: 'code', email });
+		expect(await res.text()).toContain('name="code"');
+		await vi.waitFor(() => expect(sent).toHaveLength(1));
+		slow.resolve(accepted());
+	});
+});
+
+describe('a code that could not be sent', () => {
+	it.each(['an outage', 'a refused key'] as const)('%s is one item on the Errors page, without the address', async (name) => {
+		resend = failures[name];
+		const email = await withAccount();
+		await (await open())({ action: 'code', email });
+		await settle();
+		expect(reports).toHaveLength(1);
+		expect(reports[0]).toContain('auth-email-delivery:');
+		expect(reports[0]).not.toContain(email);
+	});
+
+	it('a failed look-up is reported too', async () => {
+		const db = watchSql((sql) => {
+			if (/FROM users WHERE lower\(email\)/.test(sql)) throw new Error('D1 is down');
+		});
+		const email = await withAccount();
+		const res = await (await open())({ action: 'code', email }, testEnv({ AUTH_DB: db }));
+		expect(res.status).toBe(200);
+		await settle();
+		expect(reports).toHaveLength(1);
+		expect(reports[0]).toContain('D1 is down');
+		expect(reports[0]).not.toContain(email);
+	});
+});
+
+describe('the code page', () => {
+	it.each(['en', 'ar'] as const)('names the address, says what to do, and "Resend code" says a new one is on its way (%s)', async (lang) => {
+		const email = await withAccount();
+		const post = await open(lang);
+		const note = (html: string) => /<div data-aun-code-note><p>(.*?)<\/p><p>(.*?)<\/p><\/div>/s.exec(html)?.slice(1);
+		const address = `<bdi dir="ltr"><strong>${email}</strong></bdi>`;
+		const t = RESET_CODE_NOTE[lang];
+		const first = await (await post({ action: 'code', email })).text();
+		expect(note(first)).toEqual([t.sent(address), t.help]);
+		expect(first).toContain('<input type="hidden" name="resend" value="1"/>');
+		await settle();
+		expect(note(await (await post({ action: 'code', email, resend: '1' })).text())).toEqual([t.resent(address), t.help]);
+		await settle();
+		// The newest code opens the new-password step; the first one does not
+		expect(await (await post({ action: 'verify', code: sent[0].code })).text()).toContain('name="code"');
+		const next = await (await post({ action: 'verify', code: sent[1].code })).text();
+		expect(next).toContain('name="repeat"');
+		expect(next).not.toContain('data-aun-code-note');
+	});
+
+	it('an empty or incomplete code does not use up a try', async () => {
+		const email = await withAccount();
+		const post = await open();
+		await post({ action: 'code', email });
+		await settle();
+		for (let i = 0; i <= MAX_CODE_ATTEMPTS; i++) expect(await (await post({ action: 'verify', code: '123' })).text()).toContain(FIELD_ERRORS.en.codeIncomplete);
+		expect(await (await post({ action: 'verify', code: sent[0].code })).text()).toContain('name="repeat"');
+	});
+});

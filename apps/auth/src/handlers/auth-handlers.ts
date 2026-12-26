@@ -12,7 +12,7 @@ import { getAuditEmitter } from '../audit-emitter';
 import { createLoginSuccessEvent, createLoginFailedEvent } from '../audit-events';
 import { trackEvent } from '../utils/analytics';
 import { sinkDecision, sinkKey, storeSinkCode, markRunUser, type RunUsersEnv } from '../utils/e2e-sink';
-import { CODE_TTL_SECONDS, recordCode } from '../security/password-attempts';
+import { CODE_TTL_SECONDS, recordCode, recordUnsentCode } from '../security/password-attempts';
 import type { RBACServiceImpl } from '@al-ummah-now/openauth/rbac/index';
 import { Storage, type StorageAdapter } from '@al-ummah-now/openauth/storage/storage';
 import type { PasswordSendCodeError } from '@al-ummah-now/openauth/provider/password';
@@ -32,7 +32,7 @@ import { bootstrapSuperAdmin, type BootstrapAdminEnv } from '../security/bootstr
 import { isPlatformAccountId, type PlatformDesk } from '../platform/desk';
 import { BRAND } from '../../../../packages/ui/src/brand/index.ts';
 import { deliveryFailureOf, type DeliveryFailureReason } from '../email/delivery-failure';
-import { reportNeedsAction, type ErrorReportEnv } from '../errors/report';
+import { reportAuthError, reportNeedsAction, type ErrorReportEnv } from '../errors/report';
 
 /** Times `fn` as a stage of the request when there is a timer (#804). */
 function staged<T>(timer: RequestTimer | undefined, name: string, fn: () => Promise<T>): Promise<T> {
@@ -463,6 +463,8 @@ export interface SendCodeContext {
 	onServiceUnavailable?: () => void;
 	/** This request's timings (Server-Timing, auth.timing log) */
 	timer?: RequestTimer;
+	/** Resolves when this request's answer is ready: a reset code is looked up and sent after it. */
+	answered?: Promise<void>;
 }
 
 /** What an admin sees for each failure on our side (needs-action item title). */
@@ -484,19 +486,18 @@ const DELIVERY_FAILURE_TITLES: Record<Exclude<DeliveryFailureReason, 'address'>,
  * OpenAuth's password provider only calls sendCode from two flows:
  * - registration (`/password/register`): the account does not exist yet, so no
  *   existence check is done.
- * - password change / "Forgot password?" (`/password/change`): if the email has
- *   no account, we return WITHOUT sending anything. Throwing here would escape
- *   the provider (the issuer turns it into a server_error and the user leaves the
- *   auth page) and reveal which emails are registered. Returning normally lets the
- *   provider show the "enter code" screen exactly as it does for a real account.
+ * - password change / "Forgot password?" (`/password/change`): within the rate limit
+ *   the answer is always the "enter code" screen. Looking up the account, sending the
+ *   code and reporting a failure all happen after the answer (`answered`, waitUntil);
+ *   an email without an account gets nothing. The page says what to do when no
+ *   email comes (addResetCodeNote).
  *
- * Delivery problems (rate limit, missing RESEND_API_KEY, invalid address, Resend
+ * On registration, delivery problems (rate limit, missing RESEND_API_KEY, invalid address, Resend
  * rejecting or failing the send) return `{ type: "code_send_failed" }` instead of
  * throwing, so the user stays on the same form, sees a localized error and can
  * fix the address. Only a rejected address keeps that message: a failure on our side
  * (onServiceUnavailable) says so instead and raises a needs-action item on the admin
- * Errors page (#226). The unknown-email no-op above happens before any of these, so
- * forgot-password still never reveals whether an account exists.
+ * Errors page (#226). Forgot password raises the same item; its page stays the same.
  *
  * @param userService - Service for looking up users
  * @param handlerCtx - Context from the main request handler
@@ -576,125 +577,140 @@ export function createSendCodeHandler(
 			return CODE_SEND_FAILED;
 		}
 
-		// Registration: the account doesn't exist yet, so skip the existence check.
-		// Otherwise (password change / forgot password) only send to real accounts,
-		// and treat unknown emails as a silent no-op (see JSDoc above).
 		const isRegistration = url.pathname.includes('/register');
-		const d1User = await d1Account(email);
-		// A system account never gets a code: no sign-in, registration or password reset
-		// with it. Silent like an unknown email (no code is recorded, so none can be
-		// checked); audited and flagged on the admin Errors page.
-		if (d1User && isSystemUser(d1User)) {
-			flagSystemAccountAttempt(env as unknown as SystemAccountEnv, ctx, {
-				userId: d1User.id,
-				attempt: 'sign_in',
-				detail: isRegistration ? 'register' : 'email_code',
-				request,
-				requestId,
-			});
-			return;
-		}
-		if (!isRegistration) {
-			const accountExists = await hasAccount(email, d1User);
-			if (!accountExists) {
-				logger.warn('Password reset code requested for unknown email; not sending', {
-					pathname: url.pathname,
-				});
-				return;
-			}
-		}
+		if (isRegistration) return deliver();
+		// Forgot password: everything that depends on the address happens after the answer
+		ctx.waitUntil(
+			(handlerCtx.answered ?? Promise.resolve()).then(deliver).then(
+				() => undefined,
+				(error: unknown) => {
+					logger.error('Failed to process a reset code request', { error: error instanceof Error ? error.message : String(error) });
+					reportAuthError(env, ctx, error, { route: url.pathname, method: request.method, requestId });
+				},
+			),
+		);
+		return;
 
-		// The code's attempt counter and expiry (AU-2); the provider's checkCode
-		// hook rejects any code without a live row here
-		await recordCode(env.AUTH_DB, email, code);
-
-		// Track login attempt in analytics
-		trackEvent(env, {
-			event: 'login_attempt',
-			email,
-			ipAddress: clientIP,
-			userAgent: request.headers.get('User-Agent') ?? undefined,
-		});
-
-		try {
-			const apiKey = await requireSecret(
-				env.RESEND_API_KEY,
-				'RESEND_API_KEY',
-				env as unknown as Record<string, unknown>
-			);
-
-			logger.debug('Using RESEND_API_KEY from environment');
-
-			// QA/stage E2E addresses: store the code for the test instead of emailing it.
-			// Runs after RESEND_API_KEY resolves, so a missing secret still fails here.
-			// The sink secret did not resolve (warned in sinkDecision): fail closed, never
-			// mail an E2E address, so the test reads "code not sent" instead of an empty sink.
-			if (sink === 'unavailable') return CODE_SEND_FAILED;
-			if (sinkThisCode) {
-				await storeSinkCode(env, email, code);
-				logger.info('Verification code stored in E2E sink');
-				return;
-			}
-
-			// Generate email content from professional template
-			// One language: the page the user asked from (?lang=ar, else English;
-			// the form posts to its own URL, so the query is still here). Never Accept-Language.
-			const emailData = {
-				code,
-				email,
-				expiryMinutes: CODE_TTL_SECONDS / 60, // enforced by recordCode/checkCode
-				locale: url.searchParams.get('lang') === 'ar' ? ('ar' as const) : ('en' as const),
-				purpose: emailTemplates.codePurposeOf(url.pathname),
-			};
-			const { html: htmlContent, text: textContent, subject } = emailTemplates.renderVerificationCodeEmail(emailData, handlerCtx.emailTheme);
-
-			const emailResult = await staged(timer, 'sendcode.email', () => SendEmail({
-				apiKey,
-				from: BRAND.email.from,
-				to: email,
-				subject,
-				html: htmlContent,
-				text: textContent,
-			}));
-			logger.info('Login code sent successfully', { emailId: emailResult.emailId });
-
-			// For E2E tests, store the email ID in KV so tests can retrieve it
-			if (isLocalhost && emailResult.emailId) {
-				await env.AUTH_STORAGE.put(
-					sinkKey(email),
-					JSON.stringify({
-						emailId: emailResult.emailId,
-						code,
-						timestamp: Date.now(),
-					}),
-					{ expirationTtl: 300 }
-				); // 5 minute TTL
-				logger.debug('Stored email ID for E2E test', {
-					emailId: emailResult.emailId,
-				});
-			}
-		} catch (error) {
-			// Reason, Resend's status and error name only: never the address or the key
-			const failure = deliveryFailureOf(error);
-			logger.error('Failed to send login code', {
-				...failure,
-				error: error instanceof Error ? error.message : String(error),
-			});
-			if (failure.reason !== 'address') {
-				handlerCtx.onServiceUnavailable?.();
-				// One admin item per reason; repeats within 10 s are counted into it (errors/report.ts)
-				reportNeedsAction(env, ctx, {
-					key: `auth-email-delivery:${failure.reason}`,
-					source: 'email',
-					title: `Verification codes are not sent: ${DELIVERY_FAILURE_TITLES[failure.reason]}`,
-					message: `Failed to send login code (${failure.reason}${failure.status ? `, HTTP ${failure.status}` : ''}${failure.providerError ? `, ${failure.providerError}` : ''})`,
-					route: url.pathname,
-					method: request.method,
+		async function deliver(): Promise<void | PasswordSendCodeError> {
+			const d1User = await d1Account(email);
+			// A system account never gets a code: no sign-in, registration or password reset
+			// with it. Silent like an unknown email (no code is recorded, so none can be
+			// checked); audited and flagged on the admin Errors page.
+			if (d1User && isSystemUser(d1User)) {
+				flagSystemAccountAttempt(env as unknown as SystemAccountEnv, ctx, {
+					userId: d1User.id,
+					attempt: 'sign_in',
+					detail: isRegistration ? 'register' : 'email_code',
+					request,
 					requestId,
-					extra: { reason: failure.reason, status: failure.status, providerError: failure.providerError },
 				});
+				if (!isRegistration) await recordUnsentCode(env.AUTH_DB, email);
+				return;
 			}
-			return CODE_SEND_FAILED;
+			// Registration: the account doesn't exist yet, so skip the existence check
+			if (!isRegistration) {
+				const accountExists = await hasAccount(email, d1User);
+				if (!accountExists) {
+					logger.warn('Password reset code requested for unknown email; not sending', {
+						pathname: url.pathname,
+					});
+					await recordUnsentCode(env.AUTH_DB, email);
+					return;
+				}
+			}
+
+			// The code's attempt counter and expiry (AU-2); the provider's checkCode
+			// hook rejects any code without a live row here
+			await recordCode(env.AUTH_DB, email, code);
+
+			// Track login attempt in analytics
+			trackEvent(env, {
+				event: 'login_attempt',
+				email,
+				ipAddress: clientIP,
+				userAgent: request.headers.get('User-Agent') ?? undefined,
+			});
+
+			try {
+				const apiKey = await requireSecret(
+					env.RESEND_API_KEY,
+					'RESEND_API_KEY',
+					env as unknown as Record<string, unknown>
+				);
+
+				logger.debug('Using RESEND_API_KEY from environment');
+
+				// QA/stage E2E addresses: store the code for the test instead of emailing it.
+				// Runs after RESEND_API_KEY resolves, so a missing secret still fails here.
+				// The sink secret did not resolve (warned in sinkDecision): fail closed, never
+				// mail an E2E address, so the test reads "code not sent" instead of an empty sink.
+				if (sink === 'unavailable') return CODE_SEND_FAILED;
+				if (sinkThisCode) {
+					await storeSinkCode(env, email, code);
+					logger.info('Verification code stored in E2E sink');
+					return;
+				}
+
+				// Generate email content from professional template
+				// One language: the page the user asked from (?lang=ar, else English;
+				// the form posts to its own URL, so the query is still here). Never Accept-Language.
+				const emailData = {
+					code,
+					email,
+					expiryMinutes: CODE_TTL_SECONDS / 60, // enforced by recordCode/checkCode
+					locale: url.searchParams.get('lang') === 'ar' ? ('ar' as const) : ('en' as const),
+					purpose: emailTemplates.codePurposeOf(url.pathname),
+				};
+				const { html: htmlContent, text: textContent, subject } = emailTemplates.renderVerificationCodeEmail(emailData, handlerCtx.emailTheme);
+
+				const emailResult = await staged(timer, 'sendcode.email', () => SendEmail({
+					apiKey,
+					from: BRAND.email.from,
+					to: email,
+					subject,
+					html: htmlContent,
+					text: textContent,
+				}));
+				logger.info('Login code sent successfully', { emailId: emailResult.emailId });
+
+				// For E2E tests, store the email ID in KV so tests can retrieve it
+				if (isLocalhost && emailResult.emailId) {
+					await env.AUTH_STORAGE.put(
+						sinkKey(email),
+						JSON.stringify({
+							emailId: emailResult.emailId,
+							code,
+							timestamp: Date.now(),
+						}),
+						{ expirationTtl: 300 }
+					); // 5 minute TTL
+					logger.debug('Stored email ID for E2E test', {
+						emailId: emailResult.emailId,
+					});
+				}
+			} catch (error) {
+				// Reason, Resend's status and error name only: never the address or the key
+				const failure = deliveryFailureOf(error);
+				logger.error('Failed to send login code', {
+					...failure,
+					error: error instanceof Error ? error.message : String(error),
+				});
+				if (failure.reason !== 'address') {
+					handlerCtx.onServiceUnavailable?.();
+					// One admin item per reason; repeats within 10 s are counted into it (errors/report.ts)
+					reportNeedsAction(env, ctx, {
+						key: `auth-email-delivery:${failure.reason}`,
+						source: 'email',
+						title: `Verification codes are not sent: ${DELIVERY_FAILURE_TITLES[failure.reason]}`,
+						message: `Failed to send login code (${failure.reason}${failure.status ? `, HTTP ${failure.status}` : ''}${failure.providerError ? `, ${failure.providerError}` : ''})`,
+						route: url.pathname,
+						method: request.method,
+						requestId,
+						extra: { reason: failure.reason, status: failure.status, providerError: failure.providerError },
+					});
+				}
+				return CODE_SEND_FAILED;
+			}
 		}
 	};
 }

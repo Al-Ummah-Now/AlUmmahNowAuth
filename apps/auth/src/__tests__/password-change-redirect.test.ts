@@ -8,6 +8,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { env } from 'cloudflare:test';
 import '../test-setup';
 import worker from '../index';
+import { backgroundContext } from './helpers/background';
 import { registerTestClients, PROFILE } from './helpers/clients';
 import { sinkKey } from '../utils/e2e-sink';
 import { ScryptHasher } from '@al-ummah-now/openauth/provider/password';
@@ -31,8 +32,7 @@ const E = (): Env =>
 		PASSWORD_EMAIL_LIMITER: undefined,
 	}) as unknown as Env;
 
-const ctx = () =>
-	({ waitUntil: (p: Promise<unknown>) => void p.catch(() => {}), passThroughOnException: () => {} }) as unknown as ExecutionContext;
+const { ctx, settle } = backgroundContext();
 
 async function call(path: string, jar: Jar, init: RequestInit = {}) {
 	const headers = new Headers(init.headers);
@@ -60,6 +60,7 @@ async function resetAndFollow(query: string, path = '/password/change'): Promise
 	const jar: Jar = new Map();
 	expect((await call(`${path}?${query}`, jar)).status).toBe(200);
 	await call('/password/change', jar, form({ action: 'code', email }));
+	await settle();
 	const { code } = JSON.parse((await env.AUTH_STORAGE.get(sinkKey(email)))!);
 	await call('/password/change', jar, form({ action: 'verify', code }));
 	const done = await call('/password/change', jar, form({ action: 'update', password: 'Changed-pass-456', repeat: 'Changed-pass-456' }));

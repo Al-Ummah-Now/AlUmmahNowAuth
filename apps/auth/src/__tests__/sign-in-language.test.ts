@@ -12,6 +12,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { env } from 'cloudflare:test';
 import '../test-setup';
 import worker from '../index';
+import { backgroundContext } from './helpers/background';
 import { registerTestClients, PROFILE } from './helpers/clients';
 import { fakeLimiter } from './helpers/fake-limiter';
 import { mockResend } from './helpers/mock-resend';
@@ -39,8 +40,7 @@ const E = (): Env =>
 		PASSWORD_EMAIL_LIMITER: undefined,
 	}) as unknown as Env;
 
-const ctx = () =>
-	({ waitUntil: (p: Promise<unknown>) => void p.catch(() => {}), passThroughOnException: () => {} }) as unknown as ExecutionContext;
+const { ctx, settle } = backgroundContext();
 
 async function call(path: string, jar: Jar, init: RequestInit = {}, bindings: Env = E()) {
 	const headers = new Headers(init.headers);
@@ -153,7 +153,7 @@ const messages = {
 describe('verification code errors', () => {
 	for (const lang of ['en', 'ar'] as const) {
 		for (const flow of ['register', 'change'] as const) {
-			it(`${flow}: shows a localized rate limit followed by a localized delivery failure (${lang})`, async () => {
+			it(`${flow}: shows a localized rate limit and, on sign-up, a localized delivery failure (${lang})`, async () => {
 				const email = `send-code-${crypto.randomUUID()}@example.com`;
 				if (flow === 'change') await createAccount(email, 'Original-pass-123');
 				const fields: Record<string, string> = flow === 'register'
@@ -174,8 +174,10 @@ describe('verification code errors', () => {
 					expect(deniedHtml).toContain(`value="${email}"`);
 					expect(resend.sends).toHaveLength(0);
 
+					// The reset page is the same however sending goes (reset-code.test.ts)
+					if (flow === 'change') return;
 					const failed = await call(path, jar, form(fields), { ...E(), SEND_CODE_LIMITER: fakeLimiter(1) });
-					expect(failed.status).toBe(flow === 'change' ? 400 : 200);
+					expect(failed.status).toBe(200);
 					expect(failed.headers.has('Retry-After')).toBe(false);
 					const failedHtml = await failed.text();
 					expect(failedHtml).toContain(messages[lang].delivery);
@@ -191,32 +193,27 @@ describe('verification code errors', () => {
 
 describe('a failure on our side does not blame the address (#226)', () => {
 	for (const lang of ['en', 'ar'] as const) {
-		for (const flow of ['register', 'change'] as const) {
-			it(`${flow}: a revoked key or a Resend outage says the service is unavailable (${lang})`, async () => {
-				for (const answer of [
-					() => Response.json({ statusCode: 401, name: 'validation_error', message: 'API key is invalid' }, { status: 401 }),
-					() => Response.json({ statusCode: 500, name: 'internal_server_error', message: 'Internal server error' }, { status: 500 }),
-				]) {
-					const email = `send-code-${crypto.randomUUID()}@example.com`;
-					if (flow === 'change') await createAccount(email, 'Original-pass-123');
-					const fields: Record<string, string> = flow === 'register'
-						? { action: 'register', email, password: 'New-pass-123', repeat: 'New-pass-123' }
-						: { action: 'code', email };
-					const { jar, query } = await startFlow();
-					const resend = mockResend(answer);
-					resend.install();
-					try {
-						const failed = await call(`/password/${flow}${query}&lang=${lang}`, jar, form(fields), { ...E(), SEND_CODE_LIMITER: fakeLimiter(1) });
-						const html = await failed.text();
-						expect(html).toContain(SEND_CODE_UNAVAILABLE[lang]);
-						expect(html).not.toContain(messages[lang].delivery);
-						expect(html).toContain(`value="${email}"`);
-					} finally {
-						resend.restore();
-					}
+		it(`register: a revoked key or a Resend outage says the service is unavailable (${lang})`, async () => {
+			for (const answer of [
+				() => Response.json({ statusCode: 401, name: 'validation_error', message: 'API key is invalid' }, { status: 401 }),
+				() => Response.json({ statusCode: 500, name: 'internal_server_error', message: 'Internal server error' }, { status: 500 }),
+			]) {
+				const email = `send-code-${crypto.randomUUID()}@example.com`;
+				const fields = { action: 'register', email, password: 'New-pass-123', repeat: 'New-pass-123' };
+				const { jar, query } = await startFlow();
+				const resend = mockResend(answer);
+				resend.install();
+				try {
+					const failed = await call(`/password/register${query}&lang=${lang}`, jar, form(fields), { ...E(), SEND_CODE_LIMITER: fakeLimiter(1) });
+					const html = await failed.text();
+					expect(html).toContain(SEND_CODE_UNAVAILABLE[lang]);
+					expect(html).not.toContain(messages[lang].delivery);
+					expect(html).toContain(`value="${email}"`);
+				} finally {
+					resend.restore();
 				}
-			}, 30_000);
-		}
+			}
+		}, 30_000);
 	}
 });
 
@@ -268,6 +265,7 @@ describe('a completed password reset ends the browser sign-ins (#265)', () => {
 
 		const { jar, query } = await startFlow();
 		await call(`/password/change${query}`, jar, form({ action: 'code', email }));
+		await settle();
 		const { code } = JSON.parse((await env.AUTH_STORAGE.get(sinkKey(email)))!);
 		expect(await (await call(`/password/change${query}`, jar, form({ action: 'verify', code }))).text()).toContain('name="repeat"');
 		await call(`/password/change${query}`, jar, form({ action: 'update', password: 'Changed-pass-456', repeat: 'Changed-pass-456' }));
@@ -300,6 +298,7 @@ describe('a completed password reset ends the browser sign-ins (#265)', () => {
 
 		const { jar, query } = await startFlow();
 		await call(`/password/change${query}`, jar, form({ action: 'code', email }));
+		await settle();
 		const { code } = JSON.parse((await env.AUTH_STORAGE.get(sinkKey(email)))!);
 		await call(`/password/change${query}`, jar, form({ action: 'verify', code }));
 

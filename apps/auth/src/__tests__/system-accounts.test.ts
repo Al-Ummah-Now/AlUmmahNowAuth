@@ -27,6 +27,8 @@ import { userListRoutes } from '../custom/user-list-routes';
 import { requireAdmin } from '../middleware/admin-auth';
 import { clearJWKSCache, SIGNING_KEY_KV_KEY } from '../utils/jwks-cache';
 import { resetErrorReporter } from '../errors/report';
+import { checkCode } from '../security/password-attempts';
+import { backgroundContext } from './helpers/background';
 import { getAuditEmitter } from '../audit-emitter';
 import { flagSystemAccountAttempt, isSystemUser, SYSTEM_USER_ID, systemAccountsAdminUrl } from '../security/system-accounts';
 
@@ -227,13 +229,19 @@ describe('email codes: no code for a system account (sign-in code, password rese
 			createUser: vi.fn(),
 			updateLastLogin: vi.fn(),
 		};
-		return createSendCodeHandler(userService, {
+		const background = backgroundContext();
+		const send = createSendCodeHandler(userService, {
 			request: new Request(url, { method: 'POST', headers: { 'CF-Connecting-IP': '203.0.113.77' } }),
 			env: { AUTH_STORAGE: E.AUTH_STORAGE, AUTH_DB: E.AUTH_DB, RESEND_API_KEY: 'test-resend-key', ...REPORTING },
-			ctx: { waitUntil: vi.fn(), passThroughOnException: vi.fn() } as unknown as ExecutionContext,
+			ctx: background.ctx(),
 			requestId: 'req-code',
 			url,
 		});
+		return async (email: string, code: string) => {
+			const result = await send(email, code);
+			await background.settle();
+			return result;
+		};
 	}
 
 	for (const [what, path] of [
@@ -241,12 +249,11 @@ describe('email codes: no code for a system account (sign-in code, password rese
 		['password reset', '/password/change'],
 		['registration', '/password/register'],
 	] as const) {
-		it(`${what}: silent like an unknown email, no code recorded, no email sent, flagged`, async () => {
+		it(`${what}: silent like an unknown email, no code works, no email sent, flagged`, async () => {
 			await E.AUTH_DB.prepare('DELETE FROM password_codes').run();
 			const result = await sendCode(path)(SYSTEM_EMAIL, '123456');
 			expect(result).toBeUndefined();
-			const codes = await E.AUTH_DB.prepare('SELECT COUNT(*) AS n FROM password_codes').first<{ n: number }>();
-			expect(codes?.n).toBe(0);
+			expect(await checkCode(E.AUTH_DB, SYSTEM_EMAIL, '123456')).toBe('wrong');
 			// The only request out is the Errors page item, never Resend
 			expect(fetchSpy.mock.calls.every((c) => String(c[0]) === INGEST)).toBe(true);
 			expect(flaggedItems().map((i) => i.key)).toEqual([`auth-system-account:sign_in:${SYSTEM_USER_ID}`]);

@@ -20,14 +20,15 @@
  *
  * Every page shown again keeps the email as typed: `finish` puts it back in the
  * HTML (ui/password-pages.ts). The provider only gets an address our parser accepts; for any other
- * the page says so at the email box (ui/field-errors.ts).
+ * the page says so at the email box (ui/field-errors.ts). An empty or incomplete emailed code is
+ * explained the same way at the code box; it cannot be right, so it does not count as a try.
  */
 import { normalizePasswordForm, passwordEmail } from './password-input';
 import { toAsciiDigits } from '../../../../packages/ui/src/format.ts';
 import { getClientIP } from '../rate-limit';
 import { logger } from '../logger';
 import { CARD_LANGUAGE_PATH } from '../passkeys/pages';
-import { markRefusedEmail } from '../ui/field-errors';
+import { isWholeCode, markRefusedCode, markRefusedEmail } from '../ui/field-errors';
 import { keepTypedEmail, typedEmail } from '../ui/password-pages';
 import type { PasswordSignInFailure } from './bounded-audit';
 import { checkCode, releaseLoginAttempt, reserveLoginSlot } from './password-attempts';
@@ -136,6 +137,7 @@ export async function guardPasswordRequest(
 	const finish = guard.finish;
 	guard.finish = async (response) => {
 		const page = keepTypedEmail(await finish(response), typed.email);
+		if (typed.refusedCode !== undefined) return markRefusedCode(page, langOf(url), typed.refusedCode);
 		return typed.refused === undefined ? page : markRefusedEmail(page, langOf(url), typed.refused);
 	};
 	return guard;
@@ -146,6 +148,8 @@ interface TypedEmail {
 	email?: string;
 	/** Set when the address is missing or not one, and that is why the page comes back. */
 	refused?: string;
+	/** Set when the emailed code is empty or not whole, and that is why the page comes back. */
+	refusedCode?: string;
 }
 
 /** The guard itself; notes the email as typed, before it is normalized or blanked, in `typed`. */
@@ -191,8 +195,10 @@ async function guardRequest(
 	// A code typed with Eastern Arabic (Hindi) numerals ٠–٩ is the same code in Arabic numerals 0–9
 	let rewrite = normalizePasswordForm(form, TURNSTILE_FIELD);
 	const typedCode = form.get('code');
-	if (typeof typedCode === 'string' && toAsciiDigits(typedCode) !== typedCode) {
-		form.set('code', toAsciiDigits(typedCode));
+	const code = typeof typedCode === 'string' ? toAsciiDigits(typedCode).trim() : '';
+	const partialCode = step !== 'authorize' && form.get('action') === 'verify' && !isWholeCode(code);
+	if (partialCode || (typeof typedCode === 'string' && code !== typedCode)) {
+		form.set('code', partialCode ? '' : code);
 		rewrite = true;
 	}
 	if (rewrite) {
@@ -259,6 +265,7 @@ async function guardRequest(
 
 	// Refused for another reason first: the page keeps that message
 	if (!throttled && !refusedAsBot && email === undefined && form.has('email')) typed.refused = typed.email ?? '';
+	if (!throttled && !refusedAsBot && partialCode) typed.refusedCode = code;
 
 	if (throttled || refusedAsBot) {
 		const message = refusedAsBot ? HUMAN_CHECK_FAILED[lang] : COPY.throttled[lang];

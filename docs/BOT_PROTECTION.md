@@ -11,7 +11,11 @@ overview and owner steps: wiki page "Bot Protection".
 | Sign-up (`/password/register`, the "Continue" that sends the code, also "Resend code") | always | `PASSWORD_IP_LIMITER`, `PASSWORD_EMAIL_LIMITER`, `SEND_CODE_LIMITER` |
 | Forgot password / email code send (`/password/change`, `action=code`, also "Resend code") | always | same |
 | Sign-in (`/password/authorize`) | from the 3rd failed attempt in 15 minutes for that email (`TURNSTILE_AFTER_FAILURES`) | same, plus the D1 attempt slots (10 per 15 min) |
-| Code entry (`action=verify`) | no (5 guesses per code, in D1) | same |
+| Code entry (`action=verify`) | no (5 guesses per code, in D1; an empty or incomplete code is explained at the box and is not a guess) | same |
+
+Forgot password answers with the code page as soon as these limits pass. Looking up the address and
+sending the code happen after the answer; a send that fails is an item on the admin Errors page
+(`auth-email-delivery:<reason>`), and the page itself says what to do when no email comes.
 
 The widget is Cloudflare Turnstile in *managed* mode, rendered with
 `appearance: "interaction-only"`: almost every visitor sees nothing; only a visitor

@@ -1,5 +1,5 @@
 /**
- * An address that cannot be sent (ui/field-errors.ts): every page with an email box says so at the
+ * An address or an emailed code that cannot be sent (ui/field-errors.ts): the page says so at the
  * box, in the page's language, tied to it for screen readers and with the focus there. The server's
  * page works without JavaScript; the page's script checks the same rule before sending.
  */
@@ -95,6 +95,54 @@ for (const page of ['authorize', 'register', 'change']) for (const lang of ['en'
 			const { status, html } = await post(FIELDS[page]('bad@'), testEnv({ PASSWORD_IP_LIMITER: { limit: async () => ({ success: false }) } }));
 			expect(status).toBe(429);
 			expect(errorAt(html)).toBeUndefined();
+			expect(html).toContain(ABOVE);
+		});
+	});
+}
+
+const codeTag = (html: string) => /<input\b(?=[^>]*name="code")[^>]*>/.exec(html)![0];
+const codeErrorAt = (html: string) => /<input\b[^>]*name="code"[^>]*>\s*<p id="aun-code-error" data-aun-field-error role="alert">([^<]*)<\/p>/.exec(html)?.[1];
+
+for (const page of ['register', 'change']) for (const lang of ['en', 'ar'] as const) {
+	describe(`the emailed code on /password/${page} (${lang})`, () => {
+		const codePage = async () => {
+			const { post } = await open(page, lang);
+			// Sign-up sends before it answers: the sink keeps the code
+			const e = testEnv({ E2E_CODE_SINK_SECRET: 'test-sink-secret' });
+			return { post, html: (await post(FIELDS[page](`code-${crypto.randomUUID().slice(0, 8)}@e2e.alummahnow.net`), e)).html };
+		};
+
+		it('starts without an error; its script has this language\'s messages', async () => {
+			const { html } = await codePage();
+			expect(codeTag(html)).not.toContain('aria-invalid');
+			expect(html).not.toMatch(/<form\b[^>]*novalidate/i);
+			expect(html).toContain('f.noValidate=true');
+			expect(html).toContain(FIELD_ERRORS[lang].codeIncomplete);
+			expect(html).not.toContain(FIELD_ERRORS[lang === 'en' ? 'ar' : 'en'].codeIncomplete);
+		});
+
+		it.each([['', 'codeMissing'], ['  ', 'codeMissing'], ['123', 'codeIncomplete'], ['١٢٣', 'codeIncomplete'], ['12345a', 'codeIncomplete']] as const)('the server explains "%s" at the code box', async (typed, message) => {
+			const { post } = await codePage();
+			const { html } = await post({ action: 'verify', code: typed });
+			expect(codeErrorAt(html)).toBe(FIELD_ERRORS[lang][message]);
+			expect(codeTag(html)).toContain('aria-invalid="true"');
+			expect(codeTag(html)).toContain('aria-describedby="aun-code-error"');
+			expect(html.match(/<input\b[^>]*autofocus/g)).toHaveLength(1);
+			expect(html).not.toContain(ABOVE);
+		});
+
+		it('a whole code that is wrong keeps the normal error', async () => {
+			const { post } = await codePage();
+			const { html } = await post({ action: 'verify', code: '٠٠٠٠٠٠' });
+			expect(codeErrorAt(html)).toBeUndefined();
+			expect(html).toContain(ABOVE);
+		});
+
+		it('"too many attempts" is never hidden behind the code message', async () => {
+			const { post } = await codePage();
+			const { status, html } = await post({ action: 'verify', code: '12' }, testEnv({ PASSWORD_IP_LIMITER: { limit: async () => ({ success: false }) } }));
+			expect(status).toBe(429);
+			expect(codeErrorAt(html)).toBeUndefined();
 			expect(html).toContain(ABOVE);
 		});
 	});
