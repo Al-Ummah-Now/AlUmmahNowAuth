@@ -303,14 +303,15 @@ describe('createSendCodeHandler', () => {
 describe('createSendCodeHandler: code attempt record (AU-2)', () => {
 	it('records the sent code so checkCode accepts it, and says 15 minutes in the email', async () => {
 		const { checkCode } = await import('../security/password-attempts');
+		const { signUpIn } = await import('../security/sign-up-codes');
 		sendEmailMock.mockReset();
 		sendEmailMock.mockResolvedValue({ success: true, emailId: 'email-123' });
 		const sendCode = makeHandler('/password/register', makeUserService());
 		await sendCode('record-me@example.com', '424242');
 		expect(sendEmailMock.mock.calls[0][0].text).toContain('15');
-		expect(await checkCode(env.AUTH_DB, 'sign_up', 'record-me@example.com', '111111')).toBe('wrong');
-		expect(await checkCode(env.AUTH_DB, 'sign_up', 'record-me@example.com', '424242')).toBe('ok');
-		expect(await checkCode(env.AUTH_DB, 'sign_up', 'record-me@example.com', '424242')).toBe('locked');
+		expect(await checkCode(env.AUTH_DB, await signUpIn(new Request('https://auth.example.com')), 'record-me@example.com', '111111')).toBe('wrong');
+		expect(await checkCode(env.AUTH_DB, await signUpIn(new Request('https://auth.example.com')), 'record-me@example.com', '424242')).toBe('ok');
+		expect(await checkCode(env.AUTH_DB, await signUpIn(new Request('https://auth.example.com')), 'record-me@example.com', '424242')).toBe('locked');
 	});
 
 	it('without an account on password change, no code is right and the tries are counted', async () => {

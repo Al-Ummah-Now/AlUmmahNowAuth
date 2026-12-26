@@ -9,7 +9,7 @@
  * get more than N attempts through.
  *
  * - Codes: each purpose (CodePurpose) has its own row per email, so asking for one kind of code or
- *   guessing it changes nothing for another. `recordCode` stores the hash of the code `sendCode` just sent; the
+ *   guessing it changes nothing for another. Sign-up codes also have one per browser. `recordCode` stores the hash of the code `sendCode` just sent; the
  *   provider's `checkCode` hook calls `checkCode` for every submitted code. A
  *   code allows MAX_CODE_ATTEMPTS guesses, expires after CODE_TTL_SECONDS and is
  *   single-use. All guesses for one email are also capped per hour across
@@ -30,12 +30,18 @@ export const LOGIN_WINDOW_SECONDS = 15 * 60;
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
-/** What a code is for: sign-up (also "Add a password"), Forgot password, or adding a passkey. */
-export type CodePurpose = 'sign_up' | 'reset' | 'passkey';
-/** Before the email in the row's key; no email address has a colon. Sign-up rows have the plain email. */
-const PURPOSE_PREFIX: Record<CodePurpose, string> = { sign_up: '', reset: 'reset:', passkey: 'passkey:' };
-const codeKey = (purpose: CodePurpose, email: string) => PURPOSE_PREFIX[purpose] + email.toLowerCase();
-export const CODE_KEY_PREFIXES = Object.values(PURPOSE_PREFIX);
+/** Sign-up (also "Add a password") in one browser: `signUpIn` (sign-up-codes.ts) names it. */
+export type SignUpPurpose = `sign_up:${string}`;
+/** What a code is for: sign-up, Forgot password, or adding a passkey. */
+export type CodePurpose = SignUpPurpose | 'reset' | 'passkey';
+/** The row's key: `reset:<email>`, `passkey:<email>`, `sign_up:<email>:<browser>`. No email address has a colon. */
+function codeKey(purpose: CodePurpose, email: string): string {
+	const [kind, browser] = purpose.split(':');
+	return [kind, email.toLowerCase(), ...(browser === undefined ? [] : [browser])].join(':');
+}
+/** SQL for the key ranges of all codes of an email (an SQL expression); ';' comes right after ':'. */
+export const codesOf = (column: string, email: string): string =>
+	`(${column} IN (${email}, 'reset:' || ${email}, 'passkey:' || ${email}) OR (${column} >= 'sign_up:' || ${email} || ':' AND ${column} < 'sign_up:' || ${email} || ';'))`;
 
 async function codeHash(key: string, code: string): Promise<string> {
 	const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${key}\n${code}`));

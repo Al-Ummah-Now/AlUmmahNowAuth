@@ -325,7 +325,7 @@ export class InviteService {
 		if (await this.userById(input.userId)) throw new InviteError(409, 'user_id_conflict', 'This userId is already taken');
 
 		const existing = await this.db
-			.prepare('SELECT id, email, name, status FROM users WHERE tenant_id = ?1 AND email = ?2 AND deleted_at IS NULL')
+			.prepare('SELECT id, email, name, status FROM users WHERE lower(email) = ?2 AND +tenant_id = ?1 AND deleted_at IS NULL ORDER BY email = ?2 DESC, created_at, id LIMIT 1')
 			.bind(this.tenantId, email)
 			.first<InviteUser>();
 		if (existing) {
@@ -653,7 +653,7 @@ export class InviteService {
 		const row = await this.requireRow(id);
 		if (row.deleted_at === null) return toInvite(row, this.now());
 		const taken = await this.db
-			.prepare('SELECT id FROM users WHERE tenant_id = ?1 AND email = ?2 AND deleted_at IS NULL AND id != ?3')
+			.prepare('SELECT id FROM users WHERE lower(email) = lower(?2) AND +tenant_id = ?1 AND deleted_at IS NULL AND id != ?3')
 			.bind(this.tenantId, row.email, row.user_id)
 			.first<{ id: string }>();
 		if (taken) throw new InviteError(409, 'email_taken', 'Another account now uses this email', { userId: taken.id });

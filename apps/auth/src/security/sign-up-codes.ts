@@ -1,0 +1,68 @@
+/**
+ * Sign-up codes: each browser has its own, and an address gets a limited number a day.
+ *
+ * - `signUpIn`: the code's row (password-attempts.ts) belongs to the browser that asked for it, so
+ *   asking again or wrong tries in another browser change nothing for it. The browser is known by the
+ *   issuer's flow cookie, which every sign-in sets; only its hash is stored.
+ * - `takeSignUpCode`: codes sent to an address in a day. One network gets CODES_PER_NETWORK. After
+ *   CODES_PER_DAY in all, a network still gets LATE_CODES_PER_NETWORK, up to MOST_CODES_PER_DAY: so
+ *   one person who asks for many codes does not end sign-up for whoever has the address. With 5 tries
+ *   a code, that maximum also limits the guesses for an address, whatever number of browsers.
+ *
+ * The counts are in openauth_atomic for a day from the first code; a code that was not sent does not count.
+ */
+import { FLOW_BIND_COOKIE } from '@al-ummah-now/openauth/flow';
+import { D1AtomicStorage } from '../storage/d1-atomic';
+import type { SignUpPurpose } from './password-attempts';
+
+export const CODES_PER_NETWORK = 5;
+export const CODES_PER_DAY = 20;
+export const LATE_CODES_PER_NETWORK = 2;
+export const MOST_CODES_PER_DAY = 100;
+export const SIGN_UP_DAY_SECONDS = 24 * 60 * 60;
+
+async function shortHash(text: string): Promise<string> {
+	const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+	return Array.from(new Uint8Array(digest).slice(0, 16), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** The purpose of a sign-up code asked for, or typed, in this request's browser. */
+export async function signUpIn(request: Request): Promise<SignUpPurpose> {
+	const cookie = new RegExp(`(?:^|;\\s*)${FLOW_BIND_COOKIE}=([^;]+)`).exec(request.headers.get('Cookie') ?? '')?.[1] ?? '';
+	return `sign_up:${await shortHash(cookie)}`;
+}
+
+/** An IPv4 address, or the /64 of an IPv6 one: a home or a phone has that many addresses. */
+export function networkOf(ip: string): string {
+	if (!ip.includes(':')) return ip;
+	const [head = '', tail] = ip.toLowerCase().split('::');
+	const start = head ? head.split(':') : [];
+	const end = tail ? tail.split(':') : [];
+	const groups = tail === undefined ? start : [...start, ...Array<string>(Math.max(0, 8 - start.length - end.length)).fill('0'), ...end];
+	return groups.slice(0, 4).map((group) => group.replace(/^0+(?=.)/, '')).join(':');
+}
+
+const countsOf = (email: string) => ['sign_up_codes', email.toLowerCase()];
+
+/** Counts a code about to be sent; null when there are too many today. `giveBack` when it was not sent. */
+export async function takeSignUpCode(db: D1Database, email: string, ip: string): Promise<{ giveBack(): Promise<void> } | null> {
+	const store = D1AtomicStorage(db);
+	const until = new Date(Date.now() + SIGN_UP_DAY_SECONDS * 1000);
+	const network = [...countsOf(email), await shortHash(`${email.toLowerCase()}\n${networkOf(ip)}`)];
+	const all = [...countsOf(email), 'all'];
+	const add = (key: string[], by: number) => store.increment!(key, by, until);
+
+	const here = await add(network, 1);
+	if (here > CODES_PER_NETWORK) {
+		await add(network, -1);
+		return null;
+	}
+	const giveBack = async () => {
+		await add(network, -1);
+		await add(all, -1);
+	};
+	const total = await add(all, 1);
+	if (total <= CODES_PER_DAY || (here <= LATE_CODES_PER_NETWORK && total <= MOST_CODES_PER_DAY)) return { giveBack };
+	await giveBack();
+	return null;
+}

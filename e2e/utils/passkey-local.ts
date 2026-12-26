@@ -50,7 +50,7 @@ export function deleteLocalAccount(email: string): void {
     `DELETE FROM user_identities WHERE user_id = ${uid}`,
     `DELETE FROM rbac_user_roles WHERE user_id = ${uid}`,
     `DELETE FROM users WHERE email = '${e}'`,
-    `DELETE FROM password_codes WHERE email IN ('${e}', 'reset:${e}', 'passkey:${e}')`,
+    `DELETE FROM password_codes WHERE email IN ('${e}', 'reset:${e}', 'passkey:${e}') OR email LIKE 'sign_up:${e}:%'`,
   ].join('; ');
   try {
     localSql(sql);

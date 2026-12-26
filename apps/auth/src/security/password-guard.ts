@@ -31,6 +31,7 @@ import { CARD_LANGUAGE_PATH } from '../passkeys/pages';
 import { isWholeCode, markRefusedCode, markRefusedEmail } from '../ui/field-errors';
 import { keepTypedEmail, typedEmail } from '../ui/password-pages';
 import type { PasswordSignInFailure } from './bounded-audit';
+import { signUpIn } from './sign-up-codes';
 import { checkCode, releaseLoginAttempt, reserveLoginSlot } from './password-attempts';
 import {
 	checkHuman,
@@ -166,7 +167,7 @@ async function guardRequest(
 	const guard: PasswordGuard = {
 		request,
 		checkCode: async (email, code) => {
-			const result = await checkCode(env.AUTH_DB, routedPath(url.pathname) === '/password/register' ? 'sign_up' : 'reset', email, code);
+			const result = await checkCode(env.AUTH_DB, routedPath(url.pathname) === '/password/register' ? await signUpIn(request) : 'reset', email, code);
 			if (result === 'locked') copy.error_invalid_code = GUARD_COPY.codeLocked[lang];
 			return result === 'ok';
 		},

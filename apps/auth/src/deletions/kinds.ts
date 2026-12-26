@@ -36,7 +36,7 @@ import { invalidateThemeSettings } from '../themes/runtime';
 import { deleteBirthDate } from '../birth-date/store';
 import { clearTenantCache } from '../services/tenant-cache';
 import { logger } from '../logger';
-import { CODE_KEY_PREFIXES } from '../security/password-attempts';
+import { codesOf } from '../security/password-attempts';
 import { isLastSuperAdmin, LAST_SUPER_ADMIN } from '../security/role-changes';
 import { enqueue, recordAccountEvent } from '../account-events/record';
 import { withoutAccountEvents } from '../account-events/types';
@@ -150,7 +150,7 @@ const user: KindHandler = {
 		const status = snap.status === 'suspended' || snap.status === 'invited' ? snap.status : 'active';
 		const current = await env.AUTH_DB.prepare('SELECT email, tenant_id FROM users WHERE id = ?').bind(row.item_id).first<{ email: string; tenant_id: string }>();
 		if (!current) throw new DeletionError(404, 'user_not_found', 'The account no longer exists');
-		const taken = await env.AUTH_DB.prepare('SELECT id FROM users WHERE tenant_id = ? AND email = ? AND deleted_at IS NULL AND id != ?')
+		const taken = await env.AUTH_DB.prepare('SELECT id FROM users WHERE +tenant_id = ? AND lower(email) = lower(?) AND deleted_at IS NULL AND id != ?')
 			.bind(current.tenant_id, current.email, row.item_id)
 			.first();
 		if (taken) throw new DeletionError(409, 'email_in_use', `Another account now uses ${current.email}; it can't be restored`);
@@ -285,7 +285,8 @@ const user: KindHandler = {
 			);
 		}
 		if (email && !(await db.prepare('SELECT 1 FROM users WHERE lower(email) = ? AND id != ?').bind(email, userId).first())) {
-			statements.push(db.prepare(`DELETE FROM password_codes WHERE email IN (${CODE_KEY_PREFIXES.map((prefix) => `'${prefix}' || ?1`).join(', ')})`).bind(email));
+			statements.push(db.prepare(`DELETE FROM password_codes WHERE ${codesOf('email', '?1')}`).bind(email));
+			statements.push(db.prepare("DELETE FROM openauth_atomic WHERE key >= 'sign_up_codes::' || ?1 || '::' AND key < 'sign_up_codes::' || ?1 || ':;'").bind(email));
 			statements.push(db.prepare('DELETE FROM password_login_attempts WHERE email = ?').bind(email));
 		}
 		// Passkeys, the after-sign-in card's snooze and setup links (AUTH-PASSKEYS), by user id
@@ -496,8 +497,9 @@ const tenant: KindHandler = {
 				AND json_extract(value, '$.properties.id') IN (${users}) AND ${eligible}`),
 			prepare(`DELETE FROM openauth_atomic WHERE key >= '${DEVICE_RANGE[0]}' AND key < '${DEVICE_RANGE[1]}'
 				AND json_extract(value, '$.grant.properties.id') IN (${users}) AND ${eligible}`),
-			...CODE_KEY_PREFIXES.map((prefix) =>
-				prepare(`DELETE FROM password_codes WHERE email IN (SELECT '${prefix}' || email FROM (${exclusiveEmails})) AND ${eligible}`)),
+			prepare(`DELETE FROM password_codes WHERE rowid IN (SELECT c.rowid FROM (${exclusiveEmails}) e CROSS JOIN password_codes c ON ${codesOf('c.email', 'e.email')}) AND ${eligible}`),
+			prepare(`DELETE FROM openauth_atomic WHERE rowid IN (SELECT c.rowid FROM (${exclusiveEmails}) e
+				CROSS JOIN openauth_atomic c ON c.key >= 'sign_up_codes::' || e.email || '::' AND c.key < 'sign_up_codes::' || e.email || ':;') AND ${eligible}`),
 			prepare(`DELETE FROM password_login_attempts WHERE email IN (${exclusiveEmails}) AND ${eligible}`),
 			...['auth_theme_client_defaults', 'account_event_deliveries', 'account_sessions', 'authorization_codes', 'refresh_tokens'].map((table) =>
 				prepare(`DELETE FROM ${table} WHERE client_id IN (${clients}) AND ${eligible}`)),

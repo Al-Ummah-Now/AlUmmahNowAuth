@@ -127,7 +127,7 @@ describe('code sweep (#348)', () => {
     await put('oauth:code_used::sw-expired', now - 1000);
     await put('oauth:device::sw-expired', now - 1000);
     await put('oauth:refresh::user:sw::expired', now - 1000);
-    for (const family of ['recent_password', 'password_lock', 'password:changed']) {
+    for (const family of ['recent_password', 'password_lock', 'password:changed', 'sign_up_codes']) {
       await put(`${family}::sw-expired@example.com`, now - 1000);
       await put(`${family}::sw-live@example.com`, now + 60_000);
     }
@@ -137,7 +137,7 @@ describe('code sweep (#348)', () => {
     // Refresh tokens and keys are the hourly cleanup's (or never expire)
     expect(left.results.map((r) => r.key)).toEqual([
       'oauth:code::sw-live', 'oauth:key::sw-forever', 'oauth:refresh::user:sw::expired',
-      'password:changed::sw-live@example.com', 'password_lock::sw-live@example.com', 'recent_password::sw-live@example.com',
+      'password:changed::sw-live@example.com', 'password_lock::sw-live@example.com', 'recent_password::sw-live@example.com', 'sign_up_codes::sw-live@example.com',
     ]);
     const plan = await env.AUTH_DB.prepare(
       "EXPLAIN QUERY PLAN SELECT key FROM openauth_atomic WHERE expires_at IS NOT NULL AND expires_at <= ? AND ((key >= 'oauth:code::' AND key < 'oauth:code:;')) LIMIT 10"
