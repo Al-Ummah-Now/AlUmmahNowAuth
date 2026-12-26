@@ -7,6 +7,8 @@ import schema from '../../schema.snapshot.sql?raw';
 import worker from '../index';
 import { sqlStatements } from '../test-setup';
 import { authStorage } from '../storage/auth-storage';
+import { atomicKey } from '../storage/d1-atomic';
+import { D1UserService } from '../services/d1-user-service';
 import { InviteService } from '../invites/service';
 import { INVITE_CLIENT_SCOPE } from '../../../../packages/auth-contract/client-scopes';
 
@@ -322,6 +324,12 @@ describe('an account gets another address', () => {
 		expect((await move(SARA, next)).status).toBe(200);
 	});
 
+	it('while an account gets an address, no key has it in clear', async () => {
+		const key = await atomicKey(['address_claim', 'default', 'new@mail.alummahnow.net']);
+		expect(key).toMatch(/^address_claim::[0-9a-f]{64}$/);
+		expect(await atomicKey(['address_claim', 'other', 'new@mail.alummahnow.net'])).not.toBe(key);
+	});
+
 	it('the last Super Admin: refused, and nothing ends', async () => {
 		const email = (await emailOf(ADMIN))!;
 		await password(email, 'admin');
@@ -337,6 +345,34 @@ describe('an account gets another address', () => {
 		await person(SARA, mail('second'));
 		await run(`INSERT INTO rbac_user_roles (user_id, role_id, tenant_id, assigned_at, assigned_by) VALUES (?, 'role_super_admin', 'default', 1, 'test')`, SARA);
 		expect((await move(ADMIN, mail('moved'))).status).toBe(200);
+	});
+
+	it('two Super Admins: the second keeps their address until the first has signed in with their new one', async () => {
+		await person(SARA, mail('second'));
+		await run(`INSERT INTO rbac_user_roles (user_id, role_id, tenant_id, assigned_at, assigned_by) VALUES (?, 'role_super_admin', 'default', 1, 'test')`, SARA);
+		const signsIn = (id: string) => new Promise((resolve) => setTimeout(resolve, 1100)).then(() => new D1UserService({ db, adapter: {} as never }).updateLastLogin('default', id));
+		await signsIn(SARA);
+		const mistyped = mail('mistyped');
+		expect((await move(SARA, mistyped)).status).toBe(200);
+		const before = await emailOf(ADMIN);
+		const refused = await move(ADMIN, mail('also-mistyped'));
+		expect([refused.status, await refused.json()]).toMatchObject([409, { error: 'last_super_admin' }]);
+		expect(await emailOf(ADMIN)).toBe(before);
+		// Their own second change corrects the first
+		expect((await move(SARA, mail('correct'))).status).toBe(200);
+		await signsIn(SARA);
+		expect((await move(ADMIN, mail('moved'))).status).toBe(200);
+	});
+
+	it('the worker stops right after the change: refresh and browsers are signed out already', async () => {
+		await person(OMAR, mail('omar'));
+		await signedIn(OMAR);
+		const service = new D1UserService({ db, adapter: {} as never, onAddressChanged: () => Promise.reject(new Error('stopped')) });
+		await expect(service.updateUser('default', OMAR, { email: mail('next') })).rejects.toThrow('stopped');
+		expect(await signIns(OMAR)).toBe(0);
+		const entry = await db.prepare('SELECT revoked_before, reason FROM user_revocations WHERE user_id = ?').bind(OMAR).first<{ revoked_before: number; reason: string }>();
+		expect(entry?.reason).toBe('email_changed');
+		expect(Math.abs(entry!.revoked_before * 1000 - Date.now())).toBeLessThan(30_000);
 	});
 });
 

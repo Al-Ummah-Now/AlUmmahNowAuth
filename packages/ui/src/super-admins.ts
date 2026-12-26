@@ -16,12 +16,19 @@ const sqlText = (value: string): string => `'${value.replace(/'/g, "''")}'`;
 /** The Super Admin role of `r` (rbac_roles), by ID or by name. */
 const SUPER_ADMIN_ROLE_SQL = `(r.id = 'role_super_admin' OR lower(replace(replace(trim(r.name), ' ', '_'), '-', '_')) = 'super_admin')`;
 
-/** True while someone other than the account in `userSql` is a Super Admin of the tenant for good, on a live account. */
+/**
+ * An admin gave `u` (users) another email address, and nobody has signed in there since: the address can be a
+ * mistyped one. The change is the account's last sign-out (user_revocations, in seconds; last_login_at is in ms).
+ */
+const UNPROVEN_ADDRESS_SQL = `EXISTS (SELECT 1 FROM user_revocations v
+	WHERE v.user_id = u.id AND v.reason = 'email_changed' AND COALESCE(u.last_login_at, 0) < v.revoked_before * 1000)`;
+
+/** True while someone other than the account in `userSql` is a Super Admin of the tenant for good, on a live account they can sign in to. */
 export const anotherSuperAdminSql = (userSql: string, tenantId: string): string => `EXISTS (
 	SELECT 1 FROM rbac_user_roles o JOIN rbac_roles r ON r.id = o.role_id JOIN users u ON u.id = o.user_id
 	WHERE ${SUPER_ADMIN_ROLE_SQL}
 	  AND o.user_id <> ${userSql} AND o.tenant_id = ${sqlText(tenantId)} AND o.expires_at IS NULL
-	  AND u.status = 'active' AND u.deleted_at IS NULL AND u.id NOT IN (${SYSTEM_IDS_SQL}))`;
+	  AND u.status = 'active' AND u.deleted_at IS NULL AND u.id NOT IN (${SYSTEM_IDS_SQL}) AND NOT ${UNPROVEN_ADDRESS_SQL})`;
 
 /** Seeded by apps/auth/scripts/seed-openauth-roles.sql on QA and stage: a Super Admin nobody can sign in as. */
 const PLACEHOLDER_IDS_SQL = `${SYSTEM_IDS_SQL}, 'system_admin_user'`;
@@ -45,4 +52,4 @@ export const realSuperAdminCountSql = (tenantId: string): string => `(
 	SELECT COUNT(DISTINCT u.id) FROM rbac_user_roles o JOIN rbac_roles r ON r.id = o.role_id JOIN users u ON u.id = o.user_id
 	WHERE ${SUPER_ADMIN_ROLE_SQL} AND o.tenant_id = ${sqlText(tenantId)} AND o.expires_at IS NULL AND ${realPersonSql()})`;
 
-export const LAST_SUPER_ADMIN = { error: 'last_super_admin', message: 'This is the last Super Admin. Make someone else a Super Admin first' } as const;
+export const LAST_SUPER_ADMIN = { error: 'last_super_admin', message: 'This is the last Super Admin who can sign in. Make someone else a Super Admin first. If another one just got a new email address, they have to sign in with it first' } as const;

@@ -13,7 +13,7 @@
  * - increment: INSERT … ON CONFLICT DO UPDATE SET value = value + ? RETURNING value
  * - removePrefix: DELETE … WHERE key in [prefix, prefix + U+FFFF)
  *
- * The records of a password change (BY_ADDRESS) have a hash of the email address in the key, never the
+ * The records of a password or address change (BY_ADDRESS) have a hash of the email address in the key, never the
  * address: they outlive a deleted account by some minutes, and one of them must (it refuses codes
  * confirmed before the deletion).
  *
@@ -25,15 +25,17 @@ import { joinKey, type AtomicStorageAdapter } from '@al-ummah-now/openauth/stora
 const TABLE = 'openauth_atomic';
 const LIVE = '(expires_at IS NULL OR expires_at > ?)';
 
-/** Key families whose second part is an email address: password:changed for up to 30 minutes, the others 2 at most. */
-const BY_ADDRESS = new Set(['password:changed', 'recent_password', 'password_lock']);
+/**
+ * Key families that end with an email address, and how many parts their keys have: password:changed for up
+ * to 30 minutes, the others 2 at most. address_claim has the tenant before the address.
+ */
+const BY_ADDRESS = new Map([['password:changed', 2], ['recent_password', 2], ['password_lock', 2], ['address_claim', 3]]);
 
 /** The row's key. */
 export async function atomicKey(key: string[]): Promise<string> {
-	const [family, address] = key;
-	if (key.length !== 2 || !BY_ADDRESS.has(family!)) return joinKey(key);
-	const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${family}\n${address}`));
-	return joinKey([family!, Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')]);
+	if (BY_ADDRESS.get(key[0]!) !== key.length) return joinKey(key);
+	const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key.join('\n')));
+	return joinKey([key[0]!, Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')]);
 }
 
 const ms = (expiry?: Date) => (expiry ? expiry.getTime() : null);
