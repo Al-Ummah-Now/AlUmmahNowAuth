@@ -78,7 +78,7 @@ import { handleDeferredRevocationMessages, handleTokenRevokeDefer, readBoundedBo
 import { enqueueDeferredRevocation } from "./revocation/deferred-messages";
 import { revokeOnAdminUserAction, revokeOnPasswordChange, signOutAccounts } from "./revocation/lifecycle";
 import { MaintenanceFreezeError } from './revocation/revocation-list';
-import { passwordEmail, RESEND_FIELD } from './security/password-input';
+import { newPasswordProblem, passwordEmail, RESEND_FIELD } from './security/password-input';
 import { GUARD_COPY, checkSavedPassword, guardPasswordRequest, isPasswordPage, RETRY_AFTER_SECONDS, routedPath, type PasswordCopy } from "./security/password-guard";
 import { passwordReset, showResetResult } from "./security/password-reset";
 import { isEmailAvailable, isEmailOnlyPasswordRoute, withoutEmailLinks } from "./utils/email-availability";
@@ -98,11 +98,11 @@ import { compileBuiltin } from '../../../packages/ui/src/auth-theme/builtin.ts';
 import { builtinDefaultTheme } from '../../../packages/ui/src/auth-theme/resolve.ts';
 import { serveIcon, signInFavicon } from './themes/favicon';
 import { serveAssetLinks } from './passkeys/asset-links';
-import { PASSWORD_COPY, SEND_CODE_UNAVAILABLE, sendCodeRateLimitMessage, TOO_MANY_CODES_TODAY } from "./ui/copy";
+import { FIELD_ERRORS, PASSWORD_COPY, SEND_CODE_UNAVAILABLE, sendCodeRateLimitMessage, TOO_MANY_CODES_TODAY } from "./ui/copy";
 import { SIGN_UP_DAY_SECONDS } from "./security/sign-up-codes";
 import { ThemeStore } from "./themes/store";
 import { brandedPageTheme } from './ui/branded-layout';
-import { addFieldErrors } from './ui/field-errors';
+import { addFieldErrors, addPasswordHint, markRefusedPassword } from './ui/field-errors';
 import { addCodeResend, addPasswordToggles, addResetCodeNote } from './ui/password-pages';
 import { assetBaseOf, resolveRequestTheme } from "./themes/runtime";
 import { finishThemedResponse, requestedTheme, signInHeaderFor, wantsPage } from "./themes/pages";
@@ -701,6 +701,16 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
       // "Sign in with a passkey" and passkeys in the email autofill (AUTH-PASSKEYS)
       passkey: true,
     });
+    // A page with a box for a new password: the rule under it, and why a password was refused
+    const newPasswordPage = (page: Response, error: { type: string; message?: string } | undefined) => {
+      const lang = locale === 'ar' ? 'ar' : 'en';
+      const refused =
+        error?.type === 'validation_error' ? error.message
+        : error?.type === 'invalid_password' ? (passwordCopy.error_invalid_password ?? FIELD_ERRORS[lang].password)
+        : undefined;
+      const hinted = addPasswordHint(page, lang);
+      return refused === undefined ? hinted : markRefusedPassword(hinted, refused);
+    };
     // Agent access (AUN-AGENTS, off unless AGENT_ACCESS=on): metadata-document clients and the
     // admin denylist are checked before the issuer reads the client
     const registryDb = siteRedirect
@@ -798,9 +808,15 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
             if (error?.type === 'invalid_password') passwordGuard.invalidCredentials();
             return passwordUI.login(req, form, error, render);
           },
+          // The rule for every new password: sign-up, "Add a password", Forgot password, Change password
+          validatePassword: async (password: string) => {
+            const problem = newPasswordProblem(password);
+            return problem && FIELD_ERRORS[locale === 'ar' ? 'ar' : 'en'][problem];
+          },
           // The code page gets "Resend code": action=register while the provider waits for a code
           register: async (req, state, form, error, render) => {
             const page = await passwordUI.register(req, state, form, error, render);
+            if (state.type === 'start') return newPasswordPage(page, error);
             if (state.type !== 'code') return page;
             const sent = !error && form?.get('action') === 'register' && !form.has('password');
             return addCodeResend(page, { lang: locale === 'ar' ? 'ar' : 'en', url: req.url, sent });
@@ -809,6 +825,7 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
             // Back at the first step with a code error: the confirmed code is too old to save a password
             if (state.type === 'start' && error?.type === 'invalid_code') passwordCopy.error_invalid_code = GUARD_COPY.codeLocked[locale === 'ar' ? 'ar' : 'en'];
             const page = await passwordUI.change(req, state, form, error, render);
+            if (state.type === 'update') return newPasswordPage(page, error);
             if (state.type !== 'code') return page;
             const resent = !error && !!form?.has(RESEND_FIELD);
             return addResetCodeNote(page, { lang: locale === 'ar' ? 'ar' : 'en', email: state.email, resent });

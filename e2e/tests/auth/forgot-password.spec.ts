@@ -134,6 +134,12 @@ test.describe('Forgot Password Flow', () => {
     await expect(page.locator('input[type="password"]').first()).toBeVisible({ timeout: 10000 });
 
     const passwordFields = page.locator('input[type="password"]');
+    // One the rule refuses is explained at the box; the confirmed code still counts
+    await expect(passwordFields.nth(0)).toHaveAccessibleDescription('At least 8 characters');
+    await passwordFields.nth(0).fill('short');
+    await passwordFields.nth(1).fill('short');
+    await page.click('button:has-text("Continue")');
+    await expect(page.locator('#aun-password-error')).toHaveText('This password is too short. Use at least 8 characters.');
     await fillSecret(passwordFields.nth(0), NEW_PASSWORD);
     await fillSecret(passwordFields.nth(1), NEW_PASSWORD); // Confirm password
 

@@ -23,12 +23,13 @@
  * the page says so at the email box (ui/field-errors.ts). An empty or incomplete emailed code is
  * explained the same way at the code box; it cannot be right, so it does not count as a try.
  */
-import { normalizePasswordForm, passwordEmail } from './password-input';
+import { MAX_PASSWORD_LENGTH, normalizePasswordForm, passwordEmail } from './password-input';
 import { toAsciiDigits } from '../../../../packages/ui/src/format.ts';
 import { getClientIP } from '../rate-limit';
 import { logger } from '../logger';
 import { CARD_LANGUAGE_PATH } from '../passkeys/pages';
 import { isWholeCode, markRefusedCode, markRefusedEmail } from '../ui/field-errors';
+import { FIELD_ERRORS } from '../ui/copy';
 import { keepTypedEmail, typedEmail } from '../ui/password-pages';
 import type { PasswordSignInFailure } from './bounded-audit';
 import { signUpIn } from './sign-up-codes';
@@ -213,6 +214,9 @@ async function guardRequest(
 		return guard; // not a form post; the provider rejects it
 	}
 	typed.email = typedEmail(form);
+	// A password too long to read is blanked below; where one is set, the page says why instead of "Enter your password"
+	const typedPassword = form.get('password');
+	if (step !== 'authorize' && typeof typedPassword === 'string' && typedPassword.length > MAX_PASSWORD_LENGTH) copy.error_invalid_password = FIELD_ERRORS[lang].passwordLong;
 	// A code typed with Eastern Arabic (Hindi) numerals ٠–٩ is the same code in Arabic numerals 0–9
 	let rewrite = normalizePasswordForm(form, TURNSTILE_FIELD);
 	const typedCode = form.get('code');
