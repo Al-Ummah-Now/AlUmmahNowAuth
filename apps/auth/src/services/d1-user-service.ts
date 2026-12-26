@@ -227,7 +227,12 @@ export class D1UserService implements UserService {
 	async getUserByEmail(tenantId: string, email: string): Promise<User | null> {
 		const normalized = normalizeEmail(email);
 		const row = await this.db
-			.prepare(`SELECT ${USER_COLUMNS} FROM users WHERE tenant_id = ?1 AND email = ?2 AND deleted_at IS NULL`)
+			// Old rows can have capitals in the email. idx_users_email_lower finds both; `+` keeps SQLite from
+			// reading the whole tenant instead
+			.prepare(
+				`SELECT ${USER_COLUMNS} FROM users WHERE lower(email) = ?2 AND +tenant_id = ?1 AND deleted_at IS NULL
+				 ORDER BY email = ?2 DESC, created_at, id LIMIT 1`
+			)
 			.bind(tenantId, normalized)
 			.first<UserRow>();
 		if (row) return rowToUser(row);

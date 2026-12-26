@@ -215,6 +215,19 @@ describe('delete', () => {
 		expect(again.id).not.toBe(legacy.id);
 	});
 
+	it('an email in old rows with capitals: the exact one first, then always the oldest', async () => {
+		const add = (id: string, email: string, at: number) =>
+			env.AUTH_DB.prepare("INSERT INTO users (id, tenant_id, email, status, created_at, updated_at) VALUES (?1, ?2, ?3, 'active', ?4, ?4)").bind(id, T, email, at).run();
+		await add('usr_caps_c', 'CAPS@example.com', 2);
+		await add('usr_caps_b', 'Caps@example.com', 1);
+		await add('usr_caps_a', 'cApS@example.com', 2);
+		expect((await service().getUserByEmail(T, 'caps@example.com'))?.id).toBe('usr_caps_b');
+		await env.AUTH_DB.prepare("DELETE FROM users WHERE id = 'usr_caps_b'").run();
+		expect((await service().getUserByEmail(T, 'caps@example.com'))?.id).toBe('usr_caps_a');
+		await add('usr_caps_z', 'caps@example.com', 9);
+		expect((await service().getUserByEmail(T, 'caps@example.com'))?.id).toBe('usr_caps_z');
+	});
+
 	it('a second delete answers user_not_found, as before', async () => {
 		const s = service();
 		const user = await s.createUser(T, { email: 'twice@example.com' });
