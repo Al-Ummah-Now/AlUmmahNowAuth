@@ -7,3 +7,8 @@ export const CODE_USED_RANGE = ['oauth:code_used::', 'oauth:code_used:;'] as con
 export const DEVICE_RANGE = ['oauth:device::', 'oauth:device:;'] as const;
 /** Native passkey challenges (sign-in and registration), 2 minutes, single use. */
 export const NATIVE_PASSKEY_RANGE = ['oauth:native-passkey::', 'oauth:native-passkey:;'] as const;
+/** The hash of a password saved in the last two minutes (storage/auth-storage.ts), and the lock while one is saved. */
+export const RECENT_PASSWORD_RANGE = ['recent_password::', 'recent_password:;'] as const;
+export const PASSWORD_LOCK_RANGE = ['password_lock::', 'password_lock:;'] as const;
+/** When an email's password last changed, for 15 minutes (openauth's password provider). */
+export const PASSWORD_CHANGED_RANGE = ['password:changed::', 'password:changed:;'] as const;
