@@ -1,7 +1,10 @@
 /**
  * What belongs to an email address, not to an account: its password and subject (["email", <address>, …]
  * in the issuer's storage), its pending codes, and codes confirmed on Forgot password that have not set
- * a password yet. They end with the account, so none of them opens the next account at that address.
+ * a password yet. An address that gets another account starts without them, so they end when an account
+ * is deleted, when its address changes (the old and the new one) and when an admin or an invite makes
+ * an account. They never move along: a password says its owner had a code sent to that address (the first
+ * Super Admin relies on it), which says nothing about the new one.
  */
 import { Storage } from '@al-ummah-now/openauth/storage/storage';
 import type { StorageAdapter } from '@al-ummah-now/openauth/storage/storage';
@@ -28,4 +31,13 @@ export async function forgetAddresses(db: D1Database, storage: Pick<StorageAdapt
 			Storage.remove(storage as StorageAdapter, ['email', email, 'subject']),
 		])
 	);
+}
+
+/** For an account that comes back: another one (deleted by now too) had the address, so the password there is not surely its own. */
+export async function forgetSharedAddress(db: D1Database, storage: Pick<StorageAdapter, 'remove'>, account: { id: string; tenantId: string; email: string }): Promise<void> {
+	const shared = await db
+		.prepare('SELECT 1 FROM users WHERE +tenant_id = ? AND lower(email) = lower(?) AND id != ? LIMIT 1')
+		.bind(account.tenantId, account.email, account.id)
+		.first();
+	if (shared) await forgetAddresses(db, storage, account.email);
 }

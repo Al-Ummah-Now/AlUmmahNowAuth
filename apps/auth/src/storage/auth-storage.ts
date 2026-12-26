@@ -48,6 +48,9 @@ const LOCK_WAIT_MS = 20_000;
 const KV_TRIES = 3;
 const KV_RETRY_MS = 1100;
 const KV_TIMEOUT_MS = 5000;
+/** In D1 for a password that was deleted, while KV can still answer with it. */
+const DELETED = { deleted: true };
+const isDeleted = (saved: unknown) => JSON.stringify(saved) === JSON.stringify(DELETED);
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -96,6 +99,8 @@ async function putWithRetry(put: () => Promise<void>, late?: (write: Promise<voi
  * saved password is also in the atomic store (D1), where it counts for two minutes; the 10-minute
  * sweep then deletes it (services/token-cleanup.ts). Both are read at once, whatever the address.
  *
+ * A deleted password is the same: D1 says so for those two minutes, whatever KV answers.
+ *
  * D1 is written first: when it fails, nothing changed. When KV fails, D1 gets the old password back,
  * unless a newer change is there by then. So for two minutes D1 has the right one, and a KV write that
  * lands after its time is put right from it (`waitUntil`). KV has no conditional write, so one that
@@ -115,7 +120,32 @@ export function withRecentPasswords(storage: StorageAdapter, waitUntil?: (promis
 			if (Date.now() - since > RECENT_PASSWORD_MS / 2) return;
 			const right = await recent!.get(recentKey(key));
 			if (JSON.stringify(right) === JSON.stringify(written)) return;
-			await putWithRetry(() => (right ? storage.set(key, right) : storage.remove(key)));
+			await putWithRetry(() => (right && !isDeleted(right) ? storage.set(key, right) : storage.remove(key)));
+		});
+	}
+
+	/** One change of a password in both stores: `value` is the new hash or DELETED, `put` its KV write. */
+	async function write(key: string[], value: unknown, put: () => Promise<void>): Promise<void> {
+		await withPasswordLock(recent!, key[1]!, async () => {
+			const before = (await recent!.get(recentKey(key))) ?? (await storage.get(key));
+			const since = Date.now();
+			await recent!.set(recentKey(key), value, soon());
+			try {
+				await putWithRetry(
+					put,
+					(late) => {
+						const done = putRight(key, value, since, late).catch((error: unknown) => {
+							logger.error('A late password write could not be put right', { error: error instanceof Error ? error.message : String(error) });
+						});
+						waitUntil?.(done);
+					},
+					async () => JSON.stringify(await recent!.get(recentKey(key))) !== JSON.stringify(value),
+				);
+			} catch (error) {
+				// Only our own row: a newer change keeps its password. Without an old one the row ends now.
+				await recent!.replace(recentKey(key), value, before ?? value, before ? soon() : new Date(0));
+				throw error;
+			}
 		});
 	}
 
@@ -124,38 +154,9 @@ export function withRecentPasswords(storage: StorageAdapter, waitUntil?: (promis
 		async get(key) {
 			if (!isPasswordRecord(key)) return storage.get(key);
 			const [saved, held] = await Promise.all([recent.get(recentKey(key)), storage.get(key)]);
-			return (saved as Record<string, unknown> | undefined) ?? held;
+			return isDeleted(saved) ? undefined : (saved as Record<string, unknown> | undefined) ?? held;
 		},
-		async set(key, value, expiry) {
-			if (!isPasswordRecord(key)) return storage.set(key, value, expiry);
-			await withPasswordLock(recent, key[1]!, async () => {
-				const before = (await recent.get(recentKey(key))) ?? (await storage.get(key));
-				const since = Date.now();
-				await recent.set(recentKey(key), value, soon());
-				try {
-					await putWithRetry(
-						() => storage.set(key, value, expiry),
-						(write) => {
-							const done = putRight(key, value, since, write).catch((error: unknown) => {
-								logger.error('A late password write could not be put right', { error: error instanceof Error ? error.message : String(error) });
-							});
-							waitUntil?.(done);
-						},
-						async () => JSON.stringify(await recent.get(recentKey(key))) !== JSON.stringify(value),
-					);
-				} catch (error) {
-					// Only our own row: a newer change keeps its password. Without an old one the row ends now.
-					await recent.replace(recentKey(key), value, before ?? value, before ? soon() : new Date(0));
-					throw error;
-				}
-			});
-		},
-		async remove(key) {
-			if (!isPasswordRecord(key)) return storage.remove(key);
-			await withPasswordLock(recent, key[1]!, async () => {
-				await recent.remove(recentKey(key));
-				await storage.remove(key);
-			});
-		},
+		set: (key, value, expiry) => (isPasswordRecord(key) ? write(key, value, () => storage.set(key, value, expiry)) : storage.set(key, value, expiry)),
+		remove: (key) => (isPasswordRecord(key) ? write(key, DELETED, () => storage.remove(key)) : isSubjectRecord(key) ? putWithRetry(() => storage.remove(key)) : storage.remove(key)),
 	};
 }

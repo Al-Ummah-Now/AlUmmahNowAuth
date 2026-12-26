@@ -6,6 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { env } from 'cloudflare:test';
 import '../test-setup';
 import worker from '../index';
+import { D1UserService } from '../services/d1-user-service';
 import { ScryptHasher } from '@al-ummah-now/openauth/provider/password';
 import { Storage } from '@al-ummah-now/openauth/storage/storage';
 import { purgeDeleted } from '../deletions/purge';
@@ -88,8 +89,8 @@ async function account(status: string) {
 	return { id, email };
 }
 
-/** One browser, on Forgot password, with the emailed code confirmed. */
-async function confirmed(email: string, lang: 'en' | 'ar' = 'en') {
+/** One browser, on Forgot password, with a code emailed. */
+async function asked(email: string, lang: 'en' | 'ar' = 'en') {
 	const jar = new Map<string, string>();
 	const call = async (path: string, fields?: Record<string, string>) => {
 		const headers = new Headers({ cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; '), Host: 'localhost', Accept: 'text/html' });
@@ -109,9 +110,47 @@ async function confirmed(email: string, lang: 'en' | 'ar' = 'en') {
 	await call(path, { action: 'code', email });
 	await settle();
 	const { code } = JSON.parse((await env.AUTH_STORAGE.get(sinkKey(email)))!);
-	expect(await (await call(path, { action: 'verify', code })).text()).toContain('name="repeat"');
-	return { call, jar, save: (password = NEW) => call(path, { action: 'update', password, repeat: password }) };
+	return {
+		call,
+		jar,
+		verify: async () => (await call(path, { action: 'verify', code })).text(),
+		save: (password = NEW) => call(path, { action: 'update', password, repeat: password }),
+	};
 }
+/** The same, with the code confirmed. */
+async function confirmed(email: string, lang: 'en' | 'ar' = 'en') {
+	const browser = await asked(email, lang);
+	expect(await browser.verify()).toContain('name="repeat"');
+	return browser;
+}
+
+describe('the address gets another account while a code is out', () => {
+	const service = () => new D1UserService({ db: env.AUTH_DB, adapter: {} as never, legacy: authStorage(E()) });
+	async function reassign(first: { id: string; email: string }) {
+		await service().updateUser('default', first.id, { email: `moved-${first.email}` });
+		const second = await account('active');
+		await service().updateUser('default', second.id, { email: first.email });
+	}
+
+	it('a code confirmed before sets no password on it', async () => {
+		const first = await account('active');
+		const { save } = await confirmed(first.email);
+		await reassign(first);
+		await save();
+		await settle();
+		expect(await Storage.get(authStorage(E()), ['email', first.email, 'password'])).toBeUndefined();
+	});
+
+	it('a code confirmed after is refused', async () => {
+		const first = await account('active');
+		const { verify, save } = await asked(first.email);
+		await reassign(first);
+		expect(await verify()).not.toContain('name="repeat"');
+		await save();
+		await settle();
+		expect(await Storage.get(authStorage(E()), ['email', first.email, 'password'])).toBeUndefined();
+	});
+});
 
 describe('a deleted account', () => {
 	const ADMIN = { userId: 'usr_admin', email: 'admin@mail.alummahnow.net' };
@@ -531,7 +570,8 @@ it('removing a password removes the recent one too', async () => {
 	expect(await Storage.get(s, key)).toEqual({ hash: 'h' });
 	await Storage.remove(s, key);
 	expect(await Storage.get(s, key)).toBeUndefined();
-	expect(await D1AtomicStorage(env.AUTH_DB).get(['recent_password', key[1]!])).toBeUndefined();
+	// Only the mark that it was deleted stays, for as long as KV can still answer with it
+	expect(await D1AtomicStorage(env.AUTH_DB).get(['recent_password', key[1]!])).toEqual({ deleted: true });
 });
 
 it('a made-up result cookie shows nothing', async () => {

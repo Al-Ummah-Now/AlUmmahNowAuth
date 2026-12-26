@@ -26,6 +26,7 @@
  * (purgeRevokedInvites); "Delete permanently now" only queues it for the
  * cleanup's next run.
  */
+import type { StorageAdapter } from '@al-ummah-now/openauth/storage/storage';
 import { currentTenantId } from '../../../../packages/tenancy/src/index.ts';
 import { generateSecureToken, hashToken } from '../utils/crypto';
 import { emitAuditEvent } from '../audit-emitter';
@@ -33,6 +34,7 @@ import { AuditEventSeverity, AuditEventType } from '../audit-events';
 import { enqueue, recordAccountEvent, type OnlyIf, type Recorded } from '../account-events/record';
 import type { AccountEvent, AccountEventsEnv } from '../account-events/types';
 import { deletedClause, DeletionStore, userPurgeClaimed } from '../deletions/store';
+import { forgetAddresses, forgetSharedAddress } from '../security/address-records';
 
 export const DEFAULT_INVITE_TTL_DAYS = 14;
 export const MAX_INVITE_TTL_DAYS = 90;
@@ -240,7 +242,7 @@ function cleanText(value: unknown, max: number): string | null {
 export class InviteService {
 	constructor(
 		private readonly db: D1Database,
-		private readonly options: { tenantId?: string; defaultTtlDays?: number; now?: () => number; events?: AccountEventsEnv } = {}
+		private readonly options: { tenantId?: string; defaultTtlDays?: number; now?: () => number; events?: AccountEventsEnv; /** The issuer's storage: a new account's address starts without records of an earlier one. */ storage?: StorageAdapter } = {}
 	) {}
 
 	private get tenantId() {
@@ -342,6 +344,7 @@ export class InviteService {
 			throw new InviteError(409, 'user_exists', 'This email already has an account', { user: existing });
 		}
 
+		if (this.options.storage) await forgetAddresses(this.db, this.options.storage, email);
 		const now = this.now();
 		const { token, hash } = await newInviteToken();
 		const metadata = { email_verified: false, invited: true, invited_at: now, invited_by: actor.userId, invite_id: input.inviteId };
@@ -493,8 +496,11 @@ export class InviteService {
 		};
 	}
 
-	/** A new link token (the old link stops working). Optionally extends the expiry. */
-	async rotateToken(id: string, opts: { extend?: boolean; locale?: string; sent?: boolean; allowAccepted?: boolean; preset?: { token: string; hash: string } } = {}): Promise<{ invite: Invite; token: string }> {
+	/**
+	 * A new link token (the old link stops working). Optionally extends the expiry. `emailed`: the address
+	 * the link went to already; it is not saved when the invite has another one by now.
+	 */
+	async rotateToken(id: string, opts: { extend?: boolean; locale?: string; sent?: boolean; allowAccepted?: boolean; emailed?: string; preset?: { token: string; hash: string } } = {}): Promise<{ invite: Invite; token: string }> {
 		const row = await this.requireRow(id);
 		const now = this.now();
 		if (row.deleted_at !== null) throw new InviteError(410, 'revoked', 'This invite was revoked; restore it first');
@@ -503,17 +509,18 @@ export class InviteService {
 		const { token, hash } = opts.preset ?? (await newInviteToken());
 		const expires = opts.extend ? this.extendedExpiry(row.expires_at) : row.expires_at;
 		const locale = opts.locale === 'ar' || opts.locale === 'en' ? opts.locale : row.locale;
-		await this.db.batch([
+		const results = await this.db.batch([
 			...this.keepReplacedLink(row, hash, now, 'email'),
 			this.db
 				.prepare(
 					`UPDATE user_invites SET token_hash = ?3, token_used_at = NULL, expires_at = ?4, locale = ?5, updated_at = ?6,
 					   last_sent_at = CASE WHEN ?7 THEN ?6 ELSE last_sent_at END,
 					   send_count = send_count + CASE WHEN ?7 THEN 1 ELSE 0 END
-					 WHERE tenant_id = ?1 AND id = ?2`
+					 WHERE tenant_id = ?1 AND id = ?2 AND email = ?8`
 				)
-				.bind(this.tenantId, id, hash, expires, locale, now, opts.sent ? 1 : 0),
+				.bind(this.tenantId, id, hash, expires, locale, now, opts.sent ? 1 : 0, opts.emailed ?? row.email),
 		]);
+		if (!results.at(-1)!.meta.changes) throw new InviteError(409, 'email_changed', 'The email address of this invite just changed; send it again');
 		return { invite: toInvite(await this.requireRow(id), now), token };
 	}
 
@@ -527,7 +534,7 @@ export class InviteService {
 			this.db
 				.prepare(
 					`INSERT OR IGNORE INTO user_invite_superseded_tokens (token_hash, invite_id, user_id, tenant_id, reason, superseded_at)
-					 VALUES (?1, ?2, ?3, ?4, ?5, ?6)`
+					 SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE EXISTS (SELECT 1 FROM user_invites WHERE id = ?2 AND token_hash = ?1)`
 				)
 				.bind(row.token_hash, row.id, row.user_id, row.tenant_id, reason, now),
 		];
@@ -657,6 +664,7 @@ export class InviteService {
 			.bind(this.tenantId, row.email, row.user_id)
 			.first<{ id: string }>();
 		if (taken) throw new InviteError(409, 'email_taken', 'Another account now uses this email', { userId: taken.id });
+		if (this.options.storage) await forgetSharedAddress(this.db, this.options.storage, { id: row.user_id, tenantId: this.tenantId, email: row.email });
 		const now = this.now();
 		const event = await this.record({ type: 'account-enabled', userId: row.user_id }, 'restorableUnused', now);
 		const results = await this.db.batch([

@@ -33,6 +33,10 @@ import type {
 	UserWithIdentities,
 } from '@al-ummah-now/openauth';
 import { UserError } from '@al-ummah-now/openauth';
+import { Storage, type StorageAdapter } from '@al-ummah-now/openauth/storage/storage';
+import { logger } from '../logger';
+import { forgetAddresses } from '../security/address-records';
+import { D1AtomicStorage } from '../storage/d1-atomic';
 
 /** The subset of OpenAuth's StorageAdapter this service uses (the legacy KV copy). */
 export interface LegacyUserStorage {
@@ -84,6 +88,9 @@ export function rowToUser(row: UserRow): User {
 	};
 }
 
+/** Longer than a change of address takes, with every delete tried again. */
+const ADDRESS_CLAIM_MS = 60_000;
+
 const normalizeEmail = (email: string) => email.toLowerCase().trim();
 
 function isUniqueViolation(error: unknown): boolean {
@@ -94,8 +101,12 @@ export interface D1UserServiceConfig {
 	db: D1Database;
 	/** OpenAuth's D1 adapter: listing, identities and session revocation (already D1-only). */
 	adapter: D1UserAdapter;
-	/** The legacy KV copy, read only for users D1 does not have yet. */
+	/** The issuer's storage: an address's records (security/address-records.ts), and the legacy KV copy, read only for users D1 does not have yet. */
 	legacy?: LegacyUserStorage;
+	/** The account has another address now, and no password: signs it out everywhere. */
+	onAddressChanged?: (userId: string) => Promise<unknown>;
+	/** A password saved for the old address during the change could not be deleted: for the admin Errors page. */
+	onCleanupFailed?: (error: unknown) => void;
 	now?: () => number;
 }
 
@@ -103,12 +114,16 @@ export class D1UserService implements UserService {
 	private readonly db: D1Database;
 	private readonly adapter: D1UserAdapter;
 	private readonly legacy?: LegacyUserStorage;
+	private readonly onAddressChanged?: (userId: string) => Promise<unknown>;
+	private readonly onCleanupFailed?: (error: unknown) => void;
 	private readonly now: () => number;
 
 	constructor(config: D1UserServiceConfig) {
 		this.db = config.db;
 		this.adapter = config.adapter;
 		this.legacy = config.legacy;
+		this.onAddressChanged = config.onAddressChanged;
+		this.onCleanupFailed = config.onCleanupFailed;
 		this.now = config.now ?? Date.now;
 	}
 
@@ -178,12 +193,14 @@ export class D1UserService implements UserService {
 		return row ? rowToUser(row) : null;
 	}
 
-	async createUser(tenantId: string, params: CreateUserParams): Promise<User> {
+	/** `signedUp`: the person just proved the address, so the password there is theirs. For anyone else's account it is deleted. */
+	async createUser(tenantId: string, params: CreateUserParams, { signedUp = false }: { signedUp?: boolean } = {}): Promise<User> {
 		const email = normalizeEmail(params.email);
 		// A KV-only account with this email must be found (and copied) before a new one is made
 		if (await this.getUserByEmail(tenantId, email)) {
 			throw new UserError('email_already_exists', `Email '${email}' is already registered`);
 		}
+		if (!signedUp && this.legacy) await forgetAddresses(this.db, this.legacy, email);
 		const now = this.now();
 		const user: User = {
 			id: `usr_${crypto.randomUUID().replace(/-/g, '')}`,
@@ -244,41 +261,113 @@ export class D1UserService implements UserService {
 		return user && user.email === normalized ? user : null;
 	}
 
+	/**
+	 * Another address (not only other capitals) ends what let anyone in through the old one: its password
+	 * and subject, the invite links sent there, and every sign-in. All of it before or with the change, so
+	 * a failure never leaves the account open. The person sets a new password with Forgot password.
+	 */
 	async updateUser(tenantId: string, userId: string, params: UpdateUserParams): Promise<User> {
 		const current = await this.requireLive(tenantId, userId);
 		const email = params.email !== undefined ? normalizeEmail(params.email) : null;
+		if (email === null || email === normalizeEmail(current.email)) return this.change(tenantId, userId, params, current, email, false);
+		// One account at a time for an address: a second one is refused before it loses its password
+		const claims = D1AtomicStorage(this.db);
+		const key = ['address_claim', tenantId, email];
+		let mine: boolean;
+		while (!(mine = await claims.add(key, userId, new Date(Date.now() + ADDRESS_CLAIM_MS)))) {
+			const holder = await claims.get(key);
+			if (holder === userId) break;
+			if (holder) throw new UserError('email_already_exists', `Email '${email}' is already registered`);
+		}
+		try {
+			return await this.change(tenantId, userId, params, current, email, true);
+		} finally {
+			if (mine) await claims.remove(key).catch(() => undefined);
+		}
+	}
+
+	private async change(tenantId: string, userId: string, params: UpdateUserParams, current: User, email: string | null, moves: boolean): Promise<User> {
 		// The unique index compares exactly; an old row can have the same address with capitals
-		const taken = email && email !== normalizeEmail(current.email) && (await this.db
+		const taken = moves && (await this.db
 			.prepare('SELECT 1 FROM users WHERE lower(email) = ?2 AND +tenant_id = ?1 AND deleted_at IS NULL AND id != ?3 LIMIT 1')
 			.bind(tenantId, email, userId)
 			.first());
 		if (taken) throw new UserError('email_already_exists', `Email '${email}' is already registered`);
-		try {
-			const user = await this.update(
+		if (moves) await this.forgetForMove(tenantId, userId, current.email, email!);
+		const now = this.now();
+		const change = this.db
+			.prepare(
 				`UPDATE users SET
 				   email = COALESCE(?3, email),
 				   name = CASE WHEN ?4 THEN ?5 ELSE name END,
 				   metadata = CASE WHEN ?6 THEN ?7 ELSE metadata END,
 				   updated_at = ?8
-				 WHERE tenant_id = ?1 AND id = ?2 AND deleted_at IS NULL
-				 RETURNING ${USER_COLUMNS}`,
-				[
-					tenantId,
-					userId,
-					email,
-					params.name !== undefined ? 1 : 0,
-					params.name ?? null,
-					params.metadata !== undefined ? 1 : 0,
-					params.metadata ? JSON.stringify(params.metadata) : null,
-					this.now(),
-				]
+				 WHERE tenant_id = ?1 AND id = ?2 AND deleted_at IS NULL AND (?9 IS NULL OR email = ?9)
+				 RETURNING ${USER_COLUMNS}`
+			)
+			.bind(
+				tenantId,
+				userId,
+				email,
+				params.name !== undefined ? 1 : 0,
+				params.name ?? null,
+				params.metadata !== undefined ? 1 : 0,
+				params.metadata ? JSON.stringify(params.metadata) : null,
+				now,
+				// Two changes at once: the second starts again from the first one's address
+				moves ? current.email : null
 			);
-			if (!user) throw new UserError('user_deleted', 'Cannot update a deleted user');
-			return user;
+		let row: UserRow | undefined;
+		try {
+			row = moves
+				? (await this.db.batch<UserRow>([change, ...this.moveInvites(tenantId, userId, email!, now)]))[0]!.results[0]
+				: ((await change.first<UserRow>()) ?? undefined);
 		} catch (error) {
 			if (isUniqueViolation(error)) throw new UserError('email_already_exists', `Email '${email}' is already registered`);
 			throw error;
 		}
+		if (!row) {
+			if (moves && (await this.requireLive(tenantId, userId)).email !== current.email) return this.updateUser(tenantId, userId, params);
+			throw new UserError('user_deleted', 'Cannot update a deleted user');
+		}
+		if (moves) {
+			await this.forgetLate(tenantId, userId, current.email);
+			await this.onAddressChanged?.(userId);
+		}
+		return rowToUser(row);
+	}
+
+	/** The old address keeps its records when they are another account's (an old row with the same address in capitals). */
+	private async forgetForMove(tenantId: string, userId: string, from: string, to?: string): Promise<void> {
+		if (!this.legacy) return;
+		const owner = await this.getUserByEmail(tenantId, from);
+		const addresses = [...(owner && owner.id !== userId ? [] : [from]), ...(to ? [to] : [])];
+		await forgetAddresses(this.db, this.legacy, ...addresses);
+	}
+
+	/** A password saved for the old address during the change. The address is changed by now: never an error to the admin. */
+	private async forgetLate(tenantId: string, userId: string, from: string): Promise<void> {
+		if (!this.legacy) return;
+		try {
+			const storage = this.legacy as StorageAdapter;
+			const held = await Promise.all([...new Set([from, normalizeEmail(from)])].map((email) => Storage.get(storage, ['email', email, 'password'])));
+			// Storage tries a delete that fails again (storage/auth-storage.ts)
+			if (held.some(Boolean)) await this.forgetForMove(tenantId, userId, from);
+		} catch (error) {
+			logger.error("A password at an account's earlier address could not be deleted", { userId, error: error instanceof Error ? error.message : String(error) });
+			this.onCleanupFailed?.(error);
+		}
+	}
+
+	/** The account's invites go to its new address, and the links already sent stop working. */
+	private moveInvites(tenantId: string, userId: string, email: string, now: number): D1PreparedStatement[] {
+		const moved = 'EXISTS (SELECT 1 FROM users WHERE tenant_id = ?1 AND id = ?2 AND email = ?3)';
+		return [
+			this.db
+				.prepare(`UPDATE user_invites SET email = ?3, token_hash = NULL, last_sent_at = NULL, updated_at = ?4 WHERE tenant_id = ?1 AND user_id = ?2 AND ${moved}`)
+				.bind(tenantId, userId, email, now),
+			this.db.prepare(`DELETE FROM user_invite_superseded_tokens WHERE user_id = ?2 AND ${moved}`).bind(tenantId, userId, email),
+		];
 	}
 
 	async deleteUser(tenantId: string, userId: string): Promise<void> {

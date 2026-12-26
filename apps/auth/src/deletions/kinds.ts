@@ -37,7 +37,7 @@ import { deleteBirthDate } from '../birth-date/store';
 import { clearTenantCache } from '../services/tenant-cache';
 import { logger } from '../logger';
 import { codesOf } from '../security/password-attempts';
-import { forgetAddresses } from '../security/address-records';
+import { forgetAddresses, forgetSharedAddress } from '../security/address-records';
 import { isLastSuperAdmin, LAST_SUPER_ADMIN } from '../security/role-changes';
 import { enqueue, recordAccountEvent } from '../account-events/record';
 import { withoutAccountEvents } from '../account-events/types';
@@ -155,6 +155,7 @@ const user: KindHandler = {
 			.bind(current.tenant_id, current.email, row.item_id)
 			.first();
 		if (taken) throw new DeletionError(409, 'email_in_use', `Another account now uses ${current.email}; it can't be restored`);
+		await forgetSharedAddress(env.AUTH_DB, authStorage(env), { id: row.item_id, tenantId: current.tenant_id, email: current.email });
 		const event = await recordAccountEvent(env, { type: 'account-enabled', userId: row.item_id }, { now, onlyIf: 'restorable' });
 		return {
 			statements: [

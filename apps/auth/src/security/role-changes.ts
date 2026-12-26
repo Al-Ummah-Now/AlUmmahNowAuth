@@ -4,7 +4,8 @@
  * - a role is given or taken only by someone above it, or by a Super Admin;
  * - deleting, restoring, suspending or unsuspending an account gives or takes all its roles;
  * - any other change to an account needs a role at least as high as the account's;
- * - Admin and Super Admin keep their names, and one lasting Super Admin always stays;
+ * - Admin and Super Admin keep their names, and one lasting Super Admin always stays, at the same email
+ *   address: a mistyped one would lock them out and let its owner in;
  * - Platform Admin (platform/desk.ts) is given and taken on the default tenant only, and its holders'
  *   accounts are changed by platform admins only. Their staff accounts in other tenants (`pa_…`) follow
  *   the role and are changed by nobody; the role itself can't be changed, copied or deleted;
@@ -91,7 +92,9 @@ async function changesOf(request: Request, db: D1Database): Promise<Change[]> {
 			if (method === 'DELETE' && !s[3]) return account(s[2], 'roles', true);
 			if (s[3] === 'suspend') return account(s[2], 'roles', true);
 			if (s[3] === 'unsuspend') return account(s[2], 'roles');
-			return account(s[2], 'other');
+			const email = !s[3] && typeof body.email === 'string' ? body.email.trim().toLowerCase() : null;
+			const row = email === null ? null : await db.prepare('SELECT email FROM users WHERE id = ?').bind(s[2]).first<{ email: string }>();
+			return account(s[2], 'other', email !== null && email !== row?.email.trim().toLowerCase());
 		}
 		case 'roles': {
 			const name = text(body.name);

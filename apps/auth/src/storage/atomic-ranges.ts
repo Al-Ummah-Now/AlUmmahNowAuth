@@ -14,3 +14,5 @@ export const PASSWORD_LOCK_RANGE = ['password_lock::', 'password_lock:;'] as con
 export const SIGN_UP_CODES_RANGE = ['sign_up_codes::', 'sign_up_codes:;'] as const;
 /** When an email's password last changed, for 15 minutes (openauth's password provider). */
 export const PASSWORD_CHANGED_RANGE = ['password:changed::', 'password:changed:;'] as const;
+/** The account that is getting an address, while its records are deleted (services/d1-user-service.ts). */
+export const ADDRESS_CLAIM_RANGE = ['address_claim::', 'address_claim:;'] as const;
