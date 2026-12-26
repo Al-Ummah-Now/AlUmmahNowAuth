@@ -9,6 +9,7 @@ import { authStorage } from '../storage/auth-storage';
 import {
 	CODES_PER_DAY,
 	CODES_PER_NETWORK,
+	CODES_PER_SITE,
 	LATE_CODES_PER_NETWORK,
 	MOST_CODES_PER_DAY,
 	networkOf,
@@ -67,7 +68,7 @@ async function browser(ip: string, lang: 'en' | 'ar' = 'en') {
 	await call(path);
 	return {
 		signUp: (email: string, as?: Env) => call(path, { action: 'register', email, password: PASSWORD, repeat: PASSWORD }, as),
-		resend: () => call(path, { action: 'register' }),
+		resend: (as?: Env) => call(path, { action: 'register' }, as),
 		verify: (code: string) => call(path, { action: 'verify', code }),
 	};
 }
@@ -91,6 +92,21 @@ describe('each browser has its own code', () => {
 		// A code is only right where it was asked for
 		expect((await other.verify(code)).status).not.toBe(302);
 
+		expect((await mine.verify(code)).status).toBe(302);
+	});
+
+	it('a new code cannot be sent: the one before it still works, with the tries it had', async () => {
+		const email = newEmail();
+		const mine = await browser('203.0.113.9');
+		const noSecret = testEnv({ E2E_CODE_SINK_SECRET: { get: async () => { throw new Error('no secret'); } } });
+		await mine.signUp(email);
+		const code = await codeOf(email);
+		const wrong = code === '000000' ? '000001' : '000000';
+		for (let i = 0; i < 3; i++) await mine.verify(wrong);
+		const refused = await mine.resend(noSecret);
+		expect(refused.html).toContain('send the code');
+		const row = await db().prepare("SELECT attempts FROM password_codes WHERE email >= 'sign_up:' || ?1 AND email < 'sign_up:' || ?1 || ';'").bind(email).first<{ attempts: number }>();
+		expect(row?.attempts).toBe(3);
 		expect((await mine.verify(code)).status).toBe(302);
 	});
 
@@ -141,6 +157,22 @@ describe('codes a day', () => {
 		for (let i = 0; i < 40; i++) expect(await sent(email, '198.51.100.1')).toBe(false);
 		expect(await sent(email, '198.51.100.2')).toBe(true);
 		expect(await sent(newEmail(), '198.51.100.1')).toBe(true);
+	});
+
+	it('an IPv6 /48 gets ten in all its networks, and that ends nothing for another one', async () => {
+		const email = newEmail();
+		let got = 0;
+		for (let network = 0; network < 30; network++) if (await sent(email, `2001:db8:1:${network.toString(16)}::1`)) got++;
+		expect(got).toBe(CODES_PER_SITE);
+		expect(await sent(email, '2001:db8:2::1')).toBe(true);
+		expect(await sent(email, '198.51.100.3')).toBe(true);
+		// What was refused is not counted for its network, and one not sent is free again for the /48
+		const other = newEmail();
+		const first = (await takeSignUpCode(db(), other, '2001:db8:1:ff::1'))!;
+		for (let network = 1; network < CODES_PER_SITE; network++) await sent(other, `2001:db8:1:${network}::1`);
+		expect(await sent(other, '2001:db8:1:aa::1')).toBe(false);
+		await first.giveBack();
+		expect(await sent(other, '2001:db8:1:aa::1')).toBe(true);
 	});
 
 	it('after twenty in all, a network still gets two, up to the maximum', async () => {

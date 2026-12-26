@@ -110,8 +110,8 @@ export const PASSWORD_TOGGLE = {
 
 /** Sign-up: no more codes for this address today (security/sign-up-codes.ts). */
 export const TOO_MANY_CODES_TODAY = {
-	en: 'Too many codes were sent to this email today. Try again tomorrow.',
-	ar: 'أُرسلت رموز كثيرة إلى هذا البريد اليوم. حاول مرة أخرى غدًا.',
+	en: 'Too many codes were sent to this email today. Try again tomorrow, or from another network.',
+	ar: 'أُرسلت رموز كثيرة إلى هذا البريد اليوم. حاول مرة أخرى غدًا، أو من شبكة أخرى.',
 } as const;
 
 export function sendCodeRateLimitMessage(locale: keyof typeof PASSWORD_COPY, retryAfterSeconds: number): string {

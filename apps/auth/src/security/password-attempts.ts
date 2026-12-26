@@ -48,21 +48,38 @@ async function codeHash(key: string, code: string): Promise<string> {
 	return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** Stores the code just sent to `email`; replaces any earlier code for the same purpose (and its attempt count). */
-export async function recordCode(db: D1Database, purpose: CodePurpose, email: string, code: string, now = nowSeconds()): Promise<void> {
+/**
+ * Stores the code about to be sent to `email`; replaces any earlier code for the same purpose (and its
+ * attempt count). `putBack` when it was not sent: the earlier code counts again, with the tries it had
+ * and those made since, unless a newer one is there by now.
+ */
+export async function recordCode(db: D1Database, purpose: CodePurpose, email: string, code: string, now = nowSeconds()): Promise<{ putBack(): Promise<void> }> {
 	const key = codeKey(purpose, email);
-	await db
-		.prepare(
-			`INSERT INTO password_codes (email, code_hash, expires_at, attempts, window_start, window_attempts, created_at)
-			 VALUES (?1, ?2, ?3, 0, 0, 0, ?4)
-			 ON CONFLICT(email) DO UPDATE SET
-			   code_hash = excluded.code_hash,
-			   expires_at = excluded.expires_at,
-			   attempts = 0,
-			   created_at = excluded.created_at`
-		)
-		.bind(key, await codeHash(key, code), now + CODE_TTL_SECONDS, now)
-		.run();
+	const hash = await codeHash(key, code);
+	const [earlier] = await db.batch<{ code_hash: string; expires_at: number; attempts: number; created_at: number }>([
+		db.prepare('SELECT code_hash, expires_at, attempts, created_at FROM password_codes WHERE email = ?1').bind(key),
+		db
+			.prepare(
+				`INSERT INTO password_codes (email, code_hash, expires_at, attempts, window_start, window_attempts, created_at)
+				 VALUES (?1, ?2, ?3, 0, 0, 0, ?4)
+				 ON CONFLICT(email) DO UPDATE SET
+				   code_hash = excluded.code_hash,
+				   expires_at = excluded.expires_at,
+				   attempts = 0,
+				   created_at = excluded.created_at`
+			)
+			.bind(key, hash, now + CODE_TTL_SECONDS, now),
+	]);
+	return {
+		async putBack() {
+			const row = earlier?.results[0];
+			if (!row) return;
+			await db
+				.prepare('UPDATE password_codes SET code_hash = ?3, expires_at = ?4, attempts = attempts + ?5, created_at = ?6 WHERE email = ?1 AND code_hash = ?2')
+				.bind(key, hash, row.code_hash, row.expires_at, row.attempts, row.created_at)
+				.run();
+		},
+	};
 }
 
 /**
