@@ -81,7 +81,7 @@ async function withAccount() {
 }
 const withoutAccount = async () => newEmail('b');
 
-async function open(lang: 'en' | 'ar' = 'en') {
+async function open(lang: 'en' | 'ar' = 'en', page: 'change' | 'register' = 'change') {
 	const jar = new Map<string, string>();
 	const call = async (path: string, init: RequestInit = {}, e = testEnv()) => {
 		const headers = new Headers(init.headers);
@@ -96,7 +96,7 @@ async function open(lang: 'en' | 'ar' = 'en') {
 		return res;
 	};
 	const start = await call(`/authorize?client_id=${PROFILE.id}&redirect_uri=${encodeURIComponent(PROFILE.redirect)}&response_type=code&provider=password`);
-	const path = `/password/change${new URL(start.headers.get('location')!, ORIGIN).search}${lang === 'ar' ? '&lang=ar' : ''}`;
+	const path = `/password/${page}${new URL(start.headers.get('location')!, ORIGIN).search}${lang === 'ar' ? '&lang=ar' : ''}`;
 	await (await call(path)).text();
 	return (fields: Record<string, string>, e?: Env) =>
 		call(path, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(fields).toString() }, e);
@@ -208,6 +208,31 @@ describe('every address gets the same answers', () => {
 		slow.resolve(accepted());
 	});
 });
+
+it.each([['with', withAccount], ['without', withoutAccount]] as const)('the code\'s row is written before anything about the address is read (%s an account)', async (_name, address) => {
+	const email = await address();
+	const asked: string[] = [];
+	await (await open())({ action: 'code', email }, testEnv({ AUTH_DB: watchSql((sql) => void (/password_codes|FROM users/.test(sql) && asked.push(sql.trim().slice(0, 26)))) }));
+	await settle();
+	expect(asked[0]).toBe('INSERT INTO password_codes');
+	expect(asked.length).toBeGreaterThan(1);
+});
+
+it('Forgot password for an address in the middle of signing up leaves that code working', async () => {
+	const email = await withoutAccount();
+	const signUp = await open('en', 'register');
+	await signUp({ action: 'register', email, password: 'Sign-up-pass-1', repeat: 'Sign-up-pass-1' });
+	const { code } = sent.find((s) => s.to === email)!;
+	for (let round = 0; round < 4; round++) {
+		const reset = await open();
+		await reset({ action: 'code', email });
+		await settle();
+		for (let i = 0; i < MAX_CODE_ATTEMPTS; i++) await reset({ action: 'verify', code: code === '000000' ? '000001' : '000000' });
+	}
+	const done = await signUp({ action: 'verify', code });
+	expect(await done.text()).not.toContain('name="code"');
+	expect(await Storage.get(CloudflarePatchedStorage({ namespace: env.AUTH_STORAGE }), ['email', email, 'password'])).toBeDefined();
+}, 60_000);
 
 describe('a code that could not be sent', () => {
 	it.each(['an outage', 'a refused key'] as const)('%s is one item on the Errors page, without the address', async (name) => {

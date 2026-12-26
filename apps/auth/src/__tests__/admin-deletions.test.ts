@@ -8,6 +8,7 @@ import { env } from 'cloudflare:test';
 import { Hono } from 'hono';
 import { Storage } from '@al-ummah-now/openauth/storage/storage';
 import { setupDatabase } from '../test-setup';
+import { recordCode } from '../security/password-attempts';
 import { authStorage } from '../storage/auth-storage';
 import { LEGACY_USER_KEYS } from '../services/d1-user-service';
 import { DeletionError, listDeleted, requestPurge, restore, softDelete } from '../deletions/service';
@@ -192,7 +193,7 @@ describe('cleanup', () => {
 			)
 			.run();
 		await db().prepare(`INSERT INTO password_login_attempts (email, window_start, failures) VALUES ('del-u4@example.com', 1, 1)`).run();
-		await db().prepare(`INSERT INTO password_codes (email, code_hash, expires_at, attempts, window_start, window_attempts, created_at) VALUES ('del-u4@example.com', 'h', 1, 0, 1, 0, 1)`).run();
+		for (const purpose of ['sign_up', 'reset', 'passkey'] as const) await recordCode(db(), purpose, 'del-u4@example.com', '123456');
 		await Storage.set(storage, LEGACY_USER_KEYS.user('default', 'del-u4'), { id: 'del-u4' });
 		await Storage.set(storage, LEGACY_USER_KEYS.email('default', 'del-u4@example.com'), { userId: 'del-u4' });
 
@@ -216,7 +217,7 @@ describe('cleanup', () => {
 		// Nothing keyed by the email is left: the subject record, sign-in attempts, codes
 		expect(await Storage.get(storage, ['email', 'del-u4@example.com', 'subject'])).toBeUndefined();
 		expect(await db().prepare(`SELECT 1 FROM password_login_attempts WHERE email = 'del-u4@example.com'`).first()).toBeNull();
-		expect(await db().prepare(`SELECT 1 FROM password_codes WHERE email = 'del-u4@example.com'`).first()).toBeNull();
+		expect(await db().prepare(`SELECT 1 FROM password_codes WHERE email LIKE '%del-u4@example.com'`).first()).toBeNull();
 		expect(await db().prepare(`SELECT 1 FROM user_invites WHERE user_id = 'del-u4'`).first()).toBeNull();
 		// The revocation that outlives the account names the user by id only, never the email
 		const revocations = (await db().prepare(`SELECT * FROM user_revocations WHERE user_id = 'del-u4'`).all()).results;

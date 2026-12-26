@@ -299,17 +299,17 @@ describe('createSendCodeHandler: code attempt record (AU-2)', () => {
 		const sendCode = makeHandler('/password/register', makeUserService());
 		await sendCode('record-me@example.com', '424242');
 		expect(sendEmailMock.mock.calls[0][0].text).toContain('15');
-		expect(await checkCode(env.AUTH_DB, 'record-me@example.com', '111111')).toBe('wrong');
-		expect(await checkCode(env.AUTH_DB, 'record-me@example.com', '424242')).toBe('ok');
-		expect(await checkCode(env.AUTH_DB, 'record-me@example.com', '424242')).toBe('locked');
+		expect(await checkCode(env.AUTH_DB, 'sign_up', 'record-me@example.com', '111111')).toBe('wrong');
+		expect(await checkCode(env.AUTH_DB, 'sign_up', 'record-me@example.com', '424242')).toBe('ok');
+		expect(await checkCode(env.AUTH_DB, 'sign_up', 'record-me@example.com', '424242')).toBe('locked');
 	});
 
 	it('without an account on password change, no code is right and the tries are counted', async () => {
 		const { checkCode, MAX_CODE_ATTEMPTS } = await import('../security/password-attempts');
 		const sendCode = makeHandler('/password/change', makeUserService(), MemoryStorage());
 		await sendCode('nobody-here@example.com', '424242');
-		for (let i = 0; i < MAX_CODE_ATTEMPTS; i++) expect(await checkCode(env.AUTH_DB, 'nobody-here@example.com', '424242')).toBe('wrong');
-		expect(await checkCode(env.AUTH_DB, 'nobody-here@example.com', '424242')).toBe('locked');
+		for (let i = 0; i < MAX_CODE_ATTEMPTS; i++) expect(await checkCode(env.AUTH_DB, 'reset', 'nobody-here@example.com', '424242')).toBe('wrong');
+		expect(await checkCode(env.AUTH_DB, 'reset', 'nobody-here@example.com', '424242')).toBe('locked');
 	});
 });
 

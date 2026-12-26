@@ -36,6 +36,7 @@ import { invalidateThemeSettings } from '../themes/runtime';
 import { deleteBirthDate } from '../birth-date/store';
 import { clearTenantCache } from '../services/tenant-cache';
 import { logger } from '../logger';
+import { CODE_KEY_PREFIXES } from '../security/password-attempts';
 import { isLastSuperAdmin, LAST_SUPER_ADMIN } from '../security/role-changes';
 import { enqueue, recordAccountEvent } from '../account-events/record';
 import { withoutAccountEvents } from '../account-events/types';
@@ -284,7 +285,7 @@ const user: KindHandler = {
 			);
 		}
 		if (email && !(await db.prepare('SELECT 1 FROM users WHERE lower(email) = ? AND id != ?').bind(email, userId).first())) {
-			statements.push(db.prepare('DELETE FROM password_codes WHERE email = ?').bind(email));
+			statements.push(db.prepare(`DELETE FROM password_codes WHERE email IN (${CODE_KEY_PREFIXES.map((prefix) => `'${prefix}' || ?1`).join(', ')})`).bind(email));
 			statements.push(db.prepare('DELETE FROM password_login_attempts WHERE email = ?').bind(email));
 		}
 		// Passkeys, the after-sign-in card's snooze and setup links (AUTH-PASSKEYS), by user id
@@ -478,7 +479,7 @@ const tenant: KindHandler = {
 		const prepare = (sql: string) => db.prepare(sql).bind(row.item_id, row.deleted_at);
 		const users = 'SELECT id FROM users WHERE tenant_id = ?1';
 		const clients = 'SELECT id FROM oauth_clients WHERE tenant_id = ?1';
-		const exclusiveEmails = `SELECT lower(u.email) FROM users u WHERE u.tenant_id = ?1
+		const exclusiveEmails = `SELECT lower(u.email) AS email FROM users u WHERE u.tenant_id = ?1
 			AND NOT EXISTS (SELECT 1 FROM users other WHERE lower(other.email) = lower(u.email) AND other.tenant_id != ?1)`;
 		// Remove dependencies while the tenant's user and client IDs still exist.
 		// Delivery events can be shared with other clients. The event janitor owns their retention.
@@ -495,8 +496,9 @@ const tenant: KindHandler = {
 				AND json_extract(value, '$.properties.id') IN (${users}) AND ${eligible}`),
 			prepare(`DELETE FROM openauth_atomic WHERE key >= '${DEVICE_RANGE[0]}' AND key < '${DEVICE_RANGE[1]}'
 				AND json_extract(value, '$.grant.properties.id') IN (${users}) AND ${eligible}`),
-			...['password_codes', 'password_login_attempts'].map((table) =>
-				prepare(`DELETE FROM ${table} WHERE email IN (${exclusiveEmails}) AND ${eligible}`)),
+			...CODE_KEY_PREFIXES.map((prefix) =>
+				prepare(`DELETE FROM password_codes WHERE email IN (SELECT '${prefix}' || email FROM (${exclusiveEmails})) AND ${eligible}`)),
+			prepare(`DELETE FROM password_login_attempts WHERE email IN (${exclusiveEmails}) AND ${eligible}`),
 			...['auth_theme_client_defaults', 'account_event_deliveries', 'account_sessions', 'authorization_codes', 'refresh_tokens'].map((table) =>
 				prepare(`DELETE FROM ${table} WHERE client_id IN (${clients}) AND ${eligible}`)),
 			// Some tenant-scoped records can outlive their associated users and clients.
