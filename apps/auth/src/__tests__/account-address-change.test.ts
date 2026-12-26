@@ -8,6 +8,7 @@ import worker from '../index';
 import { sqlStatements } from '../test-setup';
 import { authStorage } from '../storage/auth-storage';
 import { atomicKey } from '../storage/d1-atomic';
+import { revokeUser } from '../revocation/revocation-list';
 import { D1UserService } from '../services/d1-user-service';
 import { InviteService } from '../invites/service';
 import { INVITE_CLIENT_SCOPE } from '../../../../packages/auth-contract/client-scopes';
@@ -358,9 +359,14 @@ describe('an account gets another address', () => {
 		const refused = await move(ADMIN, mail('also-mistyped'));
 		expect([refused.status, await refused.json()]).toMatchObject([409, { error: 'last_super_admin' }]);
 		expect(await emailOf(ADMIN)).toBe(before);
+		// Signed out by an admin meanwhile: still nobody has signed in there
+		await revokeUser({ db }, SARA, 'admin_force_logout');
+		expect((await move(ADMIN, mail('also-mistyped'))).status).toBe(409);
 		// Their own second change corrects the first
 		expect((await move(SARA, mail('correct'))).status).toBe(200);
 		await signsIn(SARA);
+		// They have signed in: a later sign-out no longer counts
+		await revokeUser({ db }, SARA, 'admin_force_logout');
 		expect((await move(ADMIN, mail('moved'))).status).toBe(200);
 	});
 
