@@ -166,7 +166,7 @@ async function guardRequest(
 	const guard: PasswordGuard = {
 		request,
 		checkCode: async (email, code) => {
-			const result = await checkCode(env.AUTH_DB, email, code);
+			const result = await checkCode(env.AUTH_DB, routedPath(url.pathname) === '/password/register' ? 'sign_up' : 'reset', email, code);
 			if (result === 'locked') copy.error_invalid_code = COPY.codeLocked[lang];
 			return result === 'ok';
 		},

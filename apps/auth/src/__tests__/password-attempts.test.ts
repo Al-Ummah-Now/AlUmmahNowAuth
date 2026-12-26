@@ -9,6 +9,7 @@ import '../test-setup';
 import {
 	checkCode,
 	recordCode,
+	reserveCode,
 	reserveLoginAttempt,
 	releaseLoginAttempt,
 	purgeExpiredAttempts,
@@ -30,63 +31,103 @@ beforeEach(async () => {
 
 describe('email codes', () => {
 	it('accepts the right code once (single use)', async () => {
-		await recordCode(db(), 'a@example.com', RIGHT);
-		expect(await checkCode(db(), 'a@example.com', RIGHT)).toBe('ok');
-		expect(await checkCode(db(), 'a@example.com', RIGHT)).toBe('locked');
+		await recordCode(db(), 'sign_up', 'a@example.com', RIGHT);
+		expect(await checkCode(db(), 'sign_up', 'a@example.com', RIGHT)).toBe('ok');
+		expect(await checkCode(db(), 'sign_up', 'a@example.com', RIGHT)).toBe('locked');
 	});
 
 	it('is case-insensitive on the email', async () => {
-		await recordCode(db(), 'Mixed@Example.com', RIGHT);
-		expect(await checkCode(db(), 'mixed@example.com', RIGHT)).toBe('ok');
+		await recordCode(db(), 'sign_up', 'Mixed@Example.com', RIGHT);
+		expect(await checkCode(db(), 'sign_up', 'mixed@example.com', RIGHT)).toBe('ok');
 	});
 
 	it(`locks after ${MAX_CODE_ATTEMPTS} wrong guesses, even for the right code`, async () => {
-		await recordCode(db(), 'b@example.com', RIGHT);
-		for (let i = 0; i < MAX_CODE_ATTEMPTS; i++) expect(await checkCode(db(), 'b@example.com', WRONG)).toBe('wrong');
-		expect(await checkCode(db(), 'b@example.com', RIGHT)).toBe('locked');
+		await recordCode(db(), 'sign_up', 'b@example.com', RIGHT);
+		for (let i = 0; i < MAX_CODE_ATTEMPTS; i++) expect(await checkCode(db(), 'sign_up', 'b@example.com', WRONG)).toBe('wrong');
+		expect(await checkCode(db(), 'sign_up', 'b@example.com', RIGHT)).toBe('locked');
 	});
 
 	it('expires after 15 minutes', async () => {
 		const t = 1_800_000_000;
-		await recordCode(db(), 'c@example.com', RIGHT, t);
+		await recordCode(db(), 'sign_up', 'c@example.com', RIGHT, t);
 		expect(CODE_TTL_SECONDS).toBe(900);
-		expect(await checkCode(db(), 'c@example.com', RIGHT, t + CODE_TTL_SECONDS)).toBe('locked');
+		expect(await checkCode(db(), 'sign_up', 'c@example.com', RIGHT, t + CODE_TTL_SECONDS)).toBe('locked');
 	});
 
 	it('rejects a code that was never sent, without telling unknown emails apart', async () => {
 		// 'wrong' (not 'locked'): an unknown account answers like a known one with a wrong guess
-		expect(await checkCode(db(), 'never@example.com', RIGHT)).toBe('wrong');
+		expect(await checkCode(db(), 'sign_up', 'never@example.com', RIGHT)).toBe('wrong');
 	});
 
 	it('a new code resets the per-code attempts but not the hourly cap', async () => {
 		const t = 1_800_000_000;
 		let guesses = 0;
 		for (let round = 0; round < 10; round++) {
-			await recordCode(db(), 'd@example.com', RIGHT, t + round);
+			await recordCode(db(), 'sign_up', 'd@example.com', RIGHT, t + round);
 			for (let i = 0; i < MAX_CODE_ATTEMPTS; i++) {
-				if ((await checkCode(db(), 'd@example.com', WRONG, t + round)) !== 'locked') guesses++;
+				if ((await checkCode(db(), 'sign_up', 'd@example.com', WRONG, t + round)) !== 'locked') guesses++;
 			}
 		}
 		expect(guesses).toBe(MAX_CODE_ATTEMPTS_PER_HOUR);
 		// An hour later the cap is open again
-		await recordCode(db(), 'd@example.com', RIGHT, t + 3601);
-		expect(await checkCode(db(), 'd@example.com', RIGHT, t + 3601)).toBe('ok');
+		await recordCode(db(), 'sign_up', 'd@example.com', RIGHT, t + 3601);
+		expect(await checkCode(db(), 'sign_up', 'd@example.com', RIGHT, t + 3601)).toBe('ok');
 	});
 
 	it(`500 parallel wrong guesses: exactly ${MAX_CODE_ATTEMPTS} are counted, the rest locked, and the code dies`, async () => {
-		await recordCode(db(), 'e@example.com', RIGHT);
-		const results = await Promise.all(Array.from({ length: 500 }, () => checkCode(db(), 'e@example.com', WRONG)));
+		await recordCode(db(), 'sign_up', 'e@example.com', RIGHT);
+		const results = await Promise.all(Array.from({ length: 500 }, () => checkCode(db(), 'sign_up', 'e@example.com', WRONG)));
 		expect(results.filter((r) => r === 'wrong').length).toBe(MAX_CODE_ATTEMPTS);
 		expect(results.filter((r) => r === 'locked').length).toBe(500 - MAX_CODE_ATTEMPTS);
-		expect(await checkCode(db(), 'e@example.com', RIGHT)).toBe('locked');
+		expect(await checkCode(db(), 'sign_up', 'e@example.com', RIGHT)).toBe('locked');
 	});
 
 	it('500 parallel guesses that include the right code many times: at most one ok, at most 5 checked', async () => {
-		await recordCode(db(), 'f@example.com', RIGHT);
+		await recordCode(db(), 'sign_up', 'f@example.com', RIGHT);
 		const guesses = Array.from({ length: 500 }, (_, i) => (i % 7 === 0 ? RIGHT : WRONG));
-		const results = await Promise.all(guesses.map((g) => checkCode(db(), 'f@example.com', g)));
+		const results = await Promise.all(guesses.map((g) => checkCode(db(), 'sign_up', 'f@example.com', g)));
 		expect(results.filter((r) => r === 'ok').length).toBeLessThanOrEqual(1);
 		expect(results.filter((r) => r !== 'locked').length).toBeLessThanOrEqual(MAX_CODE_ATTEMPTS);
+	});
+});
+
+describe('codes for different purposes', () => {
+	const purposes = ['sign_up', 'reset', 'passkey'] as const;
+
+	it.each(purposes)('asking for one and using up its tries leaves the others alone (%s)', async (busy) => {
+		const others = purposes.filter((p) => p !== busy);
+		for (const p of others) await recordCode(db(), p, 'p@example.com', RIGHT);
+		for (let round = 0; round < 4; round++) {
+			await recordCode(db(), busy, 'p@example.com', '777777');
+			await Promise.all(Array.from({ length: MAX_CODE_ATTEMPTS }, () => checkCode(db(), busy, 'p@example.com', WRONG)));
+		}
+		expect(await checkCode(db(), busy, 'p@example.com', '777777')).toBe('locked');
+		for (const p of others) expect(await checkCode(db(), p, 'p@example.com', RIGHT)).toBe('ok');
+	});
+
+	it('a code is only right for its own purpose', async () => {
+		await recordCode(db(), 'sign_up', 'q@example.com', RIGHT);
+		await recordCode(db(), 'reset', 'q@example.com', '777777');
+		expect(await checkCode(db(), 'reset', 'q@example.com', RIGHT)).toBe('wrong');
+		expect(await checkCode(db(), 'sign_up', 'q@example.com', RIGHT)).toBe('ok');
+	});
+});
+
+describe('reserveCode', () => {
+	it('counts tries before the code is there, and keeps them', async () => {
+		const row = await reserveCode(db(), 'reset', 'r@example.com');
+		for (let i = 1; i < MAX_CODE_ATTEMPTS; i++) expect(await checkCode(db(), 'reset', 'r@example.com', WRONG)).toBe('wrong');
+		expect(await row.fill(RIGHT)).toBe(true);
+		expect(await checkCode(db(), 'reset', 'r@example.com', WRONG)).toBe('wrong');
+		expect(await checkCode(db(), 'reset', 'r@example.com', RIGHT)).toBe('locked');
+	});
+
+	it('the newest request keeps the row', async () => {
+		const first = await reserveCode(db(), 'reset', 's@example.com');
+		const second = await reserveCode(db(), 'reset', 's@example.com');
+		expect(await first.fill('111111')).toBe(false);
+		expect(await second.fill(RIGHT)).toBe(true);
+		expect(await checkCode(db(), 'reset', 's@example.com', RIGHT)).toBe('ok');
 	});
 });
 
@@ -121,9 +162,9 @@ describe('password sign-in slots', () => {
 describe('purge', () => {
 	it('drops rows that no longer limit anything and keeps live ones', async () => {
 		const t = 1_800_000_000;
-		await recordCode(db(), 'old@example.com', RIGHT, t - 7200);
-		await checkCode(db(), 'old@example.com', WRONG, t - 7200);
-		await recordCode(db(), 'live@example.com', RIGHT, t);
+		await recordCode(db(), 'sign_up', 'old@example.com', RIGHT, t - 7200);
+		await checkCode(db(), 'sign_up', 'old@example.com', WRONG, t - 7200);
+		await recordCode(db(), 'sign_up', 'live@example.com', RIGHT, t);
 		await reserveLoginAttempt(db(), 'old@example.com', t - 3600);
 		await reserveLoginAttempt(db(), 'live@example.com', t);
 		await purgeExpiredAttempts(db(), t);

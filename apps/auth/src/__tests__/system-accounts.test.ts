@@ -253,7 +253,7 @@ describe('email codes: no code for a system account (sign-in code, password rese
 			await E.AUTH_DB.prepare('DELETE FROM password_codes').run();
 			const result = await sendCode(path)(SYSTEM_EMAIL, '123456');
 			expect(result).toBeUndefined();
-			expect(await checkCode(E.AUTH_DB, SYSTEM_EMAIL, '123456')).toBe('wrong');
+			for (const purpose of ['sign_up', 'reset'] as const) expect(await checkCode(E.AUTH_DB, purpose, SYSTEM_EMAIL, '123456')).toBe('wrong');
 			// The only request out is the Errors page item, never Resend
 			expect(fetchSpy.mock.calls.every((c) => String(c[0]) === INGEST)).toBe(true);
 			expect(flaggedItems().map((i) => i.key)).toEqual([`auth-system-account:sign_in:${SYSTEM_USER_ID}`]);

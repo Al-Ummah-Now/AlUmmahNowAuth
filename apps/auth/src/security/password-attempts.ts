@@ -8,7 +8,8 @@
  * (`... WHERE attempts < N RETURNING`), so no number of concurrent requests can
  * get more than N attempts through.
  *
- * - Codes: `recordCode` stores the hash of the code `sendCode` just sent; the
+ * - Codes: each purpose (CodePurpose) has its own row per email, so asking for one kind of code or
+ *   guessing it changes nothing for another. `recordCode` stores the hash of the code `sendCode` just sent; the
  *   provider's `checkCode` hook calls `checkCode` for every submitted code. A
  *   code allows MAX_CODE_ATTEMPTS guesses, expires after CODE_TTL_SECONDS and is
  *   single-use. All guesses for one email are also capped per hour across
@@ -29,13 +30,21 @@ export const LOGIN_WINDOW_SECONDS = 15 * 60;
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
-async function codeHash(email: string, code: string): Promise<string> {
-	const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${email.toLowerCase()}\n${code}`));
+/** What a code is for: sign-up (also "Add a password"), Forgot password, or adding a passkey. */
+export type CodePurpose = 'sign_up' | 'reset' | 'passkey';
+/** Before the email in the row's key; no email address has a colon. Sign-up rows have the plain email. */
+const PURPOSE_PREFIX: Record<CodePurpose, string> = { sign_up: '', reset: 'reset:', passkey: 'passkey:' };
+const codeKey = (purpose: CodePurpose, email: string) => PURPOSE_PREFIX[purpose] + email.toLowerCase();
+export const CODE_KEY_PREFIXES = Object.values(PURPOSE_PREFIX);
+
+async function codeHash(key: string, code: string): Promise<string> {
+	const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${key}\n${code}`));
 	return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** Stores the code just sent to `email`; replaces any earlier code (and its attempt count). */
-export async function recordCode(db: D1Database, email: string, code: string, now = nowSeconds()): Promise<void> {
+/** Stores the code just sent to `email`; replaces any earlier code for the same purpose (and its attempt count). */
+export async function recordCode(db: D1Database, purpose: CodePurpose, email: string, code: string, now = nowSeconds()): Promise<void> {
+	const key = codeKey(purpose, email);
 	await db
 		.prepare(
 			`INSERT INTO password_codes (email, code_hash, expires_at, attempts, window_start, window_attempts, created_at)
@@ -46,16 +55,28 @@ export async function recordCode(db: D1Database, email: string, code: string, no
 			   attempts = 0,
 			   created_at = excluded.created_at`
 		)
-		.bind(email.toLowerCase(), await codeHash(email, code), now + CODE_TTL_SECONDS, now)
+		.bind(key, await codeHash(key, code), now + CODE_TTL_SECONDS, now)
 		.run();
 }
 
 /**
- * A reset code asked for an address that gets none: its row is like any other, so the tries are
- * counted and answered the same way, but no code matches it.
+ * The row of a code that may be sent: like any other, so the tries are counted and answered the same
+ * way, but no code matches it until `fill`. That is false when a newer request took the row over; its
+ * code is the one to send.
  */
-export async function recordUnsentCode(db: D1Database, email: string, now = nowSeconds()): Promise<void> {
-	await recordCode(db, email, crypto.randomUUID(), now);
+export async function reserveCode(db: D1Database, purpose: CodePurpose, email: string, now = nowSeconds()): Promise<{ fill(code: string): Promise<boolean> }> {
+	const key = codeKey(purpose, email);
+	const nobody = crypto.randomUUID();
+	await recordCode(db, purpose, email, nobody, now);
+	return {
+		async fill(code) {
+			const row = await db
+				.prepare(`UPDATE password_codes SET code_hash = ?3 WHERE email = ?1 AND code_hash = ?2 RETURNING email`)
+				.bind(key, await codeHash(key, nobody), await codeHash(key, code))
+				.first();
+			return row !== null;
+		},
+	};
 }
 
 export type CodeCheck = 'ok' | 'wrong' | 'locked';
@@ -65,8 +86,8 @@ export type CodeCheck = 'ok' | 'wrong' | 'locked';
  * 'locked': a code was sent but has no attempt left, expired or was used; the
  * user has to request a new code. An address no code was asked for reads 'wrong'.
  */
-export async function checkCode(db: D1Database, email: string, code: string, now = nowSeconds()): Promise<CodeCheck> {
-	const key = email.toLowerCase();
+export async function checkCode(db: D1Database, purpose: CodePurpose, email: string, code: string, now = nowSeconds()): Promise<CodeCheck> {
+	const key = codeKey(purpose, email);
 	const windowExpired = now - CODE_WINDOW_SECONDS;
 	const row = await db
 		.prepare(
@@ -86,7 +107,7 @@ export async function checkCode(db: D1Database, email: string, code: string, now
 		const exists = await db.prepare(`SELECT 1 AS x FROM password_codes WHERE email = ?1`).bind(key).first();
 		return exists ? 'locked' : 'wrong';
 	}
-	const hash = await codeHash(email, code);
+	const hash = await codeHash(key, code);
 	if (!timingSafeEqualHex(hash, row.code_hash)) return 'wrong';
 	// Single use: only the request that flips it gets 'ok'
 	const used = await db

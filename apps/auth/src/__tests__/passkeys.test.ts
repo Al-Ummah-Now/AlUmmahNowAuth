@@ -369,7 +369,7 @@ describe('passkeys (worker)', () => {
 
 		// The code (development: logged, not emailed): set a known one the way the route does
 		const { recordCode } = await import('../security/password-attempts');
-		await recordCode(E.AUTH_DB, email, '424242');
+		await recordCode(E.AUTH_DB, 'passkey', email, '424242');
 		expect((await browser.addPasskey(a, { code: '424242' })).ok).toBe(true);
 
 		const auth = { authorization: `Bearer ${access_token}` };

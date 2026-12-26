@@ -127,7 +127,7 @@ describe('forgot password: email code brute force', () => {
 			)
 		);
 		expect(pages.filter((html) => html.includes('name="repeat"')).length).toBe(0);
-		const row = await env.AUTH_DB.prepare('SELECT attempts FROM password_codes WHERE email = ?').bind(email).first<{ attempts: number }>();
+		const row = await env.AUTH_DB.prepare('SELECT attempts FROM password_codes WHERE email = ?').bind(`reset:${email}`).first<{ attempts: number }>();
 		expect(row?.attempts).toBe(MAX_CODE_ATTEMPTS);
 
 		const right = await call(e, `/password/change${query}`, new Map(jar), form({ action: 'verify', code }));

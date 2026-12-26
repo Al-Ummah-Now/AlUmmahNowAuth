@@ -302,7 +302,7 @@ async function handleRegisterOptions(rctx: PasskeyRouteContext): Promise<Respons
 		// Typed with Eastern Arabic (Hindi) numerals ٠–٩: the same code in Arabic numerals 0–9
 		const code = typeof body.code === 'string' ? toAsciiDigits(body.code.trim()) : '';
 		if (!/^\d{6}$/.test(code)) return json({ error: 'wrong_code' }, 403);
-		const check = await checkCode(env.AUTH_DB, g.email, code);
+		const check = await checkCode(env.AUTH_DB, 'passkey', g.email, code);
 		if (check !== 'ok') return json({ error: check === 'locked' ? 'locked_code' : 'wrong_code' }, 403);
 	}
 	const existing = await listForUser(env.AUTH_DB, account!.userId);
@@ -371,7 +371,7 @@ async function handleEmailCode(rctx: PasskeyRouteContext): Promise<Response> {
 	if (!rctx.emailAvailable) return notFound();
 	if (!g.needsCode) return json({ sent: false, error: 'code_failed' }, 400);
 	const code = generateUnbiasedCode(6);
-	await recordCode(env.AUTH_DB, g.email, code);
+	await recordCode(env.AUTH_DB, 'passkey', g.email, code);
 	const sent = await sendPasskeyEmail(env, g.email, { kind: 'code', code }, pageLocale(new URL(request.url)));
 	return sent ? json({ sent: true }) : json({ sent: false, error: 'code_failed' }, 502);
 }

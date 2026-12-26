@@ -12,7 +12,7 @@ import { getAuditEmitter } from '../audit-emitter';
 import { createLoginSuccessEvent, createLoginFailedEvent } from '../audit-events';
 import { trackEvent } from '../utils/analytics';
 import { sinkDecision, sinkKey, storeSinkCode, markRunUser, type RunUsersEnv } from '../utils/e2e-sink';
-import { CODE_TTL_SECONDS, recordCode, recordUnsentCode } from '../security/password-attempts';
+import { CODE_TTL_SECONDS, recordCode, reserveCode } from '../security/password-attempts';
 import type { RBACServiceImpl } from '@al-ummah-now/openauth/rbac/index';
 import { Storage, type StorageAdapter } from '@al-ummah-now/openauth/storage/storage';
 import type { PasswordSendCodeError } from '@al-ummah-now/openauth/provider/password';
@@ -592,10 +592,12 @@ export function createSendCodeHandler(
 		return;
 
 		async function deliver(): Promise<void | PasswordSendCodeError> {
+			// A reset code's row is there before anything is looked up, whatever the address
+			const reserved = isRegistration ? null : await reserveCode(env.AUTH_DB, 'reset', email);
 			const d1User = await d1Account(email);
 			// A system account never gets a code: no sign-in, registration or password reset
-			// with it. Silent like an unknown email (no code is recorded, so none can be
-			// checked); audited and flagged on the admin Errors page.
+			// with it. Silent like an unknown email (no code
+			// matches its row); audited and flagged on the admin Errors page.
 			if (d1User && isSystemUser(d1User)) {
 				flagSystemAccountAttempt(env as unknown as SystemAccountEnv, ctx, {
 					userId: d1User.id,
@@ -604,7 +606,6 @@ export function createSendCodeHandler(
 					request,
 					requestId,
 				});
-				if (!isRegistration) await recordUnsentCode(env.AUTH_DB, email);
 				return;
 			}
 			// Registration: the account doesn't exist yet, so skip the existence check
@@ -614,14 +615,17 @@ export function createSendCodeHandler(
 					logger.warn('Password reset code requested for unknown email; not sending', {
 						pathname: url.pathname,
 					});
-					await recordUnsentCode(env.AUTH_DB, email);
 					return;
 				}
 			}
 
 			// The code's attempt counter and expiry (AU-2); the provider's checkCode
 			// hook rejects any code without a live row here
-			await recordCode(env.AUTH_DB, email, code);
+			if (!reserved) await recordCode(env.AUTH_DB, 'sign_up', email, code);
+			else if (!(await reserved.fill(code))) {
+				logger.info('A newer reset code was asked for; not sending this one');
+				return;
+			}
 
 			// Track login attempt in analytics
 			trackEvent(env, {
