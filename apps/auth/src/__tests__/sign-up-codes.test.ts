@@ -148,6 +148,25 @@ describe('the password of an account that signs up', () => {
 		expect((await mine.verify(code)).status).not.toBe(302);
 		expect(await passwordAt(email)).toBeUndefined();
 	});
+
+	it('an admin makes it while another code is being sent, and that fails: the earlier code stays ended', async () => {
+		const email = `real-${crypto.randomUUID().slice(0, 8)}@mail.alummahnow.net`;
+		const real = globalThis.fetch;
+		let sends = 0;
+		vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+			if (new URL(new Request(input as RequestInfo).url).hostname !== 'api.resend.com') return real(input as RequestInfo, init as RequestInit);
+			if (++sends === 1) return Response.json({ id: 'sent' });
+			await new D1UserService({ db: db(), adapter: {} as never, legacy: authStorage(testEnv()) }).createUser('default', { email });
+			return Response.json({ statusCode: 403, name: 'invalid_api_key', message: 'x' }, { status: 403 });
+		});
+		const mine = await browser('203.0.113.5');
+		await mine.signUp(email);
+		const code = await codeOf(email);
+		await mine.resend();
+		expect(await db().prepare('SELECT 1 FROM users WHERE email = ?').bind(email).first()).not.toBeNull();
+		expect((await mine.verify(code)).status).not.toBe(302);
+		expect(await passwordAt(email)).toBeUndefined();
+	});
 });
 
 describe('codes a day', () => {

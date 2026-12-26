@@ -70,7 +70,8 @@ export async function recordCode(db: D1Database, purpose: CodePurpose, email: st
 
 /**
  * The same for a code about to be sent. `putBack` when it was not: the earlier code counts again, with
- * the tries it had and those made since, unless a newer one is there by now.
+ * the tries it had and those made since, unless a newer one is there by now. A row that ended meanwhile
+ * (security/address-records.ts, or the new code was used) stays ended.
  */
 export async function replaceCode(db: D1Database, purpose: CodePurpose, email: string, code: string, now = nowSeconds()): Promise<{ putBack(): Promise<void> }> {
 	const key = codeKey(purpose, email);
@@ -84,7 +85,7 @@ export async function replaceCode(db: D1Database, purpose: CodePurpose, email: s
 			const row = earlier?.results[0];
 			if (!row) return;
 			await db
-				.prepare('UPDATE password_codes SET code_hash = ?3, expires_at = ?4, attempts = attempts + ?5, created_at = ?6 WHERE email = ?1 AND code_hash = ?2')
+				.prepare('UPDATE password_codes SET code_hash = ?3, expires_at = MIN(expires_at, ?4), attempts = attempts + ?5, created_at = ?6 WHERE email = ?1 AND code_hash = ?2')
 				.bind(key, hash, row.code_hash, row.expires_at, row.attempts, row.created_at)
 				.run();
 		},
@@ -180,6 +181,11 @@ export async function releaseLoginAttempt(db: D1Database, email: string): Promis
 		.prepare(`UPDATE password_login_attempts SET failures = MAX(failures - 1, 0) WHERE email = ?1`)
 		.bind(email.toLowerCase())
 		.run();
+}
+
+/** Ends a lock-out of `email`: a reset saved a new password, and its emailed code proved the address. */
+export async function clearLoginFailures(db: D1Database, email: string): Promise<void> {
+	await db.prepare('DELETE FROM password_login_attempts WHERE email = ?1').bind(email.toLowerCase()).run();
 }
 
 /** Hourly cron: drop rows that no longer limit anything. */

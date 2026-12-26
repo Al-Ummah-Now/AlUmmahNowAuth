@@ -4,7 +4,8 @@
  * - `allowed`: only an account that could sign in with it gets the new password: otherwise nothing is
  *   saved, and a suspended one gets the page sign-in would show. An account without a password gets
  *   its first one here, as from "Add a password" (docs/USER_INVITES.md).
- * - `changed`: the audit entry comes before the sign-out, so it is there when that fails.
+ * - `changed`: the audit entry comes before the sign-out, so it is there when that fails. Failed sign-ins
+ *   from before no longer count: someone locked out can sign in with the new password.
  * - The person then signs in as usual, so an invited account is claimed, and every refusal and audit
  *   entry of a sign-in applies, in one place (handlers/auth-handlers.ts onSuccess).
  * - The sign-in page may be some redirects away (the reset can return to an app), so what it says
@@ -18,10 +19,12 @@ import { currentTenantId } from '../../../../packages/tenancy/src/index.ts';
 import { getAuditEmitter } from '../audit-emitter';
 import { AuditEventSeverity, AuditEventType, createAuditEvent } from '../audit-events';
 import type { UserServiceLike } from '../handlers/auth-handlers';
+import { logger } from '../logger';
 import { isPlatformAccountId } from '../platform/desk';
 import { renderAccountSuspendedPage } from '../ui/account-suspended-page';
 import { RESET_RESULT } from '../ui/copy';
 import { accountStateOf, isRefusedAccountState, readAccountState } from './account-status';
+import { clearLoginFailures } from './password-attempts';
 import { flagSystemAccountAttempt, isSystemUser, type SystemAccountEnv } from './system-accounts';
 
 const COOKIE = 'password_reset_result';
@@ -95,6 +98,9 @@ export function passwordReset(reset: PasswordResetContext) {
 				requestId,
 				metadata: { first_password: firstPassword },
 			})));
+			await clearLoginFailures(env.AUTH_DB, email).catch((error: unknown) => {
+				logger.error('Failed sign-ins could not be cleared after a password reset', { userId, error: error instanceof Error ? error.message : String(error) });
+			});
 			await reset.signOut(email, userId);
 		},
 

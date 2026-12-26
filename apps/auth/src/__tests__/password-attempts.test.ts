@@ -9,6 +9,7 @@ import '../test-setup';
 import {
 	checkCode,
 	recordCode,
+	replaceCode,
 	reserveCode,
 	reserveLoginAttempt,
 	releaseLoginAttempt,
@@ -19,6 +20,7 @@ import {
 	CODE_TTL_SECONDS,
 	LOGIN_WINDOW_SECONDS,
 } from '../security/password-attempts';
+import { forgetAddresses } from '../security/address-records';
 
 const db = () => env.AUTH_DB;
 const RIGHT = '314159';
@@ -172,5 +174,45 @@ describe('purge', () => {
 		const logins = await db().prepare('SELECT email FROM password_login_attempts ORDER BY email').all();
 		expect(codes.results.map((r) => r.email)).toEqual(['sign_up:live@example.com:b1']);
 		expect(logins.results.map((r) => r.email)).toEqual(['live@example.com']);
+	});
+});
+
+describe('a new code that was not sent', () => {
+	const NEXT = '777777';
+	const t = 1_800_000_000;
+	const check = (email: string, code: string, at = t + 600) => checkCode(db(), 'sign_up:b1', email, code, at);
+	/** RIGHT was sent at `t`, NEXT is being sent ten minutes later. */
+	async function sending(email: string) {
+		await recordCode(db(), 'sign_up:b1', email, RIGHT, t);
+		return replaceCode(db(), 'sign_up:b1', email, NEXT, t + 600);
+	}
+
+	it('the codes of the address ended during the send: the earlier one stays ended', async () => {
+		const { putBack } = await sending('ended@example.com');
+		await forgetAddresses(db(), { remove: async () => {} }, 'ended@example.com');
+		await putBack();
+		expect(await check('ended@example.com', RIGHT)).toBe('locked');
+	});
+
+	it('the new one was used during the send: the earlier one does not come back', async () => {
+		const { putBack } = await sending('used@example.com');
+		expect(await check('used@example.com', NEXT)).toBe('ok');
+		await putBack();
+		expect(await check('used@example.com', RIGHT)).toBe('locked');
+	});
+
+	it('the earlier one ends when it would have', async () => {
+		for (const [email, at, answer] of [['in-time@example.com', t + CODE_TTL_SECONDS - 1, 'ok'], ['late@example.com', t + CODE_TTL_SECONDS + 1, 'locked']] as const) {
+			await (await sending(email)).putBack();
+			expect(await check(email, RIGHT, at)).toBe(answer);
+		}
+	});
+
+	it('a newer one asked for meanwhile stays', async () => {
+		const { putBack } = await sending('newer@example.com');
+		await recordCode(db(), 'sign_up:b1', 'newer@example.com', '888888', t + 600);
+		await putBack();
+		expect(await check('newer@example.com', RIGHT)).toBe('wrong');
+		expect(await check('newer@example.com', '888888')).toBe('ok');
 	});
 });
