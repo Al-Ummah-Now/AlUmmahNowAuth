@@ -93,8 +93,10 @@ async function account(status: string) {
 /** One browser, on Forgot password, with a code emailed. */
 async function asked(email: string, lang: 'en' | 'ar' = 'en') {
 	const jar = new Map<string, string>();
+	// Its own IP address: failed sign-ins from one address are audited once
+	const ip = `2001:db8::${crypto.randomUUID().slice(0, 4)}`;
 	const call = async (path: string, fields?: Record<string, string>, cookies = jar) => {
-		const headers = new Headers({ cookie: [...cookies].map(([k, v]) => `${k}=${v}`).join('; '), Host: 'localhost', Accept: 'text/html' });
+		const headers = new Headers({ cookie: [...cookies].map(([k, v]) => `${k}=${v}`).join('; '), Host: 'localhost', Accept: 'text/html', 'CF-Connecting-IP': ip });
 		if (fields) headers.set('content-type', 'application/x-www-form-urlencoded');
 		const res = await worker.fetch(new Request(new URL(path, ORIGIN), { method: fields ? 'POST' : 'GET', headers, redirect: 'manual', body: fields && new URLSearchParams(fields).toString() }), E(), ctx());
 		for (const c of res.headers.getSetCookie()) {
@@ -549,7 +551,7 @@ it('one confirmed code sets one password, also from an older copy of the page', 
 	await Promise.all(['Other-pass-1', 'Other-pass-2'].map((p) => save(p)));
 	expect(await ScryptHasher().verify(NEW, (await stored(email))!)).toBe(true);
 	await settle();
-	expect(audit.map((e) => e.eventType)).toEqual(['auth.password.reset_completed']);
+	expect(audit.map((e) => e.eventType)).toEqual(['auth.password.reset_completed', 'auth.login.failed']);
 });
 
 it('a code confirmed before the password changed no longer sets one', async () => {
