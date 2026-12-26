@@ -86,7 +86,7 @@ import { observeAuthorization } from './errors/authorize';
 import { invalidAuthorizeInput, tokenInputError, withTrustedIssuerUrl } from './security/issuer-input';
 import { isAllowedPasswordChangeRedirect, safePasswordChangeRequest } from "./security/password-change-redirect";
 import { injectTurnstile, widgetScriptUrl } from "./security/turnstile";
-import { addNoPasswordOptions, addSetupHeading } from "./sign-in-link/page";
+import { addNoPasswordOptions, addSetupHeading, withTypedEmail } from "./sign-in-link/page";
 import { csrfFor as signInCsrfFor, hasPassword } from "./sign-in-link/routes";
 import { handleModerationBatch, type ModerationQueueMessage } from './moderation/queue';
 import { handleRotationMessages } from './signing-keys/rotation';
@@ -100,6 +100,7 @@ import { serveAssetLinks } from './passkeys/asset-links';
 import { PASSWORD_COPY, SEND_CODE_UNAVAILABLE, sendCodeRateLimitMessage } from "./ui/copy";
 import { ThemeStore } from "./themes/store";
 import { brandedPageTheme } from './ui/branded-layout';
+import { addFieldErrors } from './ui/field-errors';
 import { addCodeResend, addPasswordToggles } from './ui/password-pages';
 import { assetBaseOf, resolveRequestTheme } from "./themes/runtime";
 import { finishThemedResponse, requestedTheme, signInHeaderFor, wantsPage } from "./themes/pages";
@@ -620,7 +621,7 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
       return addSecurityHeaders(new Response('Not found', { status: 404 }), isProduction);
     }
     // The password sign-in POST's email, read before the guard and the issuer take the body:
-    // an email with no password gets the two options (sign-in-link/) instead of "wrong password"
+    // an email with no password gets the options (sign-in-link/) instead of "wrong password"
     const signInPath = path === '/password/authorize';
     const passwordSignIn = signInPath && request.method === 'POST';
     const postedEmail = passwordSignIn
@@ -881,9 +882,9 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
       issuerResponse = new Response(html, { status: issuerResponse.status, statusText: issuerResponse.statusText, headers });
     }
 
-    // Accounts with no sign-in method yet (sign-in-link/): the sign-in page offers "Email me a
-    // sign-in link" and "Add a password" once the email has no password; register with setup=1
-    // is "Add a password"
+    // An email with no password (sign-in-link/), whether or not it has an account: the sign-in page
+    // offers "Create an account" (register, setup=new), "Email me a sign-in link" and "Add a
+    // password" (register, setup=1)
     if (isPage && emailAvailable && (issuerResponse.headers.get('Content-Type') ?? '').includes('text/html')) {
       const lang = getLocaleFromRequest(request) === 'ar' ? 'ar' : 'en';
       if (signInPath && (issuerResponse.status === 200 || issuerResponse.status === 401)) {
@@ -897,17 +898,19 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
         if (csrf.cookie) headers.append('Set-Cookie', csrf.cookie);
         // The status stays the issuer's (401: this POST did not sign in), only the page changes
         issuerResponse = new Response(html, { status: issuerResponse.status, statusText: issuerResponse.statusText, headers });
-      } else if (routedPath(url.pathname) === '/password/register' && url.searchParams.get('setup') === '1') {
-        const html = addSetupHeading(await issuerResponse.text(), lang);
+      } else if (routedPath(url.pathname) === '/password/register' && ['1', 'new'].includes(url.searchParams.get('setup') ?? '')) {
+        const page = await issuerResponse.text();
+        const html = url.searchParams.get('setup') === '1' ? addSetupHeading(page, lang) : withTypedEmail(page);
         const headers = new Headers(issuerResponse.headers);
         headers.delete('Content-Length');
         issuerResponse = new Response(html, { status: issuerResponse.status, statusText: issuerResponse.statusText, headers });
       }
     }
 
-    // Show/hide on every password box; last, because the steps above edit the page as a string
+    // Show/hide on every password box and the messages at the fields; last, because the steps above edit the page as a string
     if (isPage && isPasswordPage(url.pathname)) {
-      issuerResponse = addPasswordToggles(issuerResponse, locale === 'ar' ? 'ar' : 'en');
+      const lang = locale === 'ar' ? 'ar' : 'en';
+      issuerResponse = addFieldErrors(addPasswordToggles(issuerResponse, lang), lang);
     }
 
     // Picker "Sign out" of the last account: single sign-out (#219)

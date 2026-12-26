@@ -3,8 +3,9 @@
  *
  * An invited account whose passkey was skipped or failed has no password and
  * no passkey. On the normal sign-in page, once the email is typed, it is not
- * asked for a password; it gets two options instead:
+ * asked for a password; it gets these options instead:
  *
+ * - "Create an account": /password/register with the email filled in (`setup=new`).
  * - "Email me a sign-in link": the invite's single-use link (invites/routes.ts
  *   emailLinkIfWaiting), in its own short email. It signs in and offers the
  *   passkey card again.
@@ -13,7 +14,8 @@
  *
  * What it reveals: only whether the email has a password, which the sign-in page
  * already says (registering with it answers "email taken"). An unknown email and
- * an account with no method get the very same options and pages, and "Email me a
+ * an account with no method get the very same options and pages, so the words must be true for both
+ * (never "no account", never "your account has no password"), and "Email me a
  * sign-in link" answers the same page whether or not anything was sent; the
  * lookup and the send run after the answer.
  *
@@ -38,6 +40,7 @@ import { logger } from '../logger';
 import { authStorage } from '../storage/auth-storage';
 import { emailLinkIfWaiting, plausibleEmail } from '../invites/routes';
 import { normalizeInviteEmail } from '../invites/service';
+import { FIELD_ERRORS } from '../ui/copy';
 
 export type Lang = 'en' | 'ar';
 export const SIGN_IN_METHOD_PATH = '/sign-in/method';
@@ -55,36 +58,42 @@ export const SETUP_EMAIL_KEY = 'aun.setupEmail';
 
 const COPY = {
 	en: {
-		noPassword: 'This email has no password yet. Choose how to sign\u00a0in:',
+		noPassword: 'There’s no password for this email. Check it for typos, or choose what fits\u00a0you.',
+		newHere: 'Don’t have an account?',
+		create: 'Create an account',
+		notNew: 'Already have an account?',
 		link: 'Email me a sign-in link',
 		addPassword: 'Add a password',
-		hint: 'The link works once and signs you in. To add a password, we first email you a code to confirm it’s your inbox.',
+		hint: 'The link works once and signs you in. To create an account or add a password, we first email you a code to confirm it’s your inbox.',
 		setupTitle: 'Add a password',
 		setupText: 'We’ll email you a code to confirm it’s your inbox. Then your password is saved and you’re signed in.',
 		sentTitle: 'Check your inbox',
-		sent: (email: string) => [`If `, email, ` can sign in with a link, we’ve sent one. It works once: open it to sign in. If nothing arrives in a few minutes, check your spam folder, or go back and add a password.`],
-		sentAny: 'If this email can sign in with a link, we’ve sent one. It works once: open it to sign in. If nothing arrives in a few minutes, check your spam folder, or go back and add a password.',
+		sent: (email: string) => [`If `, email, ` can sign in with a link, we’ve sent one. It works once: open it to sign in. If nothing arrives in a few minutes, check your spam folder, or go back to create an account or add a password.`],
+		sentAny: 'If this email can sign in with a link, we’ve sent one. It works once: open it to sign in. If nothing arrives in a few minutes, check your spam folder, or go back to create an account or add a password.',
 		back: 'Back to sign in',
 		busyTitle: 'Too many tries',
 		busy: 'Wait a minute, then try again.',
 		invalidTitle: 'Check the email address',
-		invalid: 'Enter a valid email address.',
+		invalid: FIELD_ERRORS.en.emailInvalid,
 	},
 	ar: {
-		noPassword: 'لا كلمة مرور لهذا البريد بعد. اختر طريقة تسجيل\u00a0الدخول:',
+		noPassword: 'لا توجد كلمة مرور لهذا البريد. تحقّق من كتابته، أو اختر ما\u00a0يناسبك.',
+		newHere: 'ليس لديك حساب؟',
+		create: 'إنشاء حساب',
+		notNew: 'لديك حساب بالفعل؟',
 		link: 'أرسل لي رابط تسجيل الدخول',
 		addPassword: 'إضافة كلمة مرور',
-		hint: 'يعمل الرابط مرة واحدة ويسجّل دخولك. ولإضافة كلمة\u00a0مرور، نرسل إليك أولًا رمزًا لنتأكد أن البريد بريدك.',
+		hint: 'يعمل الرابط مرة واحدة ويسجّل دخولك. ولإنشاء حساب أو إضافة كلمة\u00a0مرور، نرسل إليك أولًا رمزًا لنتأكد أن البريد بريدك.',
 		setupTitle: 'إضافة كلمة مرور',
 		setupText: 'سنرسل إليك رمزًا لنتأكد أن البريد بريدك، ثم نحفظ كلمة المرور ونسجّل دخولك.',
 		sentTitle: 'تحقّق من بريدك',
-		sent: (email: string) => [`إن كان بإمكان `, email, ` تسجيل الدخول برابط، فقد أرسلناه. يعمل مرة واحدة: افتحه لتسجيل الدخول. إن لم يصلك شيء خلال دقائق، فتحقّق من مجلد الرسائل غير المرغوب فيها، أو ارجع وأضف كلمة مرور.`],
-		sentAny: 'إن كان بإمكان هذا البريد تسجيل الدخول برابط، فقد أرسلناه. يعمل مرة واحدة: افتحه لتسجيل الدخول. إن لم يصلك شيء خلال دقائق، فتحقّق من مجلد الرسائل غير المرغوب فيها، أو ارجع وأضف كلمة مرور.',
+		sent: (email: string) => [`إن كان بإمكان `, email, ` تسجيل الدخول برابط، فقد أرسلناه. يعمل مرة واحدة: افتحه لتسجيل الدخول. إن لم يصلك شيء خلال دقائق، فتحقّق من مجلد الرسائل غير المرغوب فيها، أو ارجع لإنشاء حساب أو إضافة كلمة مرور.`],
+		sentAny: 'إن كان بإمكان هذا البريد تسجيل الدخول برابط، فقد أرسلناه. يعمل مرة واحدة: افتحه لتسجيل الدخول. إن لم يصلك شيء خلال دقائق، فتحقّق من مجلد الرسائل غير المرغوب فيها، أو ارجع لإنشاء حساب أو إضافة كلمة مرور.',
 		back: 'العودة إلى تسجيل الدخول',
 		busyTitle: 'محاولات كثيرة',
 		busy: 'انتظر دقيقة ثم حاول مرة أخرى.',
 		invalidTitle: 'تحقّق من البريد الإلكتروني',
-		invalid: 'أدخل بريدًا إلكترونيًا صحيحًا.',
+		invalid: FIELD_ERRORS.ar.emailInvalid,
 	},
 } as const;
 
