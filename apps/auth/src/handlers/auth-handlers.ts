@@ -12,7 +12,7 @@ import { getAuditEmitter } from '../audit-emitter';
 import { createLoginSuccessEvent, createLoginFailedEvent } from '../audit-events';
 import { trackEvent } from '../utils/analytics';
 import { sinkDecision, sinkKey, storeSinkCode, markRunUser, type RunUsersEnv } from '../utils/e2e-sink';
-import { CODE_TTL_SECONDS, recordCode, reserveCode } from '../security/password-attempts';
+import { CODE_TTL_SECONDS, replaceCode, reserveCode } from '../security/password-attempts';
 import { signUpIn, takeSignUpCode } from '../security/sign-up-codes';
 import type { RBACServiceImpl } from '@al-ummah-now/openauth/rbac/index';
 import { Storage, type StorageAdapter } from '@al-ummah-now/openauth/storage/storage';
@@ -642,7 +642,7 @@ export function createSendCodeHandler(
 			// The code's attempt counter and expiry (AU-2); the provider's checkCode
 			// hook rejects any code without a live row here
 			let counted: Awaited<ReturnType<typeof takeSignUpCode>> = null;
-			let recorded: Awaited<ReturnType<typeof recordCode>> | null = null;
+			let recorded: Awaited<ReturnType<typeof replaceCode>> | null = null;
 			// The new code did not go out: it does not count, and the one before it still works
 			const notSent = () => Promise.allSettled([counted?.giveBack(), recorded?.putBack()]);
 			if (!reserved) {
@@ -654,7 +654,7 @@ export function createSendCodeHandler(
 					return CODE_SEND_FAILED;
 				}
 				try {
-					recorded = await recordCode(env.AUTH_DB, await signUpIn(request), email, code);
+					recorded = await replaceCode(env.AUTH_DB, await signUpIn(request), email, code);
 				} catch (error) {
 					await notSent();
 					throw error;
