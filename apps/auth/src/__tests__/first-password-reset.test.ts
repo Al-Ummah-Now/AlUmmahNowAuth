@@ -19,6 +19,7 @@ import { RESET_RESULT } from '../ui/copy';
 import { handleDeferredRevocationMessages } from '../revocation/deferred-queue';
 import { revokeOnPasswordChange } from '../revocation/lifecycle';
 import { passwordReset } from '../security/password-reset';
+import { MAX_LOGIN_FAILURES } from '../security/password-attempts';
 import { SYSTEM_USER_ID } from '../security/system-accounts';
 import { sinkKey } from '../utils/e2e-sink';
 import { backgroundContext } from './helpers/background';
@@ -92,15 +93,15 @@ async function account(status: string) {
 /** One browser, on Forgot password, with a code emailed. */
 async function asked(email: string, lang: 'en' | 'ar' = 'en') {
 	const jar = new Map<string, string>();
-	const call = async (path: string, fields?: Record<string, string>) => {
-		const headers = new Headers({ cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; '), Host: 'localhost', Accept: 'text/html' });
+	const call = async (path: string, fields?: Record<string, string>, cookies = jar) => {
+		const headers = new Headers({ cookie: [...cookies].map(([k, v]) => `${k}=${v}`).join('; '), Host: 'localhost', Accept: 'text/html' });
 		if (fields) headers.set('content-type', 'application/x-www-form-urlencoded');
 		const res = await worker.fetch(new Request(new URL(path, ORIGIN), { method: fields ? 'POST' : 'GET', headers, redirect: 'manual', body: fields && new URLSearchParams(fields).toString() }), E(), ctx());
 		for (const c of res.headers.getSetCookie()) {
 			const pair = c.split(';')[0];
 			const [name, value] = [pair.slice(0, pair.indexOf('=')), pair.slice(pair.indexOf('=') + 1)];
-			if (/max-age=0/i.test(c)) jar.delete(name);
-			else jar.set(name, value);
+			if (/max-age=0/i.test(c)) cookies.delete(name);
+			else cookies.set(name, value);
 		}
 		return res;
 	};
@@ -114,7 +115,7 @@ async function asked(email: string, lang: 'en' | 'ar' = 'en') {
 		call,
 		jar,
 		verify: async () => (await call(path, { action: 'verify', code })).text(),
-		save: (password = NEW) => call(path, { action: 'update', password, repeat: password }),
+		save: (password = NEW, cookies = jar) => call(path, { action: 'update', password, repeat: password }, cookies),
 	};
 }
 /** The same, with the code confirmed. */
@@ -244,6 +245,27 @@ describe('an account without a password', () => {
 		expect(other.status).toBe(400);
 		expect(await other.text()).toContain('This code has expired');
 		expect(await ScryptHasher().verify(NEW, (await stored(email))!)).toBe(true);
+		await settle();
+		expect(audit.map((e) => [e.eventType, e.metadata?.failureReason])).toEqual([['auth.password.reset_completed', undefined], ['auth.login.failed', 'invalid_credentials']]);
+	});
+
+	it('sent again with wrong passwords: they count as failed sign-ins, together with those on the sign-in page', async () => {
+		const { email } = await account('active');
+		const { call, jar, save } = await confirmed(email);
+		const signIn = (await save()).headers.get('location')!;
+		// The right one leaves no failure behind
+		expect((await save()).status).toBe(302);
+		const failures = () => env.AUTH_DB.prepare('SELECT failures FROM password_login_attempts WHERE email = ?').bind(email).first<number>('failures');
+		expect(await failures()).toBe(0);
+
+		const at = new Map(jar);
+		const answers = await Promise.all(Array.from({ length: MAX_LOGIN_FAILURES + 5 }, (_, i) => save(`Wrong-pass-${i}`, new Map(at))));
+		expect(answers.map((r) => r.status)).not.toContain(302);
+		expect(await failures()).toBe(MAX_LOGIN_FAILURES);
+		await settle();
+		expect(audit.filter((e) => e.eventType === 'auth.login.failed').map((e) => e.metadata?.failureReason)).toContain('locked_out');
+		// So the sign-in page is closed for now too
+		expect((await call(signIn, { email, password: NEW })).status).toBe(429);
 	});
 });
 
