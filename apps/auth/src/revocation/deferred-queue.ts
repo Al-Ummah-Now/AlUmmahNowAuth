@@ -348,16 +348,17 @@ export async function handleDeferredRevocationMessages(
 				continue;
 			}
 			// User-wide revocations replayed after a freeze window must cover sign-ins issued during the gap.
-			// Scoped revocations (s:<sid>, account session) stay pinned to body.now.
+			// Scoped revocations (s:<sid>, account session) stay pinned to body.now, and so does a sign-out
+			// tried again after a password change: sign-ins with the new password are not its business.
 			if (body.type === 'revocation.user') {
-				const replayNow = Math.max(body.now, Date.now());
+				const replayNow = body.pinned ? body.now : Math.max(body.now, Date.now());
 				await revokeUser(
 					{ kv: env.TOKEN_REVOCATIONS, db: env.AUTH_DB, appConfig: env.APP_CONFIG },
 					body.userId,
 					body.reason as RevocationReason,
 					replayNow,
 				);
-				await endBrowserSignIns(env.AUTH_DB, body.userId);
+				await endBrowserSignIns(env.AUTH_DB, body.userId, body.pinned ? body.now : undefined);
 			} else if (body.type === 'revocation.scope') {
 				await revokeScope(
 					{ kv: env.TOKEN_REVOCATIONS, db: env.AUTH_DB, appConfig: env.APP_CONFIG },

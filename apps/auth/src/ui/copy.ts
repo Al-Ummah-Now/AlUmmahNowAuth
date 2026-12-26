@@ -55,6 +55,18 @@ export const RESET_CODE_NOTE = {
 	},
 } as const;
 
+/** The sign-in page after Forgot password (security/password-reset.ts). */
+export const RESET_RESULT = {
+	en: {
+		saved: 'Your new password is saved. Sign in with it.',
+		notSaved: 'Your new password was not saved. Go through “Forgot password?” again.',
+	},
+	ar: {
+		saved: 'حُفظت كلمة مرورك الجديدة. سجّل الدخول بها.',
+		notSaved: 'لم تُحفظ كلمة مرورك الجديدة. ابدأ من جديد من «نسيت كلمة المرور؟».',
+	},
+} as const;
+
 /** The sign-up code page after "Resend code". */
 export const CODE_RESENT = {
 	en: 'We sent you a new code. Use the newest one.',

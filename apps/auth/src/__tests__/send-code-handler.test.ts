@@ -24,6 +24,7 @@ vi.mock('../email', () => ({
 	default: (...args: unknown[]) => sendEmailMock(...args),
 }));
 
+import { reserveCode } from '../security/password-attempts';
 import { createSendCodeHandler, type UserServiceLike } from '../handlers/auth-handlers';
 
 const KNOWN_USER_EMAIL = 'known-user@example.com';
@@ -126,6 +127,14 @@ describe('createSendCodeHandler', () => {
 			const sendCode = makeHandler('/password/change', makeUserService(), storage);
 
 			await expect(sendCode(UNKNOWN_EMAIL, '123456')).resolves.toBeUndefined();
+			expect(sendEmailMock).not.toHaveBeenCalled();
+		});
+
+		it('does not send a code when a newer one was asked for meanwhile', async () => {
+			const users = makeUserService();
+			const lookUp = users.getUserByEmail;
+			users.getUserByEmail = async (...args) => (await reserveCode(env.AUTH_DB, 'reset', KNOWN_USER_EMAIL), lookUp(...args));
+			await expect(makeHandler('/password/change', users, storage)(KNOWN_USER_EMAIL, '123456')).resolves.toBeUndefined();
 			expect(sendEmailMock).not.toHaveBeenCalled();
 		});
 

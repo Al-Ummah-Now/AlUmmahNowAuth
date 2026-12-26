@@ -158,6 +158,7 @@ const LITERALS: Record<string, Record<string, string[]>> = {
 		'/authorize': DISPATCH,
 		'/health': ops('GET /health', 'HEAD /health'),
 		'/password/authorize': DISPATCH,
+		'/password/change': DISPATCH,
 		'/session/': DISPATCH,
 		'/session/accounts': DISPATCH,
 		'/token': DISPATCH,

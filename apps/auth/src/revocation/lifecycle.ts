@@ -50,33 +50,73 @@ export function revokeOnAdminUserAction(
  * Ends the user's sign-in in every browser. The revocation entry only stops tokens
  * issued before it; an auth browser session (account_sessions) would let /authorize
  * sign the user in again silently (prompt=none) with fresh tokens. Returns the number
- * of account sessions removed.
+ * of account sessions removed. With `signedInBy` (ms) later sign-ins stay.
  */
-export async function endBrowserSignIns(db: D1Database | undefined, userId: string): Promise<number> {
+export async function endBrowserSignIns(db: D1Database | undefined, userId: string, signedInBy?: number): Promise<number> {
 	if (!db || !userId) return 0;
+	if (signedInBy !== undefined) {
+		// Older rows have seconds, which is less than any time in ms
+		const [old] = await db.batch([
+			db.prepare('DELETE FROM account_sessions WHERE user_id = ?1 AND authenticated_at <= ?2').bind(userId, signedInBy),
+			db.prepare(
+				`UPDATE browser_sessions SET active_user_id = NULL WHERE active_user_id = ?1
+				 AND NOT EXISTS (SELECT 1 FROM account_sessions a WHERE a.browser_session_id = browser_sessions.id AND a.user_id = ?1)`,
+			).bind(userId),
+		]);
+		return old!.meta?.changes ?? 0;
+	}
 	const removed = await db.prepare('DELETE FROM account_sessions WHERE user_id = ?').bind(userId).run();
 	await db.prepare('UPDATE browser_sessions SET active_user_id = NULL WHERE active_user_id = ?').bind(userId).run();
 	return removed.meta?.changes ?? 0;
 }
 
-/** Password reset/change (PasswordProvider onPasswordChanged): every account with that email. */
+/** A sign-out that failed is tried again this soon. */
+const SIGN_OUT_RETRY_SECONDS = 5;
+
+/**
+ * Password reset/change (PasswordProvider onPasswordChanged): every account with that email. The
+ * password is saved by now, so a sign-out that fails goes to the queue, which tries until it is done;
+ * without a queue it throws. `knownUserId` is signed out even when the look-up fails.
+ */
 export async function revokeOnPasswordChange(
 	db: D1Database,
 	kv: KVNamespace | undefined,
 	email: string,
 	appConfig?: FreezeConfig,
 	queue?: Pick<Queue<unknown>, 'send'>,
+	knownUserId?: string,
 ): Promise<number> {
-	const { results } = await db
-		.prepare('SELECT id FROM users WHERE lower(email) = lower(?)')
-		.bind(email)
-		.all<{ id: string }>();
-	for (const { id } of results ?? []) {
-		await revokeUser({ kv, db, appConfig, queue }, id, 'password_changed');
-		await endBrowserSignIns(db, id);
+	let ids: string[];
+	try {
+		const { results } = await db
+			.prepare('SELECT id FROM users WHERE lower(email) = lower(?)')
+			.bind(email)
+			.all<{ id: string }>();
+		ids = (results ?? []).map(({ id }) => id);
+	} catch (error) {
+		if (!knownUserId) throw error;
+		ids = [knownUserId];
 	}
-	if (!results?.length) logger.warn('[revocation] Password changed for an email with no D1 user');
-	return results?.length ?? 0;
+	const failures: unknown[] = [];
+	for (const id of ids) {
+		try {
+			await revokeUser({ kv, db, appConfig, queue }, id, 'password_changed');
+			await endBrowserSignIns(db, id);
+		} catch (error) {
+			logger.error('[revocation] Sign-out after a password change failed', { userId: id, queued: !!queue, error: error instanceof Error ? error.message : String(error) });
+			// In a write freeze revokeUser has queued it already
+			if (queue && error instanceof MaintenanceFreezeError) continue;
+			try {
+				if (!queue) throw error;
+				await enqueueDeferredRevocation(queue, { type: 'revocation.user', userId: id, reason: 'password_changed', now: Date.now(), pinned: true }, SIGN_OUT_RETRY_SECONDS);
+			} catch (notQueued) {
+				failures.push(notQueued);
+			}
+		}
+	}
+	if (failures.length) throw failures[0];
+	if (!ids.length) logger.warn('[revocation] Password changed for an email with no D1 user');
+	return ids.length;
 }
 
 /**
