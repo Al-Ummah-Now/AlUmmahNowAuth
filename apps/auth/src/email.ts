@@ -7,6 +7,23 @@ const EmailSchema = v.pipe(v.string(), v.maxLength(254), v.email());
 // eslint-disable-next-line no-control-regex
 const UNSAFE_HEADER_CHAR = /[\x00-\x1f\x7f-\x9f\u2028\u2029]/;
 const MAX_RETRY_DELAY_MS = 5000;
+/** One email's whole time, tries and waits included: a send without an answer fails and is reported. */
+export const SEND_TIMEOUT_MS = 20_000;
+
+/** `promise`, or a rejection at `deadline` (the email service's SDK takes no abort signal). */
+async function before<T>(deadline: number, promise: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('No answer in time')), Math.max(0, deadline - Date.now()));
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 function retryAfterMs(header: string | undefined): number | undefined {
   const value = header?.trim();
@@ -105,13 +122,14 @@ export default async function SendEmail(
   };
   let lastError: unknown;
   let attempt = 0;
+  const deadline = Date.now() + SEND_TIMEOUT_MS;
 
   while (attempt < maxRetries) {
     attempt++;
     let backoffMs = Math.min(1000 * 2 ** (attempt - 1), MAX_RETRY_DELAY_MS);
     try {
       logger.debug('Attempting to send email', { attempt, maxRetries });
-      const { data, error, headers } = await resend.emails.send(emailPayload);
+      const { data, error, headers } = await before(deadline, resend.emails.send(emailPayload));
       if (!error) {
         logger.info('Email sent successfully', { emailId: data.id });
         return { success: true, emailId: data.id };
@@ -138,6 +156,7 @@ export default async function SendEmail(
       logger.error('Exception sending email', { attempt, maxRetries });
     }
 
+    if (Date.now() + backoffMs >= deadline) break;
     if (attempt < maxRetries) {
       logger.info('Retrying email send', { backoffMs });
       await new Promise(resolve => setTimeout(resolve, backoffMs));
