@@ -8,6 +8,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { env } from 'cloudflare:test';
+import { D1UserService } from '../services/d1-user-service';
 import { setupDatabase } from '../test-setup';
 import { Storage } from '@al-ummah-now/openauth/storage/storage';
 import { authStorage, isSubjectRecord } from '../storage/auth-storage';
@@ -132,5 +133,14 @@ describe('purging an account deletes its refresh tokens through the index (migra
 			.bind('a@b.c', 'x')
 			.all<{ detail: string }>();
 		expect(plan.results.map((r) => r.detail).join(' ')).toContain('idx_users_email_lower');
+	});
+
+	it('the account of a sign-in is found with idx_users_email_lower', async () => {
+		await setupDatabase();
+		const seen: string[] = [];
+		const db = { prepare: (sql: string) => (seen.push(sql), E.AUTH_DB.prepare(sql)) } as unknown as D1Database;
+		await new D1UserService({ db, adapter: {} as never }).getUserByEmail('default', 'a@b.c');
+		const plan = await E.AUTH_DB.prepare(`EXPLAIN QUERY PLAN ${seen[0]}`).bind('default', 'a@b.c').all<{ detail: string }>();
+		expect(plan.results.map((r) => r.detail).join(' ')).toContain('SEARCH users USING INDEX idx_users_email_lower');
 	});
 });
