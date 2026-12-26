@@ -28,6 +28,6 @@
     "typescript": "^6.0.3"
   },
   "dependencies": {
-    "@al-ummah-now/openauth": "1.7.0-pr.87.435"
+    "@al-ummah-now/openauth": "1.7.0"
   }
 }
