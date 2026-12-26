@@ -199,7 +199,7 @@ describe('nothing of one tenant works at the other', () => {
 		};
 		const fields = { action: 'register', email: 'new@example.com', password: 'Brand-New-Pass-9!', repeat: 'Brand-New-Pass-9!' };
 		await ask(SECOND, fields);
-		const at = async (issuer: string) => (await dbOf(issuer).prepare(`SELECT COUNT(*) AS n FROM password_codes WHERE email = 'new@example.com'`).first<{ n: number }>())!.n;
+		const at = async (issuer: string) => (await dbOf(issuer).prepare(`SELECT COUNT(*) AS n FROM password_codes WHERE email LIKE 'sign_up:new@example.com:%'`).first<{ n: number }>())!.n;
 		expect([await at(AUN), await at(SECOND)]).toEqual([0, 1]);
 	});
 

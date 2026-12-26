@@ -212,6 +212,30 @@ describe('sign-in: every provider is refused, audited and flagged', () => {
 		expect(subject).not.toHaveBeenCalled();
 	});
 
+	it("passkey: signs in to the passkey's account, not another one with the same address, and only in its tenant", async () => {
+		await E.AUTH_DB.prepare("INSERT OR REPLACE INTO users (id, tenant_id, email, status, created_at, updated_at) VALUES ('usr_pk_owner', 'default', 'Owner@Example.com', 'active', 1, 1)").run();
+		const { handler, userService } = onSuccess({ id: 'usr_pk_other', email: 'owner@example.com', status: 'active' });
+		const value = { provider: 'passkey', userID: 'usr_pk_owner', tenantId: 'default', roles: [] };
+		expect((await handler({ subject }, value, { id: 'default' })).status).toBe(302);
+		expect(subject.mock.calls[0]?.[1]).toMatchObject({ id: 'usr_pk_owner' });
+		expect(userService.createUser).not.toHaveBeenCalled();
+		subject.mockClear();
+		expect((await handler({ subject }, value, { id: 'another-tenant' })).status).toBe(403);
+		expect(subject).not.toHaveBeenCalled();
+	});
+
+	it('silent sign-on: stays with the account the browser is signed in to', async () => {
+		await E.AUTH_DB.prepare("INSERT OR REPLACE INTO users (id, tenant_id, email, status, created_at, updated_at) VALUES ('usr_so_owner', 'default', 'So-Owner@Example.com', 'active', 1, 1), ('usr_so_moved', 'default', 'so-new@example.com', 'active', 1, 1)").run();
+		const { handler, userService } = onSuccess({ id: 'usr_so_other', email: 'so-owner@example.com', status: 'active' });
+		const as = (id: string, email: string) => handler({ subject }, { provider: 'session', properties: { id, email }, tenantId: 'default', roles: [] }, { id: 'default' });
+		expect((await as('usr_so_owner', 'so-owner@example.com')).status).toBe(302);
+		expect(subject.mock.calls[0]?.[1]).toMatchObject({ id: 'usr_so_owner', email: 'so-owner@example.com' });
+		// Its email was changed since: still the same account, with the new address
+		expect((await as('usr_so_moved', 'so-old@example.com')).status).toBe(302);
+		expect(subject.mock.calls[1]?.[1]).toMatchObject({ id: 'usr_so_moved', email: 'so-new@example.com' });
+		expect(userService.createUser).not.toHaveBeenCalled();
+	});
+
 	it('a person still signs in', async () => {
 		const { handler } = onSuccess({ id: PERSON, email: 'person@example.com', status: 'active' });
 		const res = await handler({ subject }, { provider: 'password', properties: { email: 'person@example.com' }, tenantId: 'default', roles: [] }, { id: 'default' });
@@ -253,7 +277,7 @@ describe('email codes: no code for a system account (sign-in code, password rese
 			await E.AUTH_DB.prepare('DELETE FROM password_codes').run();
 			const result = await sendCode(path)(SYSTEM_EMAIL, '123456');
 			expect(result).toBeUndefined();
-			for (const purpose of ['sign_up', 'reset'] as const) expect(await checkCode(E.AUTH_DB, purpose, SYSTEM_EMAIL, '123456')).toBe('wrong');
+			for (const purpose of ['sign_up:b1', 'reset'] as const) expect(await checkCode(E.AUTH_DB, purpose, SYSTEM_EMAIL, '123456')).toBe('wrong');
 			// The only request out is the Errors page item, never Resend
 			expect(fetchSpy.mock.calls.every((c) => String(c[0]) === INGEST)).toBe(true);
 			expect(flaggedItems().map((i) => i.key)).toEqual([`auth-system-account:sign_in:${SYSTEM_USER_ID}`]);

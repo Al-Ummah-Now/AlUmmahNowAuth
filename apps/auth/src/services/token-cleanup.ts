@@ -16,7 +16,7 @@
  * D1 does not support `DELETE ... LIMIT`, so batches use `WHERE id IN (SELECT ... LIMIT ?)`.
  */
 
-import { CODE_RANGE, CODE_USED_RANGE, DEVICE_RANGE, NATIVE_PASSKEY_RANGE, PASSWORD_CHANGED_RANGE, PASSWORD_LOCK_RANGE, RECENT_PASSWORD_RANGE } from '../storage/atomic-ranges';
+import { CODE_RANGE, CODE_USED_RANGE, DEVICE_RANGE, NATIVE_PASSKEY_RANGE, PASSWORD_CHANGED_RANGE, SIGN_UP_CODES_RANGE, PASSWORD_LOCK_RANGE, RECENT_PASSWORD_RANGE } from '../storage/atomic-ranges';
 /** Rows deleted per statement */
 export const CLEANUP_BATCH_SIZE = 1000;
 /** Keep token usage analytics for 90 days */
@@ -119,12 +119,12 @@ export class TokenCleanupService {
 	 */
 	/**
 	 * Expired authorization codes, used-code markers, device-flow records (#348), native passkey
-	 * challenges and the records of a password just saved, every 10
+	 * challenges, the records of a password just saved and the day's sign-up code counts, every 10
 	 * minutes: they carry a user's properties, subject, email or password hash, and the hourly cleanup left an expired
 	 * code for up to 70 minutes. Served by idx_openauth_atomic_expires_at (expired rows only).
 	 */
 	static async sweepExpiredCodes(env: Env, now: number = Date.now()): Promise<number> {
-		const ranges = [CODE_RANGE, CODE_USED_RANGE, DEVICE_RANGE, NATIVE_PASSKEY_RANGE, RECENT_PASSWORD_RANGE, PASSWORD_LOCK_RANGE, PASSWORD_CHANGED_RANGE].map(([from, to]) => `(key >= '${from}' AND key < '${to}')`).join(' OR ');
+		const ranges = [CODE_RANGE, CODE_USED_RANGE, DEVICE_RANGE, NATIVE_PASSKEY_RANGE, RECENT_PASSWORD_RANGE, PASSWORD_LOCK_RANGE, PASSWORD_CHANGED_RANGE, SIGN_UP_CODES_RANGE].map(([from, to]) => `(key >= '${from}' AND key < '${to}')`).join(' OR ');
 		return this.batchDelete(
 			env,
 			`DELETE FROM openauth_atomic

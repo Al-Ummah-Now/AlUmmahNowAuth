@@ -98,7 +98,8 @@ import { compileBuiltin } from '../../../packages/ui/src/auth-theme/builtin.ts';
 import { builtinDefaultTheme } from '../../../packages/ui/src/auth-theme/resolve.ts';
 import { serveIcon, signInFavicon } from './themes/favicon';
 import { serveAssetLinks } from './passkeys/asset-links';
-import { PASSWORD_COPY, SEND_CODE_UNAVAILABLE, sendCodeRateLimitMessage } from "./ui/copy";
+import { PASSWORD_COPY, SEND_CODE_UNAVAILABLE, sendCodeRateLimitMessage, TOO_MANY_CODES_TODAY } from "./ui/copy";
+import { SIGN_UP_DAY_SECONDS } from "./security/sign-up-codes";
 import { ThemeStore } from "./themes/store";
 import { brandedPageTheme } from './ui/branded-layout';
 import { addFieldErrors } from './ui/field-errors';
@@ -663,6 +664,10 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
         onRateLimit(retryAfterSeconds) {
           sendCodeRetryAfter = retryAfterSeconds;
           passwordCopy.error_code_send_failed = sendCodeRateLimitMessage(locale, retryAfterSeconds);
+        },
+        onDailyLimit() {
+          sendCodeRetryAfter = SIGN_UP_DAY_SECONDS;
+          passwordCopy.error_code_send_failed = TOO_MANY_CODES_TODAY[locale];
         },
         onServiceUnavailable() {
           passwordCopy.error_code_send_failed = SEND_CODE_UNAVAILABLE[locale];

@@ -9,6 +9,7 @@ import { Hono } from 'hono';
 import { Storage } from '@al-ummah-now/openauth/storage/storage';
 import { setupDatabase } from '../test-setup';
 import { recordCode } from '../security/password-attempts';
+import { takeSignUpCode } from '../security/sign-up-codes';
 import { authStorage } from '../storage/auth-storage';
 import { LEGACY_USER_KEYS } from '../services/d1-user-service';
 import { DeletionError, listDeleted, requestPurge, restore, softDelete } from '../deletions/service';
@@ -95,6 +96,9 @@ describe('users', () => {
 		await addUser('del-u2b', 'del-u2@example.com');
 		await expectError(restore(ENV, 'user', 'del-u2', ADMIN), 409, 'email_in_use');
 		expect((await listDeleted(ENV, 'user')).map((d) => d.id)).toEqual(['del-u2']);
+		// Also when only the capitals differ
+		await db().prepare("UPDATE users SET email = 'Del-U2@Example.com' WHERE id = 'del-u2b'").run();
+		await expectError(restore(ENV, 'user', 'del-u2', ADMIN), 409, 'email_in_use');
 	});
 
 	it('an admin cannot delete their own account', async () => {
@@ -193,7 +197,8 @@ describe('cleanup', () => {
 			)
 			.run();
 		await db().prepare(`INSERT INTO password_login_attempts (email, window_start, failures) VALUES ('del-u4@example.com', 1, 1)`).run();
-		for (const purpose of ['sign_up', 'reset', 'passkey'] as const) await recordCode(db(), purpose, 'del-u4@example.com', '123456');
+		for (const purpose of ['sign_up:b1', 'reset', 'passkey'] as const) await recordCode(db(), purpose, 'del-u4@example.com', '123456');
+		await takeSignUpCode(db(), 'del-u4@example.com', '203.0.113.9');
 		await Storage.set(storage, LEGACY_USER_KEYS.user('default', 'del-u4'), { id: 'del-u4' });
 		await Storage.set(storage, LEGACY_USER_KEYS.email('default', 'del-u4@example.com'), { userId: 'del-u4' });
 
@@ -217,7 +222,8 @@ describe('cleanup', () => {
 		// Nothing keyed by the email is left: the subject record, sign-in attempts, codes
 		expect(await Storage.get(storage, ['email', 'del-u4@example.com', 'subject'])).toBeUndefined();
 		expect(await db().prepare(`SELECT 1 FROM password_login_attempts WHERE email = 'del-u4@example.com'`).first()).toBeNull();
-		expect(await db().prepare(`SELECT 1 FROM password_codes WHERE email LIKE '%del-u4@example.com'`).first()).toBeNull();
+		expect(await db().prepare(`SELECT 1 FROM password_codes WHERE email LIKE '%del-u4@example.com%'`).first()).toBeNull();
+		expect(await db().prepare(`SELECT 1 FROM openauth_atomic WHERE key LIKE 'sign_up_codes%del-u4@%'`).first()).toBeNull();
 		expect(await db().prepare(`SELECT 1 FROM user_invites WHERE user_id = 'del-u4'`).first()).toBeNull();
 		// The revocation that outlives the account names the user by id only, never the email
 		const revocations = (await db().prepare(`SELECT * FROM user_revocations WHERE user_id = 'del-u4'`).all()).results;

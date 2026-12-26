@@ -13,6 +13,7 @@ import { createLoginSuccessEvent, createLoginFailedEvent } from '../audit-events
 import { trackEvent } from '../utils/analytics';
 import { sinkDecision, sinkKey, storeSinkCode, markRunUser, type RunUsersEnv } from '../utils/e2e-sink';
 import { CODE_TTL_SECONDS, recordCode, reserveCode } from '../security/password-attempts';
+import { signUpIn, takeSignUpCode } from '../security/sign-up-codes';
 import type { RBACServiceImpl } from '@al-ummah-now/openauth/rbac/index';
 import { Storage, type StorageAdapter } from '@al-ummah-now/openauth/storage/storage';
 import type { PasswordSendCodeError } from '@al-ummah-now/openauth/provider/password';
@@ -208,26 +209,33 @@ export function createOnSuccessHandler(
 	): Promise<Response> => {
 		// Enterprise issuer: email can be in properties (from password provider) or directly on value
 		let email = String(value.properties?.email || value.email || '');
-		// Passkey sign-in: the account is the credential's owner, never an email typed on the page
+		// Passkey sign-in: the account is the credential's owner, never an email typed on the page.
+		// Silent sign-on: the account the browser is signed in to (below).
+		let knownUser: Awaited<ReturnType<UserServiceLike['getUserByEmail']>> = null;
 		if (value.provider === 'passkey') {
 			const passkeyUserId = String(value.userID ?? '');
 			const row = db && passkeyUserId
-				? await db.prepare('SELECT id, email, metadata FROM users WHERE id = ?1 AND deleted_at IS NULL').bind(passkeyUserId).first<{ id: string; email: string; metadata: string | null }>()
+				? await db.prepare('SELECT id, email, status, deleted_at, metadata FROM users WHERE id = ?1 AND tenant_id = ?2 AND deleted_at IS NULL').bind(passkeyUserId, _tenant?.id || currentTenantId()).first<{ id: string; email: string; status: string; deleted_at: null; metadata: string | null }>()
 				: null;
 			if (isSystemUser({ id: passkeyUserId, metadata: row?.metadata })) return await refuse('', passkeyUserId, 'system', 'passkey');
 			if (!row) return await refuse('', passkeyUserId, 'deleted', 'passkey');
 			email = row.email;
+			knownUser = row;
 		}
 		logger.info('Authentication successful', { provider: value.provider });
 
 		try {
 			// Look up user via OpenAuth's UserService
 			const tenantId = _tenant?.id || currentTenantId();
-			let existingUser = await staged(timer, 'onsuccess.user', () => userService.getUserByEmail(tenantId, email));
-
-			// Silent sign-on carries the session account's id: a deleted account (hidden
-			// from the email lookup) must be refused, not re-created as a new user (#662)
+			// The passkey's or the browser sign-in's own account, also when another one has the same address
 			const sessionUserId = value.provider === 'session' ? String(value.properties?.id ?? (value as { id?: unknown }).id ?? '') : '';
+			if (sessionUserId && db) {
+				knownUser = await staged(timer, 'onsuccess.user', () => db.prepare('SELECT id, email, status, deleted_at, metadata FROM users WHERE id = ?1 AND tenant_id = ?2 AND deleted_at IS NULL').bind(sessionUserId, tenantId).first());
+				if (knownUser && knownUser.email.toLowerCase() !== email.toLowerCase()) email = knownUser.email;
+			}
+			let existingUser = knownUser ?? (await staged(timer, 'onsuccess.user', () => userService.getUserByEmail(tenantId, email)));
+
+			// A deleted account (hidden from both lookups) must be refused, not re-created as a new user (#662)
 			if (!existingUser && sessionUserId && db) {
 				const state = await staged(timer, 'onsuccess.state', () => readAccountState(db, sessionUserId));
 				if (isRefusedAccountState(state)) return await refuse(email, sessionUserId, state, 'session');
@@ -456,6 +464,8 @@ export interface SendCodeContext {
 	/** The sign-in's theme `email` section (colours, header image) */
 	emailTheme?: import('../email-templates').EmailTheme;
 	onRateLimit?: (retryAfterSeconds: number) => void;
+	/** Too many sign-up codes went to this address today (security/sign-up-codes.ts) */
+	onDailyLimit?: () => void;
 	/**
 	 * The code was not sent for a reason on our side (revoked or missing RESEND_API_KEY,
 	 * Resend failing or unreachable): the page must not ask the user to check the address (#226)
@@ -621,8 +631,17 @@ export function createSendCodeHandler(
 
 			// The code's attempt counter and expiry (AU-2); the provider's checkCode
 			// hook rejects any code without a live row here
-			if (!reserved) await recordCode(env.AUTH_DB, 'sign_up', email, code);
-			else if (!(await reserved.fill(code))) {
+			let counted: Awaited<ReturnType<typeof takeSignUpCode>> = null;
+			if (!reserved) {
+				counted = await takeSignUpCode(env.AUTH_DB, email, clientIP);
+				if (!counted) {
+					logger.warn('Too many sign-up codes for one address today');
+					recordRateLimitDenial(handlerCtx, '/sendCode', `sign-up-day:${email.toLowerCase()}`, email);
+					handlerCtx.onDailyLimit?.();
+					return CODE_SEND_FAILED;
+				}
+				await recordCode(env.AUTH_DB, await signUpIn(request), email, code);
+			} else if (!(await reserved.fill(code))) {
 				logger.info('A newer reset code was asked for; not sending this one');
 				return;
 			}
@@ -648,7 +667,10 @@ export function createSendCodeHandler(
 				// Runs after RESEND_API_KEY resolves, so a missing secret still fails here.
 				// The sink secret did not resolve (warned in sinkDecision): fail closed, never
 				// mail an E2E address, so the test reads "code not sent" instead of an empty sink.
-				if (sink === 'unavailable') return CODE_SEND_FAILED;
+				if (sink === 'unavailable') {
+					await counted?.giveBack();
+					return CODE_SEND_FAILED;
+				}
 				if (sinkThisCode) {
 					await storeSinkCode(env, email, code);
 					logger.info('Verification code stored in E2E sink');
@@ -693,6 +715,7 @@ export function createSendCodeHandler(
 					});
 				}
 			} catch (error) {
+				await counted?.giveBack().catch(() => undefined);
 				// Reason, Resend's status and error name only: never the address or the key
 				const failure = deliveryFailureOf(error);
 				logger.error('Failed to send login code', {

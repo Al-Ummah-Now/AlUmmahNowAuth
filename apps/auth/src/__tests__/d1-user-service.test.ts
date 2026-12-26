@@ -228,6 +228,23 @@ describe('delete', () => {
 		expect((await service().getUserByEmail(T, 'caps@example.com'))?.id).toBe('usr_caps_z');
 	});
 
+	it('an account that shares its address with an older one can still be edited', async () => {
+		const s = service();
+		const user = await s.createUser(T, { email: 'caps-pair@example.com' });
+		await env.AUTH_DB.prepare("INSERT INTO users (id, tenant_id, email, status, created_at, updated_at) VALUES ('usr_caps_pair', ?1, 'Caps-Pair@example.com', 'active', 1, 1)").bind(T).run();
+		expect((await s.updateUser(T, user.id, { email: 'caps-pair@example.com', name: 'New name' })).name).toBe('New name');
+	});
+
+	it('an email that another account has with capitals cannot be taken', async () => {
+		const s = service();
+		await env.AUTH_DB.prepare("INSERT INTO users (id, tenant_id, email, status, created_at, updated_at) VALUES ('usr_caps_owner', ?1, 'Caps-Owner@example.com', 'active', 1, 1)").bind(T).run();
+		const user = await s.createUser(T, { email: 'caps-other@example.com' });
+		expect(await codeOf(s.updateUser(T, user.id, { email: 'caps-owner@example.com' }))).toBe('email_already_exists');
+		expect(await codeOf(s.createUser(T, { email: 'caps-owner@example.com' }))).toBe('email_already_exists');
+		// Its own address, without the capitals, is fine
+		expect((await s.updateUser(T, 'usr_caps_owner', { email: 'caps-owner@example.com' })).email).toBe('caps-owner@example.com');
+	});
+
 	it('a second delete answers user_not_found, as before', async () => {
 		const s = service();
 		const user = await s.createUser(T, { email: 'twice@example.com' });

@@ -225,6 +225,15 @@ describe('POST /provisioning/invites', () => {
 		expect(res.json.user.id).toBe('usr_existing_member');
 	});
 
+	it('finds an old account whose email has capitals', async () => {
+		await DB()
+			.prepare(`INSERT INTO users (id, tenant_id, email, status, created_at, updated_at) VALUES ('usr_caps_member', 'default', 'Caps.Member@Example.com', 'active', 1, 1)`)
+			.run();
+		const res = (await invite({ email: 'caps.member@example.com' })).res;
+		expect(res.status).toBe(409);
+		expect(res.json.user.id).toBe('usr_caps_member');
+	});
+
 	it('refuses a second invite for the same email (already_invited), never a second account', async () => {
 		const first = await invite({ email: 'twice@example.com' });
 		const res = (await invite({ email: 'Twice@Example.com' })).res;
@@ -826,7 +835,8 @@ describe('revoke, restore, purge', () => {
 		expect(await users.getUserByEmail('default', 'revoked@example.com')).toBeNull();
 	});
 
-	it('restore brings both back while the email is still free, and refuses when it is taken', async () => {
+	it.each(['restore@example.com', 'Restore@Example.com'])('restore brings both back while the email is still free, and refuses when it is taken (%s)', async (takenAs) => {
+		await DB().prepare(`DELETE FROM users WHERE id = 'usr_took_email'`).run();
 		const { body } = await invite({ email: 'restore@example.com' });
 		await call('POST', `/provisioning/invites/${body.inviteId}/revoke`, {});
 		const res = await call('POST', `/provisioning/invites/${body.inviteId}/restore`, {});
@@ -835,7 +845,7 @@ describe('revoke, restore, purge', () => {
 		expect(await DB().prepare(`SELECT 1 FROM admin_deletions WHERE kind = 'user' AND item_id = ?`).bind(body.userId).first()).toBeNull();
 
 		await call('POST', `/provisioning/invites/${body.inviteId}/revoke`, {});
-		await DB().prepare(`INSERT INTO users (id, tenant_id, email, status, created_at, updated_at) VALUES ('usr_took_email', 'default', 'restore@example.com', 'active', 1, 1)`).run();
+		await DB().prepare(`INSERT INTO users (id, tenant_id, email, status, created_at, updated_at) VALUES ('usr_took_email', 'default', ?, 'active', 1, 1)`).bind(takenAs).run();
 		const refused = await call('POST', `/provisioning/invites/${body.inviteId}/restore`, {});
 		expect(refused.status).toBe(409);
 		expect(refused.json.error).toBe('email_taken');

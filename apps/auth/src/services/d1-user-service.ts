@@ -245,8 +245,14 @@ export class D1UserService implements UserService {
 	}
 
 	async updateUser(tenantId: string, userId: string, params: UpdateUserParams): Promise<User> {
-		await this.requireLive(tenantId, userId);
+		const current = await this.requireLive(tenantId, userId);
 		const email = params.email !== undefined ? normalizeEmail(params.email) : null;
+		// The unique index compares exactly; an old row can have the same address with capitals
+		const taken = email && email !== normalizeEmail(current.email) && (await this.db
+			.prepare('SELECT 1 FROM users WHERE lower(email) = ?2 AND +tenant_id = ?1 AND deleted_at IS NULL AND id != ?3 LIMIT 1')
+			.bind(tenantId, email, userId)
+			.first());
+		if (taken) throw new UserError('email_already_exists', `Email '${email}' is already registered`);
 		try {
 			const user = await this.update(
 				`UPDATE users SET
