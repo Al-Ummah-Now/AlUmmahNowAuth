@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import SendEmail from '../email';
+import SendEmail, { SEND_TIMEOUT_MS } from '../email';
+import { deliveryFailureOf } from '../email/delivery-failure';
 
 const options = {
   apiKey: 're_test',
@@ -54,6 +55,25 @@ describe('SendEmail', () => {
     await expect(SendEmail(options)).rejects.toThrow('Unable to send email after 1 attempt.');
     expect(fetchEmail).toHaveBeenCalledTimes(1);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('gives up on a send that gets no answer, and says it was the network', async () => {
+    fetchEmail.mockImplementation(() => new Promise(() => {}));
+    const failed = SendEmail(options).catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(SEND_TIMEOUT_MS);
+    const error = await failed;
+    expect(error).toBeInstanceOf(Error);
+    expect(deliveryFailureOf(error).reason).toBe('network');
+    expect(fetchEmail).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('the time limit covers the tries together', async () => {
+    fetchEmail.mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve(resendError(503)), 9000)));
+    const started = Date.now();
+    const failed = SendEmail({ ...options, maxRetries: 10 }).catch(() => Date.now() - started);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(await failed).toBeLessThanOrEqual(SEND_TIMEOUT_MS);
   });
 
   it('stops on a Resend validation error without a statusCode in the body', async () => {
