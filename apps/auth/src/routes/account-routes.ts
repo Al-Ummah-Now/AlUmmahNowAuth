@@ -20,7 +20,7 @@ import { decodeProtectedHeader, jwtVerify, type JWTPayload } from 'jose';
 import { D1UserAdapter } from '@al-ummah-now/openauth';
 import { D1UserService } from '../services/d1-user-service';
 import { issuerKeySet } from '../utils/jwks-cache';
-import { Storage } from '@al-ummah-now/openauth/storage/storage';
+import { forgetAddresses } from '../security/address-records';
 import { authStorage } from '../storage/auth-storage';
 import { removeAllRefreshTokens } from '@al-ummah-now/openauth/refresh-token';
 import type { StorageAdapter } from '@al-ummah-now/openauth/storage/storage';
@@ -226,9 +226,7 @@ export async function handleDeleteAccount(request: Request, env: Env, ctx: Execu
 	ctx.waitUntil(enqueue(env, event.jtis, now));
 	await userAdapter.revokeAllUserSessions(row.tenant_id, row.id);
 	// The password credential: the deleted account can't be signed in to again
-	for (const email of new Set([row.email, row.email.toLowerCase()])) {
-		await Storage.remove(storage, ['email', email, 'password']);
-	}
+	await forgetAddresses(env.AUTH_DB, storage, row.email);
 
 	// No refresh token of this user can mint access tokens any more: KV (OpenAuth) and D1
 	const kvRefreshTokensRemoved = await removeRefreshTokens(storage, user.subject);

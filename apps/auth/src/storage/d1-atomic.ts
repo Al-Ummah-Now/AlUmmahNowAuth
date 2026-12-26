@@ -13,6 +13,10 @@
  * - increment: INSERT … ON CONFLICT DO UPDATE SET value = value + ? RETURNING value
  * - removePrefix: DELETE … WHERE key in [prefix, prefix + U+FFFF)
  *
+ * The records of a password change (BY_ADDRESS) have a hash of the email address in the key, never the
+ * address: they outlive a deleted account by some minutes, and one of them must (it refuses codes
+ * confirmed before the deletion).
+ *
  * Table: openauth_atomic (migrations/0021_openauth_atomic.sql). Expired rows
  * are invisible to every operation and deleted by the token-cleanup cron.
  */
@@ -21,6 +25,17 @@ import { joinKey, type AtomicStorageAdapter } from '@al-ummah-now/openauth/stora
 const TABLE = 'openauth_atomic';
 const LIVE = '(expires_at IS NULL OR expires_at > ?)';
 
+/** Key families whose second part is an email address: password:changed for up to 30 minutes, the others 2 at most. */
+const BY_ADDRESS = new Set(['password:changed', 'recent_password', 'password_lock']);
+
+/** The row's key. */
+export async function atomicKey(key: string[]): Promise<string> {
+	const [family, address] = key;
+	if (key.length !== 2 || !BY_ADDRESS.has(family!)) return joinKey(key);
+	const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${family}\n${address}`));
+	return joinKey([family!, Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')]);
+}
+
 const ms = (expiry?: Date) => (expiry ? expiry.getTime() : null);
 
 export function D1AtomicStorage(db: D1Database): AtomicStorageAdapter {
@@ -28,7 +43,7 @@ export function D1AtomicStorage(db: D1Database): AtomicStorageAdapter {
 		async get(key) {
 			const row = await db
 				.prepare(`SELECT value FROM ${TABLE} WHERE key = ? AND ${LIVE}`)
-				.bind(joinKey(key), Date.now())
+				.bind(await atomicKey(key), Date.now())
 				.first<{ value: string }>();
 			return row ? JSON.parse(row.value) : undefined;
 		},
@@ -39,7 +54,7 @@ export function D1AtomicStorage(db: D1Database): AtomicStorageAdapter {
 					`INSERT INTO ${TABLE} (key, value, expires_at) VALUES (?, ?, ?)
 					 ON CONFLICT(key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at`,
 				)
-				.bind(joinKey(key), JSON.stringify(value), ms(expiry))
+				.bind(await atomicKey(key), JSON.stringify(value), ms(expiry))
 				.run();
 		},
 
@@ -51,7 +66,7 @@ export function D1AtomicStorage(db: D1Database): AtomicStorageAdapter {
 					 ON CONFLICT(key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at
 					 WHERE ${TABLE}.expires_at IS NOT NULL AND ${TABLE}.expires_at <= ?`,
 				)
-				.bind(joinKey(key), JSON.stringify(value), ms(expiry), Date.now())
+				.bind(await atomicKey(key), JSON.stringify(value), ms(expiry), Date.now())
 				.run();
 			return (result.meta?.changes ?? 0) === 1;
 		},
@@ -59,7 +74,7 @@ export function D1AtomicStorage(db: D1Database): AtomicStorageAdapter {
 		async replace(key, expected, value, expiry) {
 			const result = await db
 				.prepare(`UPDATE ${TABLE} SET value = ?, expires_at = ? WHERE key = ? AND value = ? AND ${LIVE}`)
-				.bind(JSON.stringify(value), ms(expiry), joinKey(key), JSON.stringify(expected), Date.now())
+				.bind(JSON.stringify(value), ms(expiry), await atomicKey(key), JSON.stringify(expected), Date.now())
 				.run();
 			return (result.meta?.changes ?? 0) === 1;
 		},
@@ -67,13 +82,13 @@ export function D1AtomicStorage(db: D1Database): AtomicStorageAdapter {
 		async take(key) {
 			const row = await db
 				.prepare(`DELETE FROM ${TABLE} WHERE key = ? AND ${LIVE} RETURNING value`)
-				.bind(joinKey(key), Date.now())
+				.bind(await atomicKey(key), Date.now())
 				.first<{ value: string }>();
 			return row ? JSON.parse(row.value) : undefined;
 		},
 
 		async remove(key) {
-			await db.prepare(`DELETE FROM ${TABLE} WHERE key = ?`).bind(joinKey(key)).run();
+			await db.prepare(`DELETE FROM ${TABLE} WHERE key = ?`).bind(await atomicKey(key)).run();
 		},
 
 		async removePrefix(prefix) {
@@ -99,7 +114,7 @@ export function D1AtomicStorage(db: D1Database): AtomicStorageAdapter {
 					                     ELSE ${TABLE}.expires_at END
 					 RETURNING value`,
 				)
-				.bind(joinKey(key), JSON.stringify(by), ms(expiry), now, by, now)
+				.bind(await atomicKey(key), JSON.stringify(by), ms(expiry), now, by, now)
 				.first<{ value: string }>();
 			return Number(row?.value ?? by);
 		},

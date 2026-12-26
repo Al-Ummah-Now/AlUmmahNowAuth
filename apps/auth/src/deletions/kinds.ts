@@ -37,6 +37,7 @@ import { deleteBirthDate } from '../birth-date/store';
 import { clearTenantCache } from '../services/tenant-cache';
 import { logger } from '../logger';
 import { codesOf } from '../security/password-attempts';
+import { forgetAddresses } from '../security/address-records';
 import { isLastSuperAdmin, LAST_SUPER_ADMIN } from '../security/role-changes';
 import { enqueue, recordAccountEvent } from '../account-events/record';
 import { withoutAccountEvents } from '../account-events/types';
@@ -221,12 +222,7 @@ const user: KindHandler = {
 			// The credential belongs to the email; another live account with it keeps it
 			const live = await db.prepare('SELECT 1 FROM users WHERE lower(email) = ? AND deleted_at IS NULL').bind(email).first();
 			if (!live) {
-				for (const e of new Set([email, found?.email ?? email])) {
-					await Storage.remove(storage, ['email', e, 'password']);
-					// The password provider writes it on every password sign-in (auth-storage.ts
-					// isSubjectRecord): left behind, the deleted person's email stayed in AUTH_STORAGE
-					await Storage.remove(storage, ['email', e, 'subject']);
-				}
+				await forgetAddresses(db, storage, found?.email ?? email);
 			}
 		}
 		await env.AUTH_STORAGE.delete(`permissions:${userId}`);
@@ -471,17 +467,34 @@ const tenant: KindHandler = {
 		};
 	},
 
-	async purge(env, row) {
+	async purge(env, row, opts) {
 		protectDefaultTenant(row.item_id);
 		const db = env.AUTH_DB;
 		// The generation check prevents an old cleanup from purging a restored or re-deleted tenant.
 		const eligible = `EXISTS (SELECT 1 FROM admin_deletions WHERE kind = 'tenant' AND item_id = ?1 AND deleted_at = ?2)
 			AND EXISTS (SELECT 1 FROM tenants WHERE id = ?1 AND status = 'deleted')`;
-		const prepare = (sql: string) => db.prepare(sql).bind(row.item_id, row.deleted_at);
+		const prepare = (sql: string, ...more: string[]) => db.prepare(sql).bind(row.item_id, row.deleted_at, ...more);
 		const users = 'SELECT id FROM users WHERE tenant_id = ?1';
 		const clients = 'SELECT id FROM oauth_clients WHERE tenant_id = ?1';
 		const exclusiveEmails = `SELECT lower(u.email) AS email FROM users u WHERE u.tenant_id = ?1
 			AND NOT EXISTS (SELECT 1 FROM users other WHERE lower(other.email) = lower(u.email) AND other.tenant_id != ?1)`;
+		// The storage first: the rows that name the addresses go below, so a run that stops here starts again
+		const storage = authStorage(env);
+		const deadline = opts?.deadline ?? Date.now() + PURGE_TIME_BUDGET_MS;
+		for (let after = ''; ; ) {
+			const { results: page } = await prepare(
+				`SELECT u.id, u.email, NOT EXISTS (SELECT 1 FROM users other WHERE lower(other.email) = lower(u.email) AND other.tenant_id != ?1) AS exclusive
+				 FROM users u WHERE u.tenant_id = ?1 AND u.id > ?3 AND ${eligible} ORDER BY u.id LIMIT 25`, after
+			).all<{ id: string; email: string; exclusive: number }>();
+			if (!page.length) break;
+			for (const { id, email, exclusive } of page) {
+				if (Date.now() >= deadline) return 'deferred';
+				await Storage.remove(storage, LEGACY_USER_KEYS.user(row.item_id, id));
+				await Storage.remove(storage, LEGACY_USER_KEYS.email(row.item_id, email.toLowerCase()));
+				if (exclusive) await forgetAddresses(db, storage, email);
+			}
+			after = page.at(-1)!.id;
+		}
 		// Remove dependencies while the tenant's user and client IDs still exist.
 		// Delivery events can be shared with other clients. The event janitor owns their retention.
 		const results = await db.batch([

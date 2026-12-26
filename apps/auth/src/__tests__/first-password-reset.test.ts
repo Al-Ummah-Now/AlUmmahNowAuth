@@ -8,7 +8,11 @@ import '../test-setup';
 import worker from '../index';
 import { ScryptHasher } from '@al-ummah-now/openauth/provider/password';
 import { Storage } from '@al-ummah-now/openauth/storage/storage';
+import { purgeDeleted } from '../deletions/purge';
+import { requestPurge, softDelete } from '../deletions/service';
 import { authStorage } from '../storage/auth-storage';
+import { D1AtomicStorage } from '../storage/d1-atomic';
+import { tracesOf } from './helpers/address-traces';
 import { CloudflarePatchedStorage } from '../storage/cloudflare-patched';
 import { RESET_RESULT } from '../ui/copy';
 import { handleDeferredRevocationMessages } from '../revocation/deferred-queue';
@@ -108,6 +112,55 @@ async function confirmed(email: string, lang: 'en' | 'ar' = 'en') {
 	expect(await (await call(path, { action: 'verify', code })).text()).toContain('name="repeat"');
 	return { call, jar, save: (password = NEW) => call(path, { action: 'update', password, repeat: password }) };
 }
+
+describe('a deleted account', () => {
+	const ADMIN = { userId: 'usr_admin', email: 'admin@mail.alummahnow.net' };
+	async function erased(id: string, email: string) {
+		await softDelete(E(), 'user', id, ADMIN);
+		await requestPurge(E(), 'user', id, ADMIN, email);
+		expect(await purgeDeleted(E())).toMatchObject({ purged: { user: 1 }, failed: { user: 0 } });
+		expect(await statusOf(id)).toBeNull();
+		// The emailed code itself, kept for the test
+		await env.AUTH_STORAGE.delete(sinkKey(email));
+	}
+
+	it('leaves its address nowhere in the storage, after a reset, sign-ins and a code that is still out', async () => {
+		const { id, email } = await account('active');
+		const first = await confirmed(email);
+		const signIn = (await first.save()).headers.get('location')!;
+		await first.call(signIn, { email, password: 'wrong-pass-1' });
+		await first.call(signIn, { email, password: NEW });
+		await confirmed(email);
+		await settle();
+		expect(await tracesOf(env, email)).not.toEqual([]);
+
+		await erased(id, email);
+		expect(await tracesOf(env, email)).toEqual([]);
+		// The mark that refuses earlier codes is there without the address, and ends
+		const { results } = await env.AUTH_DB.prepare("SELECT key, expires_at FROM openauth_atomic WHERE key >= 'password:changed::' AND key < 'password:changed:;'").all<{ key: string; expires_at: number }>();
+		expect(results.length).toBeGreaterThan(0);
+		for (const row of results) {
+			expect(row.key).toMatch(/^password:changed::[0-9a-f]{64}$/);
+			expect(row.expires_at).toBeLessThan(Date.now() + 31 * 60_000);
+		}
+	});
+
+	it('an account that never had a password leaves nothing either', async () => {
+		const { id, email } = await account('invited');
+		await erased(id, email);
+		expect(await tracesOf(env, email)).toEqual([]);
+	});
+
+	it('a code confirmed before sets no password on the next account at the address', async () => {
+		const { id, email } = await account('active');
+		const { save } = await confirmed(email);
+		await erased(id, email);
+		await env.AUTH_DB.prepare("INSERT INTO users (id, tenant_id, email, status, created_at, updated_at) VALUES (?1, 'default', ?2, 'active', 1, 1)").bind(`${id}_next`, email).run();
+		await save();
+		await settle();
+		expect(await Storage.get(authStorage(E()), ['email', email, 'password'])).toBeUndefined();
+	});
+});
 
 describe('an account without a password', () => {
 	it.each(['en', 'ar'] as const)('its new password is saved, the sign-in page says so once, and it signs in (%s)', async (lang) => {
@@ -478,7 +531,7 @@ it('removing a password removes the recent one too', async () => {
 	expect(await Storage.get(s, key)).toEqual({ hash: 'h' });
 	await Storage.remove(s, key);
 	expect(await Storage.get(s, key)).toBeUndefined();
-	expect(await env.AUTH_DB.prepare("SELECT count(*) n FROM openauth_atomic WHERE key LIKE 'recent_password%gone@%'").first('n')).toBe(0);
+	expect(await D1AtomicStorage(env.AUTH_DB).get(['recent_password', key[1]!])).toBeUndefined();
 });
 
 it('a made-up result cookie shows nothing', async () => {
