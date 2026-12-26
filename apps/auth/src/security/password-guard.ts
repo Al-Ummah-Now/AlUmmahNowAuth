@@ -48,7 +48,7 @@ export const TURNSTILE_AFTER_FAILURES = 3;
 
 type Lang = 'en' | 'ar';
 
-const COPY = {
+export const GUARD_COPY = {
 	throttled: {
 		en: 'Too many attempts. Please wait a few minutes and try again, or reset your password.',
 		ar: 'محاولات كثيرة جدًا. يُرجى الانتظار بضع دقائق ثم المحاولة مرة أخرى، أو إعادة تعيين كلمة المرور.',
@@ -167,7 +167,7 @@ async function guardRequest(
 		request,
 		checkCode: async (email, code) => {
 			const result = await checkCode(env.AUTH_DB, routedPath(url.pathname) === '/password/register' ? 'sign_up' : 'reset', email, code);
-			if (result === 'locked') copy.error_invalid_code = COPY.codeLocked[lang];
+			if (result === 'locked') copy.error_invalid_code = GUARD_COPY.codeLocked[lang];
 			return result === 'ok';
 		},
 		allowSend: async () => true,
@@ -216,7 +216,7 @@ async function guardRequest(
 		if (to === email || (await underLimit(env.PASSWORD_EMAIL_LIMITER, `email:${to}`))) return true;
 		recordAbuse(env, endpoint, 'rate_limited');
 		logger.warn('Password attempt throttled', { step, action, hasEmail: true });
-		copy.error_code_send_failed = COPY.throttled[lang];
+		copy.error_code_send_failed = GUARD_COPY.throttled[lang];
 		return false;
 	};
 
@@ -268,7 +268,7 @@ async function guardRequest(
 	if (!throttled && !refusedAsBot && partialCode) typed.refusedCode = code;
 
 	if (throttled || refusedAsBot) {
-		const message = refusedAsBot ? HUMAN_CHECK_FAILED[lang] : COPY.throttled[lang];
+		const message = refusedAsBot ? HUMAN_CHECK_FAILED[lang] : GUARD_COPY.throttled[lang];
 		if (throttled) logger.warn('Password attempt throttled', { step, action, hasEmail: email !== undefined });
 		copy.error_invalid_password = message;
 		copy.error_invalid_code = message;

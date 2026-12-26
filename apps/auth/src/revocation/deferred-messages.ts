@@ -12,7 +12,7 @@ export interface DeferredKvEntry {
 }
 
 export type DeferredRevocationMessage =
-	| { type: 'revocation.user'; userId: string; reason: string; now: number; replays?: number }
+	| { type: 'revocation.user'; userId: string; reason: string; now: number; /** Ends what was signed in by `now`, however late it runs. */ pinned?: true; replays?: number }
 	| { type: 'revocation.scope'; scopeKey: string; reason: string; now: number; replays?: number }
 	| { type: 'revocation.end_all_sessions'; userId: string; now: number; replays?: number }
 	| { type: 'revocation.end_one_session'; userId: string; accountSessionId: string; reason: string; now: number; replays?: number }

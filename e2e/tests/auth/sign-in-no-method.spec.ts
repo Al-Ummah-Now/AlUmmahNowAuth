@@ -9,6 +9,8 @@
  *   passkey card again; Skip there says how to sign in next time, then Continue goes on.
  * - "Add a password": register (setup=1) with the email filled in; the emailed code proves the
  *   inbox, then the password is set and the account signs in with it.
+ * - "Forgot password?": the same proof, so the new password is saved; the sign-in page says so, and
+ *   it signs in. A suspended account is told so, and nothing is saved.
  * - The passkey card: two failures make the second button "Continue without a passkey", and
  *   leaving after a failure never snoozes the card.
  *
@@ -193,6 +195,37 @@ test.describe('No sign-in method yet', () => {
     await page.locator('form[data-aun-login] input[name="password"]').fill(password);
     await signsIn(page, () => page.locator('form[data-aun-login] > button').click());
   });
+
+  for (const status of ['active', 'suspended'] as const)
+    test(`"Forgot password?" on ${status === 'active' ? 'an account without a password saves the new one, and it signs in' : 'a suspended account saves nothing and says so'}`, async ({ page }) => {
+      const s = seedNoMethodAccount();
+      if (status === 'suspended') d1(`UPDATE users SET status = 'suspended' WHERE id = ${sql(s.userId)}`);
+      const password = `Aun-${hex(6)}-pass`;
+      const next = () => page.locator('form[data-component="form"] > button[data-component="button"]').click();
+      await openSignIn(page);
+      await page.getByRole('link', { name: 'Forgot password?' }).click();
+      await page.locator('form[data-component="form"] input[name="email"]').fill(s.email);
+      await next();
+      await expect(page.locator('input[name="code"]')).toBeVisible({ timeout: 15_000 });
+      let code: string | null = null;
+      await expect.poll(() => (code = (JSON.parse(kvGet(`test:email:${s.email}`) ?? '{}') as { code?: string }).code ?? null), { timeout: 20_000 }).toBeTruthy();
+      await page.locator('input[name="code"]').fill(code!);
+      await next();
+      await page.locator('input[name="password"]').fill(password);
+      await page.locator('input[name="repeat"]').fill(password);
+      await next();
+      if (status === 'suspended') {
+        await expect(page.locator('[data-page="account-suspended"]')).toBeVisible();
+        expect(kvGet(`email::${s.email}::password`) ?? '').not.toContain('hash');
+        return;
+      }
+      await expect(page).toHaveURL(/\/password\/authorize/);
+      await expect(page.getByRole('status').filter({ hasText: 'Your new password is saved. Sign in with it.' })).toBeVisible();
+      await typeEmail(page, s.email);
+      await page.locator('form[data-aun-login] input[name="password"]').fill(password);
+      await signsIn(page, () => page.locator('form[data-aun-login] > button').click());
+      expect(d1Rows<{ n: number }>(`SELECT COUNT(*) AS n FROM users WHERE email = ${sql(s.email)}`)[0].n).toBe(1);
+    });
 
   test('the passkey card: two failures make it "Continue without a passkey", and leaving never snoozes the card', async ({ page }) => {
     const s = seedNoMethodAccount();

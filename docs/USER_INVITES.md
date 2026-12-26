@@ -156,6 +156,17 @@ passkey. The normal sign-in page never asks it for a password
     password", with the email filled in. Its emailed code proves the inbox;
     then the password is set and the account signs in (an invited account is
     claimed). That finishes setup: the account has a way in.
+- **Forgot password?** works for such an account too (`apps/auth/src/security/password-reset.ts`):
+  the same emailed code, then the new password is saved as its first one, and the
+  sign-in page says "Your new password is saved. Sign in with it." An invited account
+  is claimed by that sign-in. An account that cannot sign in (suspended, deleted, a
+  system or platform account, a paused tenant) gets nothing saved; a suspended one
+  sees "This account is suspended". A confirmed code is good for one new password,
+  within 15 minutes, and only while the password has not changed since. The same
+  account check runs for every reset, also when there is a password already. A saved
+  password works at once: its hash is also in D1, where it counts for two minutes and
+  is deleted by the 10-minute sweep. Every completed reset is audited as
+  `auth.password.reset_completed` (`first_password: true` for a first one).
 - Without JavaScript, a sign-in POST for such an email comes back (still 401)
   with the options showing.
 - **An address that cannot be sent** (`apps/auth/src/ui/field-errors.ts`): sign in,

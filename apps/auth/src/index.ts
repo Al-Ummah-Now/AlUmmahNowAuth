@@ -79,7 +79,8 @@ import { enqueueDeferredRevocation } from "./revocation/deferred-messages";
 import { revokeOnAdminUserAction, revokeOnPasswordChange } from "./revocation/lifecycle";
 import { MaintenanceFreezeError } from './revocation/revocation-list';
 import { passwordEmail, RESEND_FIELD } from './security/password-input';
-import { guardPasswordRequest, isPasswordPage, RETRY_AFTER_SECONDS, routedPath, type PasswordCopy } from "./security/password-guard";
+import { GUARD_COPY, guardPasswordRequest, isPasswordPage, RETRY_AFTER_SECONDS, routedPath, type PasswordCopy } from "./security/password-guard";
+import { passwordReset, showResetResult } from "./security/password-reset";
 import { isEmailAvailable, isEmailOnlyPasswordRoute, withoutEmailLinks } from "./utils/email-availability";
 import { ADMIN_NATIVE_CLIENT_IDS } from "./admin-native-clients";
 import { observeAuthorization } from './errors/authorize';
@@ -687,6 +688,11 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
     const agentRequest = await prepareAgentRequest(env, request, url, path, registryDb);
     if ('response' in agentRequest) return addSecurityHeaders(agentRequest.response, isProduction);
     const authorization = isAuthorize ? observeAuthorization(storage, requestId) : undefined;
+    const reset = passwordReset({
+      request, env, ctx, requestId, userService, homeUrl: signInFallbackUrl(env), theme: openauthTheme,
+      accountAllowed: (userId) => platform.accountAllowed(userId),
+      signOut: (email, userId) => revokeOnPasswordChange(env.AUTH_DB, env.TOKEN_REVOCATIONS, email, env.APP_CONFIG, env.MODERATION_QUEUE, userId),
+    });
     const { app } = createMultiTenantIssuer({
       // Pin the issuer: used for the `iss` claim, discovery documents and token
       // verification instead of the request Host / X-Forwarded-* headers.
@@ -779,6 +785,8 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
             return addCodeResend(page, { lang: locale === 'ar' ? 'ar' : 'en', url: req.url, sent });
           },
           change: async (req, state, form, error, render) => {
+            // Back at the first step with a code error: the confirmed code is too old to save a password
+            if (state.type === 'start' && error?.type === 'invalid_code') passwordCopy.error_invalid_code = GUARD_COPY.codeLocked[locale === 'ar' ? 'ar' : 'en'];
             const page = await passwordUI.change(req, state, form, error, render);
             if (state.type !== 'code') return page;
             const resent = !error && !!form?.has(RESEND_FIELD);
@@ -786,10 +794,10 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
           },
           // Every submitted email code is counted in D1: 5 tries, 15 minutes, single use
           checkCode: passwordGuard.checkCode,
+          // An account without a password gets its first one here too, as from "Add a password"
+          allowPasswordChange: reset.allowed,
           // A password reset signs the account out everywhere (#437)
-          onPasswordChanged: async (email: string) => {
-            await revokeOnPasswordChange(env.AUTH_DB, env.TOKEN_REVOCATIONS, email, env.APP_CONFIG, env.MODERATION_QUEUE);
-          },
+          onPasswordChanged: reset.changed,
         }),
         // Passkey sign-in (AUTH-PASSKEYS): started from the password page; every
         // lookup is by credential id. RP id = the issuer host without "auth."
@@ -842,13 +850,16 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
 
     // Call issuer to handle the request
     // OpenAuth enterprise issuer manages sessions via D1SessionAdapter and sets the __session cookie
-    const issued = await timer.stage('issuer', () => app.fetch(withTrustedIssuerUrl(passwordGuard.request), env, ctx));
+    const issuing = timer.stage('issuer', async () => app.fetch(withTrustedIssuerUrl(passwordGuard.request), env, ctx));
+    // A new password is saved to the end, also when the browser leaves (Save pressed twice)
+    if (pathname === '/password/change' && request.method === 'POST') ctx.waitUntil(issuing.catch(() => undefined));
+    const issued = await issuing;
     authorization?.logFailure(issued);
     if (pathname === '/token' && request.method === 'POST' && issued.status >= 400 && issued.status < 500) {
       const [bucket] = tokenBuckets;
       if (bucket) recordTokenRejection(routerContext, pathname, bucket.key, issued.status);
     }
-    let issuerResponse = await timer.stage('guard.finish', () => passwordGuard.finish(issued));
+    let issuerResponse = await timer.stage('guard.finish', async () => passwordGuard.finish(await reset.finish(issued)));
     if (sendCodeRetryAfter !== undefined) {
       issuerResponse = new Response(issuerResponse.body, {
         status: 429,
@@ -914,6 +925,11 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
         headers.delete('Content-Length');
         issuerResponse = new Response(html, { status: issuerResponse.status, statusText: issuerResponse.statusText, headers });
       }
+    }
+
+    // Forgot password ends here: the sign-in page says whether the new password was saved
+    if (isPage && routedPath(url.pathname) === '/password/authorize') {
+      issuerResponse = showResetResult(issuerResponse, request, locale === 'ar' ? 'ar' : 'en');
     }
 
     // Show/hide on every password box and the messages at the fields; last, because the steps above edit the page as a string
