@@ -115,6 +115,7 @@ async function asked(email: string, lang: 'en' | 'ar' = 'en') {
 	const { code } = JSON.parse((await env.AUTH_STORAGE.get(sinkKey(email)))!);
 	return {
 		call,
+		changePath: path,
 		jar,
 		verify: async () => (await call(path, { action: 'verify', code })).text(),
 		save: (password = NEW, cookies = jar) => call(path, { action: 'update', password, repeat: password }, cookies),
@@ -269,6 +270,26 @@ describe('an account without a password', () => {
 		// So the sign-in page is closed for now too
 		expect((await call(signIn, { email, password: NEW })).status).toBe(429);
 	});
+});
+
+it('locked out: only a saved password ends that, not a code asked for or confirmed', async () => {
+	const { email } = await account('active');
+	const failures = () => env.AUTH_DB.prepare('SELECT failures FROM password_login_attempts WHERE email = ?').bind(email).first<number>('failures');
+	await env.AUTH_DB.prepare('INSERT INTO password_login_attempts (email, window_start, failures) VALUES (?, ?, ?)').bind(email, Math.floor(Date.now() / 1000), MAX_LOGIN_FAILURES).run();
+	const { call, changePath, jar, verify, save } = await asked(email);
+	expect(await failures()).toBe(MAX_LOGIN_FAILURES);
+	expect(await verify()).toContain('name="repeat"');
+	expect(await failures()).toBe(MAX_LOGIN_FAILURES);
+	// Not saved: typed differently the second time
+	await call(changePath, { action: 'update', password: NEW, repeat: `${NEW}x` });
+	expect(await failures()).toBe(MAX_LOGIN_FAILURES);
+
+	// Save pressed twice: both say saved
+	const again = new Map(jar);
+	const answers = await Promise.all([save(), save(NEW, again)]);
+	expect(answers.map((r) => r.status)).toEqual([302, 302]);
+	expect(await failures()).toBeFalsy();
+	expect((await call(answers[0]!.headers.get('location')!, { email, password: NEW })).status).toBe(302);
 });
 
 it('Save pressed twice while KV is slow: both answers say saved, and the save is not left half done', async () => {
