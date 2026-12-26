@@ -642,6 +642,9 @@ export function createSendCodeHandler(
 			// The code's attempt counter and expiry (AU-2); the provider's checkCode
 			// hook rejects any code without a live row here
 			let counted: Awaited<ReturnType<typeof takeSignUpCode>> = null;
+			let recorded: Awaited<ReturnType<typeof recordCode>> | null = null;
+			// The new code did not go out: it does not count, and the one before it still works
+			const notSent = () => Promise.allSettled([counted?.giveBack(), recorded?.putBack()]);
 			if (!reserved) {
 				counted = await takeSignUpCode(env.AUTH_DB, email, clientIP);
 				if (!counted) {
@@ -650,7 +653,12 @@ export function createSendCodeHandler(
 					handlerCtx.onDailyLimit?.();
 					return CODE_SEND_FAILED;
 				}
-				await recordCode(env.AUTH_DB, await signUpIn(request), email, code);
+				try {
+					recorded = await recordCode(env.AUTH_DB, await signUpIn(request), email, code);
+				} catch (error) {
+					await notSent();
+					throw error;
+				}
 			} else if (!(await reserved.fill(code))) {
 				logger.info('A newer reset code was asked for; not sending this one');
 				return;
@@ -678,7 +686,7 @@ export function createSendCodeHandler(
 				// The sink secret did not resolve (warned in sinkDecision): fail closed, never
 				// mail an E2E address, so the test reads "code not sent" instead of an empty sink.
 				if (sink === 'unavailable') {
-					await counted?.giveBack();
+					await notSent();
 					return CODE_SEND_FAILED;
 				}
 				if (sinkThisCode) {
@@ -725,7 +733,7 @@ export function createSendCodeHandler(
 					});
 				}
 			} catch (error) {
-				await counted?.giveBack().catch(() => undefined);
+				await notSent();
 				// Reason, Resend's status and error name only: never the address or the key
 				const failure = deliveryFailureOf(error);
 				logger.error('Failed to send login code', {

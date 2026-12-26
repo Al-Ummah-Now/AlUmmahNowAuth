@@ -4,8 +4,8 @@
  * - `signUpIn`: the code's row (password-attempts.ts) belongs to the browser that asked for it, so
  *   asking again or wrong tries in another browser change nothing for it. The browser is known by the
  *   issuer's flow cookie, which every sign-in sets; only its hash is stored.
- * - `takeSignUpCode`: codes sent to an address in a day. One network gets CODES_PER_NETWORK. After
- *   CODES_PER_DAY in all, a network still gets LATE_CODES_PER_NETWORK, up to MOST_CODES_PER_DAY: so
+ * - `takeSignUpCode`: codes sent to an address in a day. One network gets CODES_PER_NETWORK,
+ *   and an IPv6 /48 (what one customer can have) CODES_PER_SITE in all its networks. After CODES_PER_DAY in all, a network still gets LATE_CODES_PER_NETWORK, up to MOST_CODES_PER_DAY: so
  *   one person who asks for many codes does not end sign-up for whoever has the address. With 5 tries
  *   a code, that maximum also limits the guesses for an address, whatever number of browsers.
  *
@@ -16,6 +16,7 @@ import { D1AtomicStorage } from '../storage/d1-atomic';
 import type { SignUpPurpose } from './password-attempts';
 
 export const CODES_PER_NETWORK = 5;
+export const CODES_PER_SITE = 10;
 export const CODES_PER_DAY = 20;
 export const LATE_CODES_PER_NETWORK = 2;
 export const MOST_CODES_PER_DAY = 100;
@@ -32,14 +33,14 @@ export async function signUpIn(request: Request): Promise<SignUpPurpose> {
 	return `sign_up:${await shortHash(cookie)}`;
 }
 
-/** An IPv4 address, or the /64 of an IPv6 one: a home or a phone has that many addresses. */
-export function networkOf(ip: string): string {
+/** An IPv4 address, or the first groups of an IPv6 one: 4 are its /64 (a home or a phone has that many addresses), 3 its /48. */
+export function networkOf(ip: string, groups = 4): string {
 	if (!ip.includes(':')) return ip;
 	const [head = '', tail] = ip.toLowerCase().split('::');
 	const start = head ? head.split(':') : [];
 	const end = tail ? tail.split(':') : [];
-	const groups = tail === undefined ? start : [...start, ...Array<string>(Math.max(0, 8 - start.length - end.length)).fill('0'), ...end];
-	return groups.slice(0, 4).map((group) => group.replace(/^0+(?=.)/, '')).join(':');
+	const all = tail === undefined ? start : [...start, ...Array<string>(Math.max(0, 8 - start.length - end.length)).fill('0'), ...end];
+	return all.slice(0, groups).map((group) => group.replace(/^0+(?=.)/, '')).join(':');
 }
 
 const countsOf = (email: string) => ['sign_up_codes', email.toLowerCase()];
@@ -48,21 +49,24 @@ const countsOf = (email: string) => ['sign_up_codes', email.toLowerCase()];
 export async function takeSignUpCode(db: D1Database, email: string, ip: string): Promise<{ giveBack(): Promise<void> } | null> {
 	const store = D1AtomicStorage(db);
 	const until = new Date(Date.now() + SIGN_UP_DAY_SECONDS * 1000);
-	const network = [...countsOf(email), await shortHash(`${email.toLowerCase()}\n${networkOf(ip)}`)];
-	const all = [...countsOf(email), 'all'];
-	const add = (key: string[], by: number) => store.increment!(key, by, until);
-
-	const here = await add(network, 1);
-	if (here > CODES_PER_NETWORK) {
-		await add(network, -1);
-		return null;
-	}
-	const giveBack = async () => {
-		await add(network, -1);
-		await add(all, -1);
+	const counter = async (name: string) => [...countsOf(email), await shortHash(`${email.toLowerCase()}\n${name}`)];
+	const taken: string[][] = [];
+	const take = (key: string[]) => {
+		taken.push(key);
+		return store.increment!(key, 1, until);
 	};
-	const total = await add(all, 1);
+	const giveBack = async () => {
+		for (const key of taken) await store.increment!(key, -1, until);
+	};
+	const refuse = async () => {
+		await giveBack();
+		return null;
+	};
+
+	const here = await take(await counter(networkOf(ip)));
+	if (here > CODES_PER_NETWORK) return refuse();
+	if (ip.includes(':') && (await take(await counter(`${networkOf(ip, 3)}/48`))) > CODES_PER_SITE) return refuse();
+	const total = await take([...countsOf(email), 'all']);
 	if (total <= CODES_PER_DAY || (here <= LATE_CODES_PER_NETWORK && total <= MOST_CODES_PER_DAY)) return { giveBack };
-	await giveBack();
-	return null;
+	return refuse();
 }
