@@ -79,7 +79,7 @@ import { enqueueDeferredRevocation } from "./revocation/deferred-messages";
 import { revokeOnAdminUserAction, revokeOnPasswordChange, signOutAccounts } from "./revocation/lifecycle";
 import { MaintenanceFreezeError } from './revocation/revocation-list';
 import { passwordEmail, RESEND_FIELD } from './security/password-input';
-import { GUARD_COPY, guardPasswordRequest, isPasswordPage, RETRY_AFTER_SECONDS, routedPath, type PasswordCopy } from "./security/password-guard";
+import { GUARD_COPY, checkSavedPassword, guardPasswordRequest, isPasswordPage, RETRY_AFTER_SECONDS, routedPath, type PasswordCopy } from "./security/password-guard";
 import { passwordReset, showResetResult } from "./security/password-reset";
 import { isEmailAvailable, isEmailOnlyPasswordRoute, withoutEmailLinks } from "./utils/email-availability";
 import { ADMIN_NATIVE_CLIENT_IDS } from "./admin-native-clients";
@@ -815,6 +815,9 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
           },
           // Every submitted email code is counted in D1: 5 tries, 15 minutes, single use
           checkCode: passwordGuard.checkCode,
+          // The last step of Forgot password sent again: wrong passwords there are failed sign-ins
+          checkSavedPassword: (email, verify) =>
+            checkSavedPassword(env.AUTH_DB, email, verify, (outcome) => recordPasswordSignInFailure(routerContext, outcome)),
           // An account without a password gets its first one here too, as from "Add a password"
           allowPasswordChange: reset.allowed,
           // A password reset signs the account out everywhere (#437)

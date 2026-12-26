@@ -32,7 +32,7 @@ import { isWholeCode, markRefusedCode, markRefusedEmail } from '../ui/field-erro
 import { keepTypedEmail, typedEmail } from '../ui/password-pages';
 import type { PasswordSignInFailure } from './bounded-audit';
 import { signUpIn } from './sign-up-codes';
-import { checkCode, releaseLoginAttempt, reserveLoginSlot } from './password-attempts';
+import { checkCode, releaseLoginAttempt, reserveLoginAttempt, reserveLoginSlot } from './password-attempts';
 import {
 	checkHuman,
 	hasValidBypass,
@@ -123,6 +123,26 @@ async function underLimit(limiter: RateLimit | undefined, key: string): Promise<
 		logger.error('Rate limiter failed', { error: error instanceof Error ? error.message : String(error) });
 		return true;
 	}
+}
+
+/**
+ * For PasswordProvider's `checkSavedPassword` hook: the last step of Forgot password sent again checks
+ * the password typed with it. A wrong one counts as a failed sign-in, and none is checked past that limit.
+ */
+export async function checkSavedPassword(
+	db: D1Database,
+	email: string,
+	verify: () => Promise<boolean>,
+	onFailure: (outcome: PasswordSignInFailure) => void,
+): Promise<boolean> {
+	if (!(await reserveLoginAttempt(db, email))) {
+		onFailure('locked_out');
+		return false;
+	}
+	const right = await verify();
+	if (right) await releaseLoginAttempt(db, email);
+	else onFailure('invalid_credentials');
+	return right;
 }
 
 export async function guardPasswordRequest(
