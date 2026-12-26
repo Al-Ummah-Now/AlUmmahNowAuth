@@ -223,3 +223,10 @@ it('an address that was shared when its turn came, and no longer is at the end, 
 	while ((await run()) === 'deferred');
 	expect(await tracesOf(bindings, '@freed.example.com')).toEqual([]);
 }, 30_000);
+
+it('a place saved without the list of shared addresses: the clean-up starts again', async () => {
+	const { bindings, db } = await dueTenant('old-place', ['a@old-place.example.com']);
+	await db.prepare("UPDATE admin_deletions SET snapshot = json_object('erased_to', 'old-place-00', 'shared', json_array('old-place-00')) WHERE item_id = 'old-place'").run();
+	expect((await purgeDeleted(bindings)).purged.tenant).toBe(1);
+	expect(await tracesOf(bindings, '@old-place.example.com')).toEqual([]);
+}, 30_000);

@@ -483,9 +483,10 @@ const tenant: KindHandler = {
 		// goes on from there.
 		const storage = authStorage(env);
 		const deadline = opts?.deadline ?? Date.now() + PURGE_TIME_BUDGET_MS;
-		const progress = snapshotOf<{ erased_to: string; shared: string[] }>(row);
-		const shared = progress.shared ?? [];
-		for (let after = progress.erased_to ?? ''; ; ) {
+		const progress = snapshotOf<{ erased_to: string; shared_addresses: string[] }>(row);
+		const shared = progress.shared_addresses ?? [];
+		// A place saved without the list (by an earlier version) does not say what was left: start again
+		for (let after = (progress.shared_addresses && progress.erased_to) ?? ''; ; ) {
 			const { results: accounts } = await prepare(
 				`SELECT u.id, u.email, (SELECT json_group_array(other.email) FROM users other WHERE lower(other.email) = lower(u.email) AND other.tenant_id != ?1) AS others
 				 FROM users u WHERE u.tenant_id = ?1 AND u.id > ?3 AND ${eligible} ORDER BY u.id LIMIT 5`, after
@@ -499,7 +500,7 @@ const tenant: KindHandler = {
 				else await forgetAddresses(db, storage, email);
 			}));
 			after = accounts.at(-1)!.id;
-			await prepare("UPDATE admin_deletions SET snapshot = json_set(COALESCE(snapshot, '{}'), '$.erased_to', ?3, '$.shared', json(?4)) WHERE kind = 'tenant' AND item_id = ?1 AND deleted_at = ?2", after, JSON.stringify(shared)).run();
+			await prepare("UPDATE admin_deletions SET snapshot = json_set(COALESCE(snapshot, '{}'), '$.erased_to', ?3, '$.shared_addresses', json(?4)) WHERE kind = 'tenant' AND item_id = ?1 AND deleted_at = ?2", after, JSON.stringify(shared)).run();
 			if (Date.now() >= deadline) return 'deferred';
 		}
 		// An address another tenant had too when its turn came, and nobody else has any more: as each of them wrote it
