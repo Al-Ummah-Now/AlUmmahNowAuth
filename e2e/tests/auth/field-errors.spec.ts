@@ -1,5 +1,5 @@
 /**
- * E2E: an email that cannot be sent is explained at the box, in the page's language, never by the
+ * E2E: an email or an emailed code that cannot be sent is explained at the box, in the page's language, never by the
  * browser's own bubble (apps/auth/src/ui/field-errors.ts): sign in, sign up, forgot password.
  * With JavaScript nothing is sent; without it the server's page says the same. No account, no email.
  */
@@ -12,8 +12,8 @@ test.skip(!/^http:\/\/localhost[:/]/.test(AUTH), 'local stack only: the unit tes
 
 const PROFILE = { id: '109a1087-6626-40f7-8a7f-7f42f83f4f30', redirect: 'http://localhost:3302/callback' };
 const COPY = {
-  en: { missing: 'Enter your email address.', invalid: 'Enter a valid, complete email address.', password: 'Enter your password.' },
-  ar: { missing: 'أدخل بريدك الإلكتروني.', invalid: 'أدخل بريدًا إلكترونيًا صحيحًا وكاملًا.', password: 'أدخل كلمة المرور.' },
+  en: { missing: 'Enter your email address.', invalid: 'Enter a valid, complete email address.', password: 'Enter your password.', code: 'Enter the code from your email.', partCode: 'The code has 6 digits. Enter all of them.', note: 'a code is on its way', again: 'a new code is on its way' },
+  ar: { missing: 'أدخل بريدك الإلكتروني.', invalid: 'أدخل بريدًا إلكترونيًا صحيحًا وكاملًا.', password: 'أدخل كلمة المرور.', code: 'أدخل الرمز الذي وصلك بالبريد.', partCode: 'الرمز مكوّن من ٦ أرقام. أدخلها كلها.', note: 'فالرمز في طريقه إليك', again: 'فهناك رمز جديد في طريقه إليك' },
 };
 
 async function open(page: Page, form: 'authorize' | 'register' | 'change', lang: 'en' | 'ar'): Promise<void> {
@@ -64,6 +64,36 @@ for (const lang of ['en', 'ar'] as const) {
   }
 }
 
+const nobody = () => `nobody-${randomBytes(5).toString('hex')}@e2e.alummahnow.net`;
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`the emailed code (${lang}): an empty or incomplete one is explained at the box and nothing is sent; "Resend code" still works`, async ({ page }) => {
+    await open(page, 'change', lang);
+    await email(page).fill(nobody());
+    await submit(page).click();
+    const code = page.locator('input[name="code"]');
+    await expect(page.locator('[data-aun-code-note]')).toContainText(COPY[lang].note);
+    const posts: string[] = [];
+    page.on('request', (r) => r.method() === 'POST' && r.url().includes('/password/') && posts.push(r.url()));
+    await submit(page).click();
+    await expectError(page, 'code', COPY[lang].code);
+    for (const typed of ['123', '١٢٣']) {
+      await code.fill(typed);
+      await expect(page.locator('[data-aun-field-error]')).toHaveCount(0);
+      await submit(page).click();
+      await expectError(page, 'code', COPY[lang].partCode);
+    }
+    expect(posts).toEqual([]);
+    await page.locator('form:not([data-component]) button').click();
+    await expect(page.locator('[data-aun-code-note]')).toContainText(COPY[lang].again);
+    // A whole code, in either numerals, goes to the server
+    await code.fill('٠٠٠٠٠٠');
+    await submit(page).click();
+    await expect(page.locator('[data-component="form-alert"]')).toBeVisible();
+    expect(posts).toHaveLength(2);
+  });
+}
+
 test('sign in: an account with a password and an empty password box is asked for it at the box', async ({ page }) => {
   await page.route('**/sign-in/method', (route) => route.fulfill({ json: { password: true } }));
   await open(page, 'authorize', 'en');
@@ -82,6 +112,15 @@ test.describe('without JavaScript', () => {
       await submit(page).click();
       await expectError(page, 'email', COPY[lang].invalid);
       await expect(email(page)).toHaveValue('bad@x');
+    });
+
+    test(`the emailed code (${lang}): one only the server refuses comes back with the message at the box`, async ({ page }) => {
+      await open(page, 'change', lang);
+      await email(page).fill(nobody());
+      await submit(page).click();
+      await page.locator('input[name="code"]').fill('12345a');
+      await submit(page).click();
+      await expectError(page, 'code', COPY[lang].partCode);
     });
   }
 });

@@ -78,7 +78,7 @@ import { handleDeferredRevocationMessages, handleTokenRevokeDefer, readBoundedBo
 import { enqueueDeferredRevocation } from "./revocation/deferred-messages";
 import { revokeOnAdminUserAction, revokeOnPasswordChange } from "./revocation/lifecycle";
 import { MaintenanceFreezeError } from './revocation/revocation-list';
-import { passwordEmail } from './security/password-input';
+import { passwordEmail, RESEND_FIELD } from './security/password-input';
 import { guardPasswordRequest, isPasswordPage, RETRY_AFTER_SECONDS, routedPath, type PasswordCopy } from "./security/password-guard";
 import { isEmailAvailable, isEmailOnlyPasswordRoute, withoutEmailLinks } from "./utils/email-availability";
 import { ADMIN_NATIVE_CLIENT_IDS } from "./admin-native-clients";
@@ -101,7 +101,7 @@ import { PASSWORD_COPY, SEND_CODE_UNAVAILABLE, sendCodeRateLimitMessage } from "
 import { ThemeStore } from "./themes/store";
 import { brandedPageTheme } from './ui/branded-layout';
 import { addFieldErrors } from './ui/field-errors';
-import { addCodeResend, addPasswordToggles } from './ui/password-pages';
+import { addCodeResend, addPasswordToggles, addResetCodeNote } from './ui/password-pages';
 import { assetBaseOf, resolveRequestTheme } from "./themes/runtime";
 import { finishThemedResponse, requestedTheme, signInHeaderFor, wantsPage } from "./themes/pages";
 
@@ -407,6 +407,9 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
     // Initialize request context to prevent stale timer usage
     logger.initialRequest(requestId);
 
+    // Work that starts once the answer is ready (a reset code, createSendCodeHandler)
+    const answered = Promise.withResolvers<void>();
+
     // Wrap entire request handling in try-catch for graceful error handling
     try {
     // Log all incoming requests
@@ -655,7 +658,7 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
     const sendCode = createSendCodeHandler(
       userService,
       {
-        request, env, ctx, requestId, url, emailTheme: theme.email, timer,
+        request, env, ctx, requestId, url, emailTheme: theme.email, timer, answered: answered.promise,
         onRateLimit(retryAfterSeconds) {
           sendCodeRetryAfter = retryAfterSeconds;
           passwordCopy.error_code_send_failed = sendCodeRateLimitMessage(locale, retryAfterSeconds);
@@ -774,6 +777,12 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
             if (state.type !== 'code') return page;
             const sent = !error && form?.get('action') === 'register' && !form.has('password');
             return addCodeResend(page, { lang: locale === 'ar' ? 'ar' : 'en', url: req.url, sent });
+          },
+          change: async (req, state, form, error, render) => {
+            const page = await passwordUI.change(req, state, form, error, render);
+            if (state.type !== 'code') return page;
+            const resent = !error && !!form?.has(RESEND_FIELD);
+            return addResetCodeNote(page, { lang: locale === 'ar' ? 'ar' : 'en', email: state.email, resent });
           },
           // Every submitted email code is counted in D1: 5 tries, 15 minutes, single use
           checkCode: passwordGuard.checkCode,
@@ -1034,5 +1043,7 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
       const page = addSecurityHeaders(await renderErrorPage(error, ref, request.url, request, env), isProduction);
       page.headers.set('X-Error-Ref', ref);
       return page;
+    } finally {
+      answered.resolve();
     }
 }

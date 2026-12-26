@@ -4,6 +4,9 @@ import * as v from 'valibot';
 export const MAX_EMAIL_LENGTH = 254;
 export const EMAIL_RULE = v.EMAIL_REGEX;
 
+/** Marks a "Resend code" post on the reset code page, so the page can say a new code is on its way. */
+export const RESEND_FIELD = 'resend';
+
 const Email = v.pipe(v.string(), v.maxLength(MAX_EMAIL_LENGTH), v.regex(EMAIL_RULE));
 
 export function passwordEmail(value: unknown): string | undefined {
@@ -12,10 +15,10 @@ export function passwordEmail(value: unknown): string | undefined {
 	return v.is(Email, email) ? email : undefined;
 }
 
-/** Keep the fields the password provider reads and blank ambiguous or invalid values for its normal error UI. */
+/** Keep the fields the password provider and the page (`resend`) read and blank ambiguous or invalid values for its normal error UI. */
 export function normalizePasswordForm(form: FormData, turnstileField: string): boolean {
 	let changed = false;
-	const limits: Readonly<Record<string, number>> = { email: 254, password: 4096, repeat: 4096, action: 32, code: 32, [turnstileField]: 2048 };
+	const limits: Readonly<Record<string, number>> = { email: 254, password: 4096, repeat: 4096, action: 32, code: 32, [RESEND_FIELD]: 1, [turnstileField]: 2048 };
 	for (const key of new Set(form.keys())) {
 		const values = form.getAll(key);
 		const value = values[0];

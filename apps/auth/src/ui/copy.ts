@@ -35,6 +35,26 @@ export const SEND_CODE_UNAVAILABLE = {
 	ar: 'تعذّر علينا إرسال الرمز الآن. المشكلة من جهتنا وليست في عنوان بريدك. يُرجى المحاولة مرة أخرى بعد بضع دقائق.',
 } as const;
 
+/** How many digits an emailed code has (OpenAuth's password provider). */
+export const EMAILED_CODE_LENGTH = 6;
+
+/**
+ * The reset code page, above the code: the same for every address, so it promises no more than is
+ * known, and says what to do when nothing comes. `address` is markup (the address, isolated).
+ */
+export const RESET_CODE_NOTE = {
+	en: {
+		sent: (address: string) => `If there is an account for ${address}, a code is on its way.`,
+		resent: (address: string) => `If there is an account for ${address}, a new code is on its way. Use the newest one.`,
+		help: 'Nothing after a few minutes? Check the address and your spam folder, or resend the code.',
+	},
+	ar: {
+		sent: (address: string) => `إذا كان هناك حساب بالبريد ${address}، فالرمز في طريقه إليك.`,
+		resent: (address: string) => `إذا كان هناك حساب بالبريد ${address}، فهناك رمز جديد في طريقه إليك. استخدم أحدث رمز.`,
+		help: 'لم يصلك شيء بعد بضع دقائق؟ تحقّق من العنوان ومن مجلد الرسائل غير المرغوب فيها، أو أعد إرسال الرمز.',
+	},
+} as const;
+
 /** The sign-up code page after "Resend code". */
 export const CODE_RESENT = {
 	en: 'We sent you a new code. Use the newest one.',
@@ -51,12 +71,16 @@ export const FIELD_ERRORS = {
 		emailInvalid: 'Enter a valid, complete email address.',
 		password: 'Enter your password.',
 		repeat: 'Enter the password again.',
+		codeMissing: 'Enter the code from your email.',
+		codeIncomplete: `The code has ${formatNumber(EMAILED_CODE_LENGTH, 'en')} digits. Enter all of them.`,
 	},
 	ar: {
 		emailMissing: 'أدخل بريدك الإلكتروني.',
 		emailInvalid: 'أدخل بريدًا إلكترونيًا صحيحًا وكاملًا.',
 		password: 'أدخل كلمة المرور.',
 		repeat: 'أدخل كلمة المرور مرة أخرى.',
+		codeMissing: 'أدخل الرمز الذي وصلك بالبريد.',
+		codeIncomplete: `الرمز مكوّن من ${formatNumber(EMAILED_CODE_LENGTH, 'ar')} أرقام. أدخلها كلها.`,
 	},
 } as const;
 

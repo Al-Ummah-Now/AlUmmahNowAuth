@@ -1,13 +1,10 @@
 /**
  * Tests for the password provider's sendCode callback (createSendCodeHandler).
  *
- * Regression coverage for the "Forgot password?" bug: submitting an unknown
- * email on /password/change used to throw, which escaped the provider and
- * bounced the browser to the client app with server_error (and enumerated
- * accounts). An unknown email must now be a silent no-op so the provider
- * moves to the "enter code" screen exactly as it does for a real account.
+ * "Forgot password?" (/password/change): the answer is always "sent"; the look-up and the
+ * email come after it (reset-code.test.ts has the pages).
  *
- * Delivery failures (Resend error, invalid address, missing secret, rate limit)
+ * Registration: delivery failures (Resend error, invalid address, missing secret, rate limit)
  * must return { type: 'code_send_failed' } instead of throwing, so the provider
  * re-renders the same form with a localized error.
  */
@@ -15,6 +12,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:test';
 import '../test-setup';
 import { sendCodeRateLimitMessage } from '../ui/copy';
+import { backgroundContext } from './helpers/background';
 import { fakeLimiter } from './helpers/fake-limiter';
 import { MemoryStorage } from '@al-ummah-now/openauth/storage/memory';
 import { Storage } from '@al-ummah-now/openauth/storage/storage';
@@ -63,8 +61,9 @@ function makeHandler(
 		method: 'POST',
 		headers: { 'CF-Connecting-IP': options.ip ?? `203.0.113.${ipCounter}` },
 	});
-	const ctx = options.ctx ?? { waitUntil: vi.fn(), passThroughOnException: vi.fn() } as unknown as ExecutionContext;
-	return createSendCodeHandler(
+	const background = backgroundContext();
+	const ctx = options.ctx ?? background.ctx();
+	const sendCode = createSendCodeHandler(
 		userService,
 		{
 			request,
@@ -82,6 +81,12 @@ function makeHandler(
 		},
 		storage
 	);
+	// With what runs after the answer
+	return async (email: string, code: string) => {
+		const result = await sendCode(email, code);
+		await background.settle();
+		return result;
+	};
 }
 
 describe('createSendCodeHandler', () => {
@@ -184,13 +189,12 @@ describe('createSendCodeHandler', () => {
 			expect(sendEmailMock).not.toHaveBeenCalled();
 		});
 
-		it('returns code_send_failed (does not throw) when delivery fails for a real account', async () => {
+		it('answers "sent" when delivery fails', async () => {
 			sendEmailMock.mockRejectedValueOnce(new Error('Resend down'));
 			const sendCode = makeHandler('/password/change', makeUserService(), storage);
 
-			await expect(sendCode(KNOWN_USER_EMAIL, '123456')).resolves.toEqual({
-				type: 'code_send_failed',
-			});
+			await expect(sendCode(KNOWN_USER_EMAIL, '123456')).resolves.toBeUndefined();
+			expect(sendEmailMock).toHaveBeenCalledTimes(1);
 		});
 
 		it('keeps an unknown email a silent no-op even when delivery would fail', async () => {
@@ -300,11 +304,12 @@ describe('createSendCodeHandler: code attempt record (AU-2)', () => {
 		expect(await checkCode(env.AUTH_DB, 'record-me@example.com', '424242')).toBe('locked');
 	});
 
-	it('records nothing for an unknown account on password change', async () => {
-		const { checkCode } = await import('../security/password-attempts');
+	it('without an account on password change, no code is right and the tries are counted', async () => {
+		const { checkCode, MAX_CODE_ATTEMPTS } = await import('../security/password-attempts');
 		const sendCode = makeHandler('/password/change', makeUserService(), MemoryStorage());
 		await sendCode('nobody-here@example.com', '424242');
-		expect(await checkCode(env.AUTH_DB, 'nobody-here@example.com', '424242')).toBe('wrong');
+		for (let i = 0; i < MAX_CODE_ATTEMPTS; i++) expect(await checkCode(env.AUTH_DB, 'nobody-here@example.com', '424242')).toBe('wrong');
+		expect(await checkCode(env.AUTH_DB, 'nobody-here@example.com', '424242')).toBe('locked');
 	});
 });
 

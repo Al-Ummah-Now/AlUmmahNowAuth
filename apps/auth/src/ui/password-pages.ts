@@ -6,11 +6,13 @@
  * - `addPasswordToggles`: a show/hide button on every password box. The button is made by the page's
  *   script, so without JavaScript there is none.
  * - `addCodeResend`: "Resend code" on the sign-up code page, as on the reset page.
+ * - `addResetCodeNote`: what to expect, and what to do when no email comes, on the reset code page.
  */
 import { html } from 'hono/html';
 import { getTranslations } from '@al-ummah-now/openauth/ui/i18n';
 import { withFlowParams } from '@al-ummah-now/openauth/flow';
-import { CODE_RESENT, PASSWORD_COPY, PASSWORD_TOGGLE } from './copy';
+import { RESEND_FIELD } from '../security/password-input';
+import { CODE_RESENT, PASSWORD_COPY, PASSWORD_TOGGLE, RESET_CODE_NOTE } from './copy';
 
 type Lang = 'en' | 'ar';
 
@@ -144,4 +146,26 @@ export function addCodeResend(response: Response, opts: { lang: Lang; url: strin
 			});
 	}
 	return rewriter.transform(response);
+}
+
+const NOTE_STYLE = '[data-aun-code-note] { font-size:var(--font-size-sm); line-height:1.5; text-align:start; overflow-wrap:anywhere; } [data-aun-code-note] p { margin:0; } [data-aun-code-note] p + p { margin-top:.5rem; opacity:.85; }';
+
+/** The reset code page says where a code goes and what to do when none comes: the same words for every address. */
+export function addResetCodeNote(response: Response, opts: { lang: Lang; email: string; resent: boolean }): Response {
+	if (!isHtml(response)) return response;
+	const t = RESET_CODE_NOTE[opts.lang];
+	const address = String(html`<bdi dir="ltr"><strong>${opts.email}</strong></bdi>`);
+	const text = (opts.resent ? t.resent : t.sent)(address);
+	return new HTMLRewriter()
+		.on('form[data-component="form"]', {
+			element(el) {
+				el.prepend(`<style>${NOTE_STYLE}</style><div data-aun-code-note><p>${text}</p><p>${t.help}</p></div>`, { html: true });
+			},
+		})
+		.on('form:not([data-component]) input[name="email"]', {
+			element(el) {
+				el.after(`<input type="hidden" name="${RESEND_FIELD}" value="1"/>`, { html: true });
+			},
+		})
+		.transform(response);
 }

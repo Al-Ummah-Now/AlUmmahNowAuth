@@ -7,6 +7,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { env } from 'cloudflare:test';
 import '../test-setup';
 import worker from '../index';
+import { backgroundContext } from './helpers/background';
 import { registerTestClients, PROFILE } from './helpers/clients';
 import { sinkKey } from '../utils/e2e-sink';
 import { ScryptHasher } from '@al-ummah-now/openauth/provider/password';
@@ -39,7 +40,7 @@ function testEnv(extra: Record<string, unknown> = {}): Env {
 }
 const turnstile = { TURNSTILE_MODE: 'enforce', TURNSTILE_SITE_KEY: TEST_SITE_KEYS.pass, TURNSTILE_SECRET: TEST_SECRETS.pass };
 const refuse = { limit: async () => ({ success: false }) };
-const ctx = () => ({ waitUntil: (p: Promise<unknown>) => void p.catch(() => {}), passThroughOnException: () => {} }) as unknown as ExecutionContext;
+const { ctx, settle } = backgroundContext();
 
 async function call(e: Env, path: string, jar: Jar, init: RequestInit = {}) {
 	const headers = new Headers(init.headers);
@@ -86,6 +87,7 @@ async function createAccount(email: string, password: string) {
 	await Storage.set(CloudflarePatchedStorage({ namespace: env.AUTH_STORAGE }), ['email', email, 'password'], await ScryptHasher().hash(password));
 }
 const sinkCode = async (email: string) => {
+	await settle();
 	const raw = await env.AUTH_STORAGE.get(sinkKey(email));
 	return raw ? (JSON.parse(raw) as { code: string }).code : null;
 };

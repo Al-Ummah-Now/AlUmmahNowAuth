@@ -50,14 +50,20 @@ export async function recordCode(db: D1Database, email: string, code: string, no
 		.run();
 }
 
+/**
+ * A reset code asked for an address that gets none: its row is like any other, so the tries are
+ * counted and answered the same way, but no code matches it.
+ */
+export async function recordUnsentCode(db: D1Database, email: string, now = nowSeconds()): Promise<void> {
+	await recordCode(db, email, crypto.randomUUID(), now);
+}
+
 export type CodeCheck = 'ok' | 'wrong' | 'locked';
 
 /**
  * Counts one guess for `email` and says whether `code` is its current code.
  * 'locked': a code was sent but has no attempt left, expired or was used; the
- * user has to request a new code. An email that never got a code (sendCode
- * sends nothing to unknown accounts) reads 'wrong', like a real account with a
- * wrong guess, so the answer does not reveal which emails have accounts.
+ * user has to request a new code. An address no code was asked for reads 'wrong'.
  */
 export async function checkCode(db: D1Database, email: string, code: string, now = nowSeconds()): Promise<CodeCheck> {
 	const key = email.toLowerCase();

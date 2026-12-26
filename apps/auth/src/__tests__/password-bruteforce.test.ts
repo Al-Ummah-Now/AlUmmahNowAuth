@@ -115,6 +115,7 @@ describe('forgot password: email code brute force', () => {
 
 		const sent = await call(e, `/password/change${query}`, jar, form({ action: 'code', email }));
 		expect(await sent.text()).toContain('name="code"');
+		await settle();
 		const { code } = JSON.parse((await env.AUTH_STORAGE.get(sinkKey(email)))!);
 		const wrong = code === '000000' ? '000001' : '000000';
 
@@ -144,6 +145,7 @@ describe('forgot password: email code brute force', () => {
 		for (const email of [known, unknown]) {
 			const { jar, query } = await startFlow(e, '/password/change');
 			await call(e, `/password/change${query}`, jar, form({ action: 'code', email }));
+			await settle();
 			const res = await call(e, `/password/change${query}`, jar, form({ action: 'verify', code: '999999' }));
 			pages.push((await res.text()).replaceAll(email, 'EMAIL'));
 		}
@@ -157,6 +159,7 @@ describe('forgot password: email code brute force', () => {
 		await createAccount(email, 'Original-pass-123');
 		const { jar, query } = await startFlow(e, '/password/change');
 		await call(e, `/password/change${query}`, jar, form({ action: 'code', email }));
+		await settle();
 		const { code } = JSON.parse((await env.AUTH_STORAGE.get(sinkKey(email)))!);
 		await call(e, `/password/change${query}`, jar, form({ action: 'verify', code: code === '000000' ? '000001' : '000000' }));
 		const res = await call(e, `/password/change${query}`, jar, form({ action: 'verify', code }));
