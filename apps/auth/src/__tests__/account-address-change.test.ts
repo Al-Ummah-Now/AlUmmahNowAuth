@@ -370,6 +370,26 @@ describe('an account gets another address', () => {
 		expect((await move(ADMIN, mail('moved'))).status).toBe(200);
 	});
 
+	it('a later sign-out moves the time on, an older one sent late changes nothing', async () => {
+		await person(OMAR, mail('omar'));
+		const entry = () => db.prepare('SELECT revoked_before AS before, reason FROM user_revocations WHERE user_id = ?').bind(OMAR).first();
+		const at = (seconds: number, reason: 'email_changed' | 'admin_force_logout') => revokeUser({ db }, OMAR, reason, seconds * 1000);
+		await at(100, 'admin_force_logout');
+		await at(50, 'admin_force_logout');
+		expect(await entry()).toEqual({ before: 101, reason: 'admin_force_logout' });
+		// Nobody has signed in at the new address: the reason stays, the time still moves on
+		await at(200, 'email_changed');
+		await at(300, 'admin_force_logout');
+		expect(await entry()).toEqual({ before: 301, reason: 'email_changed' });
+		await at(250, 'admin_force_logout');
+		expect(await entry()).toEqual({ before: 301, reason: 'email_changed' });
+		// Signed in, and signed out again; then the address change comes a second time, late
+		await run('UPDATE users SET last_login_at = 400000 WHERE id = ?', OMAR);
+		await at(500, 'admin_force_logout');
+		await at(200, 'email_changed');
+		expect(await entry()).toEqual({ before: 501, reason: 'admin_force_logout' });
+	});
+
 	it('the worker stops right after the change: refresh and browsers are signed out already', async () => {
 		await person(OMAR, mail('omar'));
 		await signedIn(OMAR);

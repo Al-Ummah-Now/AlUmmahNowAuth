@@ -487,23 +487,25 @@ const tenant: KindHandler = {
 		const shared = progress.shared ?? [];
 		for (let after = progress.erased_to ?? ''; ; ) {
 			const { results: accounts } = await prepare(
-				`SELECT u.id, u.email, NOT EXISTS (SELECT 1 FROM users other WHERE lower(other.email) = lower(u.email) AND other.tenant_id != ?1) AS exclusive
+				`SELECT u.id, u.email, (SELECT json_group_array(other.email) FROM users other WHERE lower(other.email) = lower(u.email) AND other.tenant_id != ?1) AS others
 				 FROM users u WHERE u.tenant_id = ?1 AND u.id > ?3 AND ${eligible} ORDER BY u.id LIMIT 5`, after
-			).all<{ id: string; email: string; exclusive: number }>();
+			).all<{ id: string; email: string; others: string }>();
 			if (!accounts.length) break;
-			await Promise.all(accounts.map(async ({ id, email, exclusive }) => {
+			await Promise.all(accounts.map(async ({ id, email, others }) => {
+				const elsewhere = JSON.parse(others) as string[];
 				await Storage.remove(storage, LEGACY_USER_KEYS.user(row.item_id, id));
 				await Storage.remove(storage, LEGACY_USER_KEYS.email(row.item_id, email.toLowerCase()));
-				if (exclusive) await forgetAddresses(db, storage, email);
-				else shared.push(id);
+				if (elsewhere.length) shared.push(email, ...elsewhere);
+				else await forgetAddresses(db, storage, email);
 			}));
 			after = accounts.at(-1)!.id;
 			await prepare("UPDATE admin_deletions SET snapshot = json_set(COALESCE(snapshot, '{}'), '$.erased_to', ?3, '$.shared', json(?4)) WHERE kind = 'tenant' AND item_id = ?1 AND deleted_at = ?2", after, JSON.stringify(shared)).run();
 			if (Date.now() >= deadline) return 'deferred';
 		}
-		// An address another tenant had too when its turn came, and nobody else has any more
+		// An address another tenant had too when its turn came, and nobody else has any more: as each of them wrote it
 		const { results: freed } = await prepare(
-			`SELECT e.email FROM (${exclusiveEmails} AND u.id IN (SELECT value FROM json_each(?3))) e WHERE ${eligible}`, JSON.stringify(shared)
+			`SELECT s.value AS email FROM json_each(?3) s
+			 WHERE NOT EXISTS (SELECT 1 FROM users other WHERE lower(other.email) = lower(s.value) AND other.tenant_id != ?1) AND ${eligible}`, JSON.stringify(shared)
 		).all<{ email: string }>();
 		await forgetAddresses(db, storage, ...freed.map(({ email }) => email));
 		// Remove dependencies while the tenant's user and client IDs still exist.
