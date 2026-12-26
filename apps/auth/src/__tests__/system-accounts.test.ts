@@ -236,6 +236,21 @@ describe('sign-in: every provider is refused, audited and flagged', () => {
 		expect(userService.createUser).not.toHaveBeenCalled();
 	});
 
+	it.each([
+		['its account is gone', 'usr_ss_gone', 'default'],
+		['its account is deleted', 'usr_ss_deleted', 'default'],
+		['its account is in another tenant', 'usr_ss_live', 'another-tenant'],
+		['it names no account', '', 'default'],
+	])('silent sign-on, %s: refused, whoever has the address now', async (_why, id, tenant) => {
+		await E.AUTH_DB.prepare("INSERT OR REPLACE INTO users (id, tenant_id, email, status, created_at, updated_at, deleted_at) VALUES ('usr_ss_live', 'default', 'ss-live@example.com', 'active', 1, 1, NULL), ('usr_ss_deleted', 'default', 'ss-deleted@example.com', 'deleted', 1, 1, 2)").run();
+		const { handler, userService } = onSuccess({ id: 'usr_ss_other', email: 'ss@example.com', status: 'active' });
+		const res = await handler({ subject }, { provider: 'session', properties: { id, email: 'ss@example.com' }, tenantId: tenant, roles: [] }, { id: tenant });
+		expect(res.status).toBe(403);
+		expect(subject).not.toHaveBeenCalled();
+		expect(userService.getUserByEmail).not.toHaveBeenCalled();
+		expect(userService.createUser).not.toHaveBeenCalled();
+	});
+
 	it('a person still signs in', async () => {
 		const { handler } = onSuccess({ id: PERSON, email: 'person@example.com', status: 'active' });
 		const res = await handler({ subject }, { provider: 'password', properties: { email: 'person@example.com' }, tenantId: 'default', roles: [] }, { id: 'default' });

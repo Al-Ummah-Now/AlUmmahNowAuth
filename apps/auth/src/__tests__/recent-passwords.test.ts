@@ -178,3 +178,23 @@ it('other records do not touch D1', async () => {
 	expect(await s.get(['email', 'x@mail.alummahnow.net', 'subject'])).toBe('sub');
 	expect(spy).not.toHaveBeenCalled();
 });
+
+describe('a deleted password', () => {
+	it('is gone at once, also where KV still answers with it, until a new one is saved', async () => {
+		const key = newKey();
+		await kv().set(key, { hash: 'old' });
+		const late = () => store({ get: async () => ({ hash: 'old' }) });
+		await late().remove(key);
+		expect(await late().get(key)).toBeUndefined();
+		expect(await inKv(key)).toBeUndefined();
+		await late().set(key, { hash: 'new' });
+		expect(await late().get(key)).toEqual({ hash: 'new' });
+	});
+
+	it('KV fails: it is still the password', async () => {
+		const key = newKey();
+		await store().set(key, { hash: 'old' });
+		await expect(store({ remove: down }).remove(key)).rejects.toThrow('down');
+		expect(await store().get(key)).toEqual({ hash: 'old' });
+	}, 15_000);
+});

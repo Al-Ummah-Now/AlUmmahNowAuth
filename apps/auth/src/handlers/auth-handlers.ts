@@ -86,8 +86,14 @@ export interface UserServiceLike {
 	): Promise<{ id: string; email: string; status?: string; deleted_at?: number | null; metadata?: unknown } | null>;
 	createUser(
 		tenantId: string,
-		data: { email: string; name?: string | null }
+		data: { email: string; name?: string | null },
+		options?: { signedUp?: boolean }
 	): Promise<{ id: string; email: string }>;
+	/** Also finds an account D1 does not have yet */
+	getUser?(
+		tenantId: string,
+		userId: string
+	): Promise<{ id: string; email: string; status?: string; deleted_at?: number | null; metadata?: unknown } | null>;
 	updateLastLogin(
 		tenantId: string,
 		userId: string
@@ -228,23 +234,27 @@ export function createOnSuccessHandler(
 			// Look up user via OpenAuth's UserService
 			const tenantId = _tenant?.id || currentTenantId();
 			// The passkey's or the browser sign-in's own account, also when another one has the same address
-			const sessionUserId = value.provider === 'session' ? String(value.properties?.id ?? (value as { id?: unknown }).id ?? '') : '';
-			if (sessionUserId && db) {
-				knownUser = await staged(timer, 'onsuccess.user', () => db.prepare('SELECT id, email, status, deleted_at, metadata FROM users WHERE id = ?1 AND tenant_id = ?2 AND deleted_at IS NULL').bind(sessionUserId, tenantId).first());
-				if (knownUser && knownUser.email.toLowerCase() !== email.toLowerCase()) email = knownUser.email;
+			if (value.provider === 'session') {
+				const sessionUserId = String(value.properties?.id ?? (value as { id?: unknown }).id ?? '');
+				if (sessionUserId) {
+					knownUser = await staged(timer, 'onsuccess.user', async () =>
+						(await db?.prepare('SELECT id, email, status, deleted_at, metadata FROM users WHERE id = ?1 AND tenant_id = ?2 AND deleted_at IS NULL').bind(sessionUserId, tenantId).first<NonNullable<typeof knownUser>>())
+							?? (await userService.getUser?.(tenantId, sessionUserId)) ?? null
+					);
+				}
+				// Never found by its address instead: that can be another account's by now (#662: nor created again)
+				if (!knownUser) {
+					const state = sessionUserId && db ? await staged(timer, 'onsuccess.state', () => readAccountState(db, sessionUserId)) : 'deleted';
+					return await refuse(email, sessionUserId, isRefusedAccountState(state) ? state : 'deleted', 'session');
+				}
+				if (knownUser.email.toLowerCase() !== email.toLowerCase()) email = knownUser.email;
 			}
 			let existingUser = knownUser ?? (await staged(timer, 'onsuccess.user', () => userService.getUserByEmail(tenantId, email)));
-
-			// A deleted account (hidden from both lookups) must be refused, not re-created as a new user (#662)
-			if (!existingUser && sessionUserId && db) {
-				const state = await staged(timer, 'onsuccess.state', () => readAccountState(db, sessionUserId));
-				if (isRefusedAccountState(state)) return await refuse(email, sessionUserId, state, 'session');
-			}
 
 			if (!existingUser) {
 				// User doesn't exist - this is a registration, create them
 				logger.info('Creating new user during registration', { tenantId });
-				existingUser = await staged(timer, 'onsuccess.create', () => userService.createUser(tenantId, { email }));
+				existingUser = await staged(timer, 'onsuccess.create', () => userService.createUser(tenantId, { email }, { signedUp: true }));
 				logger.info('User created successfully', { userId: existingUser.id });
 				// E2E run accounts (QA/stage only): the marker the run teardown requires
 				const created = existingUser;

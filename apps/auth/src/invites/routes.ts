@@ -200,7 +200,7 @@ export async function routeInviteProvisioning(request: Request, env: Env, ctx: E
 		return tooMany();
 	}
 
-	const service = new InviteService(env.AUTH_DB, { events: env, tenantId: currentTenantId(), defaultTtlDays: Number(env.INVITE_TTL_DAYS) || undefined });
+	const service = new InviteService(env.AUTH_DB, { events: env, storage: authStorage(env), tenantId: currentTenantId(), defaultTtlDays: Number(env.INVITE_TTL_DAYS) || undefined });
 	const body = writes ? await readJson(request) : {};
 	const by = (body.actor && typeof body.actor === 'object' ? body.actor : {}) as Record<string, unknown>;
 	const actor: InviteActor = { userId: str(by.id) || `client:${client.id}`, email: str(by.email) || '', clientId: client.id };
@@ -438,8 +438,18 @@ export async function emailLinkIfWaiting(
 		metadata: { inviteId: row!.id, clientId: row!.client_id, by, emailSent: delivery.sent, via: delivery.via, targetEmail: row!.email },
 	}).catch(() => undefined);
 	if (!delivery.sent) return 'send_failed';
-	await scoped.rotateToken(row!.id, { extend: true, locale: lang, allowAccepted: true, sent: true, preset: fresh });
-	return 'sent';
+	return (await saveEmailedLink(scoped, row!, lang, fresh)) ? 'sent' : 'send_failed';
+}
+
+/** Saves a link that was just emailed. False: the invite got another address meanwhile, and the link stays invalid. */
+async function saveEmailedLink(service: InviteService, row: InviteRow, locale: 'en' | 'ar', preset: { token: string; hash: string }): Promise<boolean> {
+	try {
+		await service.rotateToken(row.id, { extend: true, locale, allowAccepted: true, sent: true, emailed: row.email, preset });
+		return true;
+	} catch (error) {
+		if (error instanceof InviteError && error.code === 'email_changed') return false;
+		throw error;
+	}
 }
 
 /** A plausible address (the check the browser's type=email does, without a backtracking regex). */
@@ -546,12 +556,11 @@ export async function routeInvitePage(request: Request, env: Env, ctx: Execution
 		const delivery = await deliverInvite(env, planned, inviteLink(issuerOf(env, request), fresh.token, lang));
 		// Same event as an admin's resend; the invitee asked for it
 		audit(AuditEventType.USER_INVITE_RESENT, row, { by, emailSent: delivery.sent, via: delivery.via, targetEmail: row.email });
-		if (!delivery.sent) {
+		if (!delivery.sent || !(await saveEmailedLink(scoped, row, lang, fresh))) {
 			if (by === 'invitee_request') return null;
 			const csrf = csrfFor(request);
 			return page({ kind: 'send-failed', email: shown, action: again, csrf: csrf.token }, 502, csrf.cookies);
 		}
-		await scoped.rotateToken(row.id, { extend: true, locale: lang, allowAccepted: true, sent: true, preset: fresh });
 		return shown === undefined && by === 'invitee_request' ? null : page({ kind: 'sent', email: shown });
 	};
 

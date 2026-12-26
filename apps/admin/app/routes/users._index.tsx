@@ -988,7 +988,11 @@ export default function Users() {
                   value={editEmail}
                   onChange={(e) => setEditEmail(e.target.value)}
                   disabled={isEditSubmitting}
+                  aria-describedby="email-note"
                 />
+                <p id="email-note" role="status" className="text-sm text-muted-foreground empty:hidden">
+                  {editEmail.trim().toLowerCase() !== editBaseline.email.trim().toLowerCase() && t.editEmailNote}
+                </p>
               </div>
               <fieldset className="grid gap-2" disabled={isEditSubmitting}>
                 <legend className="mb-2 text-sm font-medium">{t.colRoles}</legend>

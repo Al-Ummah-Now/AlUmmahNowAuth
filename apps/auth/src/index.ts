@@ -19,7 +19,7 @@ import { isAllowedOrigin } from "./utils/cors";
 import { addSecurityHeaders } from "./utils/security-headers";
 import { protectAccountAnswer } from "./utils/account-answers";
 import { renderErrorPage, renderNotFoundPage } from "./ui/error-page";
-import { reportAuthError } from "./errors/report";
+import { reportAuthError, reportNeedsAction } from "./errors/report";
 import { flagSystemAccountAttempt } from './security/system-accounts';
 import { markCreatedRunUser } from './custom/run-user-marker';
 import { systemAccountGuard } from './custom/system-account-guard';
@@ -76,7 +76,7 @@ import { BRAND } from "../../../packages/ui/src/brand/index.ts";
 import { guardIssuerStorage, handleTokenRevoke, parseAccessTtl, parseRefreshTtl } from "./revocation/token-gate";
 import { handleDeferredRevocationMessages, handleTokenRevokeDefer, readBoundedBodyText, readDeferTokenFields } from "./revocation/deferred-queue";
 import { enqueueDeferredRevocation } from "./revocation/deferred-messages";
-import { revokeOnAdminUserAction, revokeOnPasswordChange } from "./revocation/lifecycle";
+import { revokeOnAdminUserAction, revokeOnPasswordChange, signOutAccounts } from "./revocation/lifecycle";
 import { MaintenanceFreezeError } from './revocation/revocation-list';
 import { passwordEmail, RESEND_FIELD } from './security/password-input';
 import { GUARD_COPY, guardPasswordRequest, isPasswordPage, RETRY_AFTER_SECONDS, routedPath, type PasswordCopy } from "./security/password-guard";
@@ -436,7 +436,23 @@ async function handleFetch(request: Request, env: Env, ctx: ExecutionContext, re
     // Create UserService and admin user app (Phase 2: OpenAuth migration)
     const userAdapter = new D1UserAdapter({ db: env.AUTH_DB, usersTable: 'users' });
     // D1 is the source of truth for users (AU-3); KV is read only for accounts D1 lacks
-    const userService = new D1UserService({ db: env.AUTH_DB, adapter: userAdapter, legacy: storage });
+    const userService = new D1UserService({
+      db: env.AUTH_DB,
+      adapter: userAdapter,
+      legacy: storage,
+      onAddressChanged: (userId) => signOutAccounts({ db: env.AUTH_DB, kv: env.TOKEN_REVOCATIONS, appConfig: env.APP_CONFIG, queue: env.MODERATION_QUEUE }, [userId]),
+      onCleanupFailed: (error) => {
+        reportNeedsAction(env, ctx, {
+          key: 'auth-address-cleanup',
+          source: 'other',
+          title: 'An old password could not be deleted after an account got another email address',
+          message: error instanceof Error ? error.message : String(error),
+          route: new URL(request.url).pathname,
+          method: request.method,
+          requestId,
+        });
+      },
+    });
     const adminUserApp = new Hono();
     adminUserApp.use('*', requireAdmin());  // M2M auth required
     adminUserApp.use('*', adminContextMiddleware);

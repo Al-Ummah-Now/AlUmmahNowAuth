@@ -2,7 +2,10 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { env } from 'cloudflare:test';
 import '../test-setup';
+import { Storage } from '@al-ummah-now/openauth/storage/storage';
 import worker from '../index';
+import { D1UserService } from '../services/d1-user-service';
+import { authStorage } from '../storage/auth-storage';
 import {
 	CODES_PER_DAY,
 	CODES_PER_NETWORK,
@@ -105,6 +108,29 @@ describe('each browser has its own code', () => {
 		expect(purpose).toMatch(/^sign_up:[0-9a-f]{32}$/);
 		expect(purpose).toBe(await signUpIn(new Request(ORIGIN, { headers: { cookie: 'oa_flow_bind=secret-value' } })));
 		expect(purpose).not.toBe(await signUpIn(new Request(ORIGIN, { headers: { cookie: 'oa_flow_bind=another' } })));
+	});
+});
+
+describe('the password of an account that signs up', () => {
+	const passwordAt = (email: string) => Storage.get(authStorage(testEnv()), ['email', email, 'password']);
+
+	it('stays when the account is made', async () => {
+		const email = newEmail();
+		const mine = await browser('203.0.113.3');
+		await mine.signUp(email);
+		expect((await mine.verify(await codeOf(email))).status).toBe(302);
+		expect(await db().prepare('SELECT 1 FROM users WHERE email = ?').bind(email).first()).not.toBeNull();
+		expect(await passwordAt(email)).toBeDefined();
+	});
+
+	it('an admin made an account there first: the code sent before is refused', async () => {
+		const email = newEmail();
+		const mine = await browser('203.0.113.4');
+		await mine.signUp(email);
+		const code = await codeOf(email);
+		await new D1UserService({ db: db(), adapter: {} as never, legacy: authStorage(testEnv()) }).createUser('default', { email });
+		expect((await mine.verify(code)).status).not.toBe(302);
+		expect(await passwordAt(email)).toBeUndefined();
 	});
 });
 

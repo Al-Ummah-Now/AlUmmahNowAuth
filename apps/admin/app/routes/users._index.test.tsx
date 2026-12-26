@@ -59,8 +59,8 @@ const show = (lang = "en", users = [alice], roles = allRoles, query = "", rank =
   }]);
   render(<Stub initialEntries={[`/users?lang=${lang}${query}`]} hydrationData={{ loaderData: { users: data } }} />);
 };
-const editDialog = () => {
-  fireEvent.click(screen.getAllByTitle(`Edit ${alice.email}`)[0]!);
+const editDialog = (title = `Edit ${alice.email}`) => {
+  fireEvent.click(screen.getAllByTitle(title)[0]!);
   return within(screen.getByRole("dialog"));
 };
 const save = (dialog: ReturnType<typeof within>) => fireEvent.click(dialog.getByRole("button", { name: "Save" }));
@@ -174,6 +174,21 @@ describe("edit user", () => {
     expect(api.getUserRoles).not.toHaveBeenCalled();
     expect(api.assignUserRole).not.toHaveBeenCalled();
     expect(api.removeUserRole).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["en", `Edit ${alice.email}`, "ends their password"],
+    ["ar", `تعديل ${alice.email}`, "يُلغي كلمة مروره"],
+  ] as const)("says what a new address does before it is saved (%s)", async (lang, title, text) => {
+    show(lang);
+    const dialog = editDialog(title);
+    const email = dialog.getByRole("textbox");
+    const note = document.getElementById(email.getAttribute("aria-describedby")!)!;
+    expect(note.textContent).toBe("");
+    fireEvent.change(email, { target: { value: alice.email.toUpperCase() } });
+    expect(note.textContent).toBe("");
+    fireEvent.change(email, { target: { value: "new@example.com" } });
+    expect(note.textContent).toContain(text);
   });
 
   it("shows each failed role operation and retries only the changes that did not save", async () => {
