@@ -1,5 +1,5 @@
 /**
- * E2E: an email or an emailed code that cannot be sent is explained at the box, in the page's language, never by the
+ * E2E: an email, a new password or an emailed code that cannot be sent is explained at the box, in the page's language, never by the
  * browser's own bubble (apps/auth/src/ui/field-errors.ts): sign in, sign up, forgot password.
  * With JavaScript nothing is sent; without it the server's page says the same. No account, no email.
  */
@@ -12,8 +12,8 @@ test.skip(!/^http:\/\/localhost[:/]/.test(AUTH), 'local stack only: the unit tes
 
 const PROFILE = { id: '109a1087-6626-40f7-8a7f-7f42f83f4f30', redirect: 'http://localhost:3302/callback' };
 const COPY = {
-  en: { missing: 'Enter your email address.', invalid: 'Enter a valid, complete email address.', password: 'Enter your password.', code: 'Enter the code from your email.', partCode: 'The code has 6 digits. Enter all of them.', note: 'a code is on its way', again: 'a new code is on its way' },
-  ar: { missing: 'أدخل بريدك الإلكتروني.', invalid: 'أدخل بريدًا إلكترونيًا صحيحًا وكاملًا.', password: 'أدخل كلمة المرور.', code: 'أدخل الرمز الذي وصلك بالبريد.', partCode: 'الرمز مكوّن من ٦ أرقام. أدخلها كلها.', note: 'فالرمز في طريقه إليك', again: 'فهناك رمز جديد في طريقه إليك' },
+  en: { missing: 'Enter your email address.', invalid: 'Enter a valid, complete email address.', password: 'Enter your password.', hint: 'At least 8 characters', short: 'This password is too short. Use at least 8 characters.', blank: 'A password can’t be only spaces. Add other characters.', long: 'This password is too long. Use a shorter one.', code: 'Enter the code from your email.', partCode: 'The code has 6 digits. Enter all of them.', note: 'a code is on its way', again: 'a new code is on its way' },
+  ar: { missing: 'أدخل بريدك الإلكتروني.', invalid: 'أدخل بريدًا إلكترونيًا صحيحًا وكاملًا.', password: 'أدخل كلمة المرور.', hint: '٨ أحرف على الأقل', short: 'كلمة المرور قصيرة جدًا. استخدم ٨ أحرف على الأقل.', blank: 'لا يمكن أن تكون كلمة المرور مسافات فقط. أضف أحرفًا أخرى.', long: 'كلمة المرور طويلة جدًا. استخدم كلمة مرور أقصر.', code: 'أدخل الرمز الذي وصلك بالبريد.', partCode: 'الرمز مكوّن من ٦ أرقام. أدخلها كلها.', note: 'فالرمز في طريقه إليك', again: 'فهناك رمز جديد في طريقه إليك' },
 };
 
 async function open(page: Page, form: 'authorize' | 'register' | 'change', lang: 'en' | 'ar'): Promise<void> {
@@ -64,6 +64,50 @@ for (const lang of ['en', 'ar'] as const) {
   }
 }
 
+/** Refused by the rule for a new password: too short (also when each character is several units), blank, too long. */
+const REFUSED = [['abcdefg', 'short'], ['👨‍👩‍👧‍👦'.repeat(7), 'short'], [' '.repeat(12), 'blank'], ['a'.repeat(4097), 'long']] as const;
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`a new password (${lang}): the rule is under the box before typing; one it refuses is explained there and nothing is sent`, async ({ page }) => {
+    await open(page, 'register', lang);
+    const password = page.locator('input[name="password"]');
+    const hint = page.locator('#aun-password-hint');
+    await expect(hint).toBeVisible();
+    await expect(password).toHaveAccessibleDescription(COPY[lang].hint);
+    const posts: string[] = [];
+    page.on('request', (r) => r.method() === 'POST' && r.url().includes('/password/') && posts.push(r.url()));
+    await email(page).fill(nobody());
+    for (const [typed, message] of REFUSED) {
+      await password.fill(typed);
+      await page.locator('input[name="repeat"]').fill(typed);
+      await submit(page).click();
+      await expectError(page, 'password', COPY[lang][message]);
+      await expect(hint).toBeHidden();
+      await password.fill('');
+      await expect(page.locator('[data-aun-field-error]')).toHaveCount(0);
+      await expect(hint).toBeVisible();
+      await expect(password).toHaveAccessibleDescription(COPY[lang].hint);
+    }
+    expect(posts).toEqual([]);
+    // Eight that fit, spaces among them, go on to the next box
+    await password.fill('ab cd ef');
+    await page.locator('input[name="repeat"]').fill('');
+    await submit(page).click();
+    await expectError(page, 'repeat', lang === 'en' ? 'Enter the password again.' : 'أدخل كلمة المرور مرة أخرى.');
+  });
+}
+
+test('sign in does not check the rule: an older, shorter password is sent', async ({ page }) => {
+  await page.route('**/sign-in/method', (route) => route.fulfill({ json: { password: true } }));
+  await open(page, 'authorize', 'en');
+  await expect(page.locator('#aun-password-hint')).toHaveCount(0);
+  await email(page).fill(nobody());
+  await page.locator('input[name="password"]').fill('abc');
+  const post = page.waitForRequest((r) => r.method() === 'POST' && r.url().includes('/password/authorize'));
+  await submit(page).click();
+  await post;
+});
+
 const nobody = () => `nobody-${randomBytes(5).toString('hex')}@e2e.alummahnow.net`;
 
 for (const lang of ['en', 'ar'] as const) {
@@ -112,6 +156,20 @@ test.describe('without JavaScript', () => {
       await submit(page).click();
       await expectError(page, 'email', COPY[lang].invalid);
       await expect(email(page)).toHaveValue('bad@x');
+    });
+
+    test(`a new password (${lang}): one the server refuses comes back with the message at the box`, async ({ page }) => {
+      await open(page, 'register', lang);
+      await expect(page.locator('input[name="password"]')).toHaveAccessibleDescription(COPY[lang].hint);
+      const address = nobody();
+      for (const [typed, message] of REFUSED) {
+        await email(page).fill(address);
+        await page.locator('input[name="password"]').fill(typed);
+        await page.locator('input[name="repeat"]').fill(typed);
+        await submit(page).click();
+        await expectError(page, 'password', COPY[lang][message]);
+        await expect(email(page)).toHaveValue(address);
+      }
     });
 
     test(`the emailed code (${lang}): one only the server refuses comes back with the message at the box`, async ({ page }) => {

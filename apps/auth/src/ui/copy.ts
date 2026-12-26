@@ -1,4 +1,5 @@
 import { formatNumber } from '../../../../packages/ui/src/format.ts';
+import { MIN_PASSWORD_LENGTH } from '../security/password-input';
 
 /** Copy Auth overrides in OpenAuth's password pages (every locale). */
 
@@ -73,6 +74,12 @@ export const CODE_RESENT = {
 	ar: 'أرسلنا إليك رمزًا جديدًا. استخدم أحدث رمز.',
 } as const;
 
+/** Under the box for a new password, before anything is typed (the Arabic plural fits 3 to 10). */
+export const PASSWORD_HINT = {
+	en: `At least ${formatNumber(MIN_PASSWORD_LENGTH, 'en')} characters`,
+	ar: `${formatNumber(MIN_PASSWORD_LENGTH, 'ar')} أحرف على الأقل`,
+} as const;
+
 /**
  * What a sign-in form says at a field it cannot send (ui/field-errors.ts): the page's own words in
  * the page's language, not the browser's bubble. The invite and sign-in link pages use the same ones.
@@ -83,6 +90,9 @@ export const FIELD_ERRORS = {
 		emailInvalid: 'Enter a valid, complete email address.',
 		password: 'Enter your password.',
 		repeat: 'Enter the password again.',
+		passwordShort: `This password is too short. Use at least ${formatNumber(MIN_PASSWORD_LENGTH, 'en')} characters.`,
+		passwordBlank: 'A password can’t be only spaces. Add other characters.',
+		passwordLong: 'This password is too long. Use a shorter one.',
 		codeMissing: 'Enter the code from your email.',
 		codeIncomplete: `The code has ${formatNumber(EMAILED_CODE_LENGTH, 'en')} digits. Enter all of them.`,
 	},
@@ -91,6 +101,9 @@ export const FIELD_ERRORS = {
 		emailInvalid: 'أدخل بريدًا إلكترونيًا صحيحًا وكاملًا.',
 		password: 'أدخل كلمة المرور.',
 		repeat: 'أدخل كلمة المرور مرة أخرى.',
+		passwordShort: `كلمة المرور قصيرة جدًا. استخدم ${formatNumber(MIN_PASSWORD_LENGTH, 'ar')} أحرف على الأقل.`,
+		passwordBlank: 'لا يمكن أن تكون كلمة المرور مسافات فقط. أضف أحرفًا أخرى.',
+		passwordLong: 'كلمة المرور طويلة جدًا. استخدم كلمة مرور أقصر.',
 		codeMissing: 'أدخل الرمز الذي وصلك بالبريد.',
 		codeIncomplete: `الرمز مكوّن من ${formatNumber(EMAILED_CODE_LENGTH, 'ar')} أرقام. أدخلها كلها.`,
 	},
