@@ -259,3 +259,83 @@ h1, h2, h3 {
 .aun-header.shell-header {
   background-color: var(--fanous-c-nav-bg);
 }
+
+/* Larger text on a phone: under 20rem (a 320px phone at 150% counts as 213px, at 200% as 160px) a page is never wider
+   than the screen. Text is not made smaller, only the page titles stop growing at a size their longest word fits; the
+   room comes from the paddings, dates and buttons may take two lines, and a list of facts puts each value under its
+   name. Unlayered: it must beat the utilities. At the normal text size every phone is wider than this. */
+@media not all and (min-width: 20rem) {
+  main {
+    overflow-wrap: break-word;
+  }
+  main :is(.grid, .flex, .inline-flex) > :not(svg) {
+    min-width: 0;
+  }
+  main :is(.grid, .flex, .inline-flex) > svg,
+  main :is(a, button).inline-flex:is(.w-7, .w-8, .w-9, .w-10) {
+    flex: none;
+  }
+  /* a badge or a button beside text goes under it; a card's icon stays beside its title */
+  main .justify-between:not(:has(> svg)) {
+    flex-wrap: wrap;
+  }
+  /* badges are never narrower than their longest word; two that do not fit side by side stand on two lines */
+  main .flex:has(> .inline-flex.py-0\.5) {
+    flex-wrap: wrap;
+  }
+  main :is(.grid, .flex, .inline-flex) > .inline-flex.py-0\.5 {
+    min-width: min-content;
+  }
+  main .whitespace-nowrap {
+    white-space: normal;
+  }
+  main .break-all {
+    word-break: normal;
+    overflow-wrap: anywhere;
+  }
+  /* a card's title goes under its icon when one line has no room for both */
+  main .tracking-tight.flex {
+    flex-wrap: wrap;
+  }
+  main .truncate {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  main :is(a, button).inline-flex:is(.h-8, .h-9, .h-10):not(.w-7, .w-8, .w-9, .w-10) {
+    flex-shrink: 1;
+    max-width: 100%;
+    padding-inline: 0.5rem;
+    height: auto;
+    min-height: 2.25rem;
+    padding-block: 0.25rem;
+  }
+  main :is(input, select, textarea) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  main :is(bdi, code) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  main dl.grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  main dl.grid > dd {
+    margin-block-end: 0.5rem;
+  }
+  main .p-4 {
+    padding: 0.5rem;
+  }
+  main .p-6 {
+    padding: 0.75rem;
+  }
+  main .p-6.pt-0 {
+    padding-block-start: 0;
+  }
+  main .text-3xl {
+    font-size: min(1.875rem, 13vw);
+  }
+  main .text-2xl {
+    font-size: min(1.5rem, 10.5vw);
+  }
+}
