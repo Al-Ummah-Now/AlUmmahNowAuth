@@ -8,8 +8,8 @@
  * - The name is the action, so the button has no aria-pressed. `title` repeats the name.
  * - No "System" option (owner decision 2026-11-13).
  *
- * The icons are Lucide 0.487's `sun` and `moon` (ISC licence), the ones the videos site renders
- * through lucide-react; apps/web checks that these strings still equal lucide-react's output.
+ * The original Lucide drawings (ISC licence) are shared across apps. The videos site uses the
+ * current Sun icon and renders the original Moon path through Lucide's icon factory.
  * Apps outside the monorepo copy the markup exactly and test it against the same strings.
  */
 
@@ -22,7 +22,8 @@ export const SUN_ICON_BODY =
   '<circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path>';
 
 /** lucide `moon` */
-export const MOON_ICON_BODY = '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>';
+export const MOON_ICON_PATH = 'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z';
+export const MOON_ICON_BODY = `<path d="${MOON_ICON_PATH}"></path>`;
 
 /** The button's name, by page language: the mode a click switches to. */
 export const MODE_TOGGLE_LABELS = {

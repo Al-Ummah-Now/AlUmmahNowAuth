@@ -54,7 +54,7 @@ export const ONE_LINE_WIDTHS = [320, 360, 390, 414, 480, 640, 768, 1024, 1280, 1
 
 /**
  * One 64px line (56px below 640px) at every width from 320 to 1440: every visible control sits in
- * the bar (none wraps below it), nothing scrolls sideways, and no link to another site is in the
+ * the bar (none wraps below it), no two overlap (the QA / STAGE badge on the logo aside), nothing scrolls sideways, and no link to another site is in the
  * bar (owner, 2026-11-15: the other apps are in the account menu). Returns one line per problem.
  */
 export async function oneLineProblems(page: Page, label: string): Promise<string[]> {
@@ -70,6 +70,15 @@ export async function oneLineProblems(page: Page, label: string): Promise<string
 				if (!b.width || getComputedStyle(el).visibility === 'hidden' || el.closest('[hidden], .aun-menu')) continue;
 				if (b.top < bar.top - 0.5 || b.bottom > bar.bottom + 0.5) out.push(`${el.className} outside the bar`);
 				if (b.left < -0.5 || b.right > document.documentElement.clientWidth + 0.5) out.push(`${el.className} off screen`);
+			}
+			const row = [...h.querySelectorAll<HTMLElement>('.aun-brand, .aun-env, .aun-lang, .aun-mode, .aun-acct-btn, .aun-signin, .aun-menu-btn')]
+				.filter((el) => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden' && !el.closest('[hidden], .aun-menu'))
+				.map((el) => ({ el, b: el.getBoundingClientRect() }));
+			for (const [i, a] of row.entries()) {
+				for (const c of row.slice(i + 1)) {
+					if (c.el.matches('.aun-env') && a.el.matches('.aun-brand')) continue;
+					if (Math.min(a.b.right, c.b.right) - Math.max(a.b.left, c.b.left) > 0.5) out.push(`${a.el.className} and ${c.el.className} overlap`);
+				}
 			}
 			const sites = h.querySelectorAll('.aun-apps, .aun-app').length;
 			if (sites) out.push(`${sites} links to other sites`);
