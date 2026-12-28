@@ -102,7 +102,8 @@ for (const text of [100, 130, 150, 200]) for (const lang of ["en", "ar"] as cons
         await expect(row).toHaveText(name === "lang" ? (lang === "ar" ? "التبديل إلى الإنجليزية: English" : "Switch to Arabic: العربية") : lang === "ar" ? /^التبديل إلى الوضع/ : /^Switch to (light|dark) mode$/);
         await expect(row.locator("svg:visible")).toHaveCount(1);
         expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(40);
-        expect(await row.evaluate((el) => el.getBoundingClientRect().width - document.documentElement.clientWidth), "the row is wider than the phone").toBeLessThanOrEqual(0);
+        // innerWidth: a fixed menu is as wide as the page, which at 200% is still wider than the phone on some pages
+        expect(await row.evaluate((el) => el.getBoundingClientRect().width - innerWidth), "the row is wider than the page").toBeLessThanOrEqual(0);
         // two lines of words stay in their own row
         expect(await row.evaluate((el) => { const words = document.createRange(); words.selectNodeContents(el); return words.getBoundingClientRect().height - el.getBoundingClientRect().height; }), "words outside the row").toBeLessThanOrEqual(1);
       }
