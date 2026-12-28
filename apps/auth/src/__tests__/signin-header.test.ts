@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { compileBuiltin } from '../../../../packages/ui/src/auth-theme/builtin.ts';
 import { decorateHtml, signInHeaderHtml, SIGN_IN_HEADER_CSS } from '../../../../packages/ui/src/auth-theme/decorate.ts';
-import { brandHtml, envBadgeHtml, langButtonHtml } from '../../../../packages/ui/src/nav/header.js';
+import { brandHtml, envBadgeHtml, langButtonHtml, menuButtonHtml } from '../../../../packages/ui/src/nav/header.js';
 import { modeButtonBothHtml, PAGE_MODE_SCRIPT } from '../../../../packages/ui/src/nav/page-header.ts';
 import { signInHeaderFor } from '../themes/pages';
 import { HEADER_ICON_PATHS, serveIcon } from '../themes/favicon';
@@ -23,14 +23,17 @@ describe('sign-in header', () => {
 		const url = new URL(`${BASE}/password/authorize?client_id=c&theme=fawanees`);
 		const header = signInHeaderHtml(signInHeaderFor(url, 'en', env));
 		expect(header).toBe(
-			'<header class="aun-header" data-testid="aun-header">' +
+			'<header class="aun-header aun-header-more" data-testid="aun-header">' +
+				// a menu button only while larger text has moved controls out of the bar (NAV.md "Larger text")
+				menuButtonHtml({ lang: 'en', panel: 'header-more' }).replace('class="', 'class="aun-more-menu ') +
 				brandHtml({ lang: 'en', href: 'https://profile.auth.qa.alummahnow.net/', app: 'Account', logoSrc: '/brand/logo-64.webp' }) +
 				envBadgeHtml('qa', 'en') +
 				'<div class="aun-header-tools">' +
 				// the language button keeps the sign-in query
 				langButtonHtml({ lang: 'en', href: '/password/authorize?client_id=c&theme=fawanees&lang=ar' }) +
 				modeButtonBothHtml('en') +
-				'</div></header>',
+				'</div>' +
+				header.slice(header.indexOf('<div id="header-more"')),
 		);
 	});
 
@@ -86,7 +89,7 @@ describe('sign-in header', () => {
 
 	it('the admin preview shows the same header, as the chosen scheme, with no script', async () => {
 		const html = await renderPreview(compileBuiltin('fawanees', BASE)!, { page: 'sign-in', lang: 'en', scheme: 'dark', issuer: BASE, profileUrl: env.PROFILE_APP_URL });
-		expect(html).toContain('<header class="aun-header" data-testid="aun-header">');
+		expect(html).toContain('<header class="aun-header aun-header-more" data-testid="aun-header">');
 		expect(html).not.toMatch(/<script\b/);
 		// every style answers for the chosen scheme (the inert script's text aside)
 		expect(html.replace(/<template>[\s\S]*?<\/template>/g, '')).not.toContain('prefers-color-scheme');

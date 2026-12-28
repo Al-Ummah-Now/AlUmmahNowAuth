@@ -175,3 +175,26 @@ export function searchHtml({ lang, action, name = 'q', value = '', placeholder =
     `</form></div>`
   );
 }
+
+/** lucide `languages` (0.487) */
+export const LANG_ICON_BODY =
+  '<path d="m5 8 6 6"></path><path d="m4 14 6-6 2-3"></path><path d="M2 5h12"></path><path d="M7 2h1"></path><path d="m22 22-5-10-5 10"></path><path d="M14 18h6"></path>';
+
+/**
+ * The rows for the controls that leave the bar with larger text on a phone (docs/design/NAV.md "Larger text"):
+ * Search, light/dark, language, in the order they leave. They go once into the app's one menu (its
+ * `.aun-header-panel` or drawer), and the bar takes the class `aun-header-more`; each row shows exactly while its
+ * control is out of the bar. `searchId` is the id given to searchHtml (no Search row without it). The light/dark row
+ * carries `data-aun-mode`: the app's script that handles the bar's button handles it too.
+ */
+export function moreRowsHtml({ lang, dark, href, searchId = '' }) {
+  const l = HEADER_LABELS[lc(lang)];
+  const to = other(lang);
+  return (
+    (searchId
+      ? `<button type="button" class="aun-more aun-more-search" popovertarget="${escapeHtml(searchId)}">${icon('search', SEARCH_ICON_BODY)}<span>${l.search}</span></button>`
+      : '') +
+    `<button type="button" class="aun-more aun-more-mode" data-aun-mode>${modeIconSvg(dark ? 'sun' : 'moon')}<span>${modeToggleLabel(lc(lang), dark)}</span></button>` +
+    `<a class="aun-more aun-more-lang" href="${escapeHtml(href)}" hreflang="${to}">${icon('languages', LANG_ICON_BODY)}<span>${l.switchLang}: <span lang="${to}">${l.otherLang}</span></span></a>`
+  );
+}

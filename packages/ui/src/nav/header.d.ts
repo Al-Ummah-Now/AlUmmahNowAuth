@@ -27,3 +27,6 @@ export declare const SEARCH_ICON_BODY: string;
 export declare const BACK_ICON_BODY: string;
 /** The header search: the phone icon button and the slot (a popover sheet below 1024px) holding the GET form. */
 export declare function searchHtml(opts: { lang: HeaderLang; action: string; name?: string; value?: string; placeholder?: string; id?: string }): string;
+export declare const LANG_ICON_BODY: string;
+/** Menu rows for the controls that leave the bar with larger text (`.aun-header-more`): Search, light/dark, language. */
+export declare function moreRowsHtml(opts: { lang: HeaderLang; dark: boolean; href: string; searchId?: string }): string;

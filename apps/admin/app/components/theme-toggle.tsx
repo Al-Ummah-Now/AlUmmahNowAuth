@@ -44,6 +44,19 @@ export function ModeButton({ lang, dark, onClick }: { lang: AdminLang; dark: boo
   );
 }
 
+/** The same control as a row of the drawer, where it goes with larger text on a phone (NAV.md "Larger text"). */
+export function ThemeRow({ lang, className }: { lang: AdminLang; className: string }) {
+  const mode = useSyncExternalStore<ColorMode | null>(subscribe, () => currentColorMode(), () => null);
+  const copy = MODE_COPY[lang];
+  return (
+    <button type="button" className={`${className} aun-more aun-more-mode`} onClick={() => setColorMode(currentColorMode() === "dark" ? "light" : "dark")}>
+      <ModeIcon icon="sun" />
+      <ModeIcon icon="moon" />
+      <span>{mode === null ? `${copy.toLight} / ${copy.toDark}` : modeToggleLabel(lang, mode === "dark")}</span>
+    </button>
+  );
+}
+
 function subscribe(onChange: () => void) {
   const observer = new MutationObserver(onChange);
   observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });

@@ -258,6 +258,16 @@ jobs:
       - name: Arabic hydration check
         run: pnpm test:hydration
 
+      # The header with larger text (header-text.hydration.ts), for a person to look at: fixed data, no accounts
+      - name: Upload the header's pictures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: header-pictures
+          path: apps/admin/hydration-shots/
+          if-no-files-found: ignore
+          retention-days: 5
+
   # QA deploy + E2E (reusable workflow), one run at a time: every run shares the
   # single QA environment. Serialised by the auth-qa lock (scripts/ci/qa-lock.ts,
   # a git ref changed by compare-and-swap; same as AlUmmahNow's E2E lock), not a

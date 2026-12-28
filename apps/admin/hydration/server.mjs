@@ -167,7 +167,7 @@ const server = createHttpServer(async (req, res) => {
       const origin = `http://localhost:${port}`;
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       return res.end(
-        renderHomePage({ locale, apps: [], user: { id: "u-10", email: "yusuf.rahman@mail.alummahnow.net", roles: [] }, authServerUrl: origin, appUrl: origin, clientId: "profile", path: locale === "ar" ? "/profile?lang=ar" : "/profile" }).replace("</head>", versionScript("profile") + "</head>"),
+        renderHomePage({ locale, apps: [], user: url.searchParams.get("signedOut") === "1" ? null : { id: "u-10", email: "yusuf.rahman@mail.alummahnow.net", roles: [] }, authServerUrl: origin, appUrl: origin, clientId: "profile", path: locale === "ar" ? "/profile?lang=ar" : "/profile" }).replace("</head>", versionScript("profile") + "</head>"),
       );
     }
     if (url.pathname === "/api/passkeys") return json(res, { passkeys: [{ id: "pk-1", name: "Laptop", synced: true, deviceType: "multiDevice", createdAt: NOW - 10 * DAY, lastUsedAt: NOW - DAY }], max: 10, staff: false, signedInWithPasskey: false });

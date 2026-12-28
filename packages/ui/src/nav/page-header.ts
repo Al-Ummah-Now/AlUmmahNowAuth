@@ -9,7 +9,7 @@
  * other apps are in the account menu's "Al Ummah Now apps".
  */
 import { BRAND } from '../brand/index.ts';
-import { brandHtml, envBadgeHtml, langButtonHtml, modeButtonHtml, signInHtml } from './header.js';
+import { brandHtml, envBadgeHtml, langButtonHtml, menuButtonHtml, modeButtonHtml, moreRowsHtml, signInHtml } from './header.js';
 import { MODE_TOGGLE_LABELS, modeIconSvg } from './mode-toggle.js';
 
 export type HeaderLang = 'en' | 'ar';
@@ -57,6 +57,24 @@ export function modeButtonBothHtml(lang: HeaderLang, dark = false): string {
 	return one.replace(icon, modeIconSvg('sun', 'aun-mode-sun') + modeIconSvg('moon', 'aun-mode-moon'));
 }
 
+/** The menu of the pages without one, there only while larger text has moved controls out of the bar. */
+export const MORE_PANEL = 'header-more';
+
+/**
+ * Larger text on a phone (NAV.md "Larger text"): language and light/dark leave the bar for a small menu, whose button
+ * is in the bar only then. At the normal text size neither the button nor the menu is on the page (display: none).
+ */
+function morePartsHtml(lang: HeaderLang, href: string): { button: string; panel: string } {
+	const button = menuButtonHtml({ lang, panel: MORE_PANEL }).replace('class="', 'class="aun-more-menu ');
+	const icon = modeIconSvg('moon');
+	const rows = moreRowsHtml({ lang, dark: false, href });
+	if (!button.includes('aun-more-menu') || !rows.includes(icon)) throw new Error('header.js menuButtonHtml or moreRowsHtml changed');
+	return {
+		button,
+		panel: `<div id="${MORE_PANEL}" class="aun-header-panel aun-more-menu" popover>${rows.replace(icon, modeIconSvg('sun', 'aun-mode-sun') + modeIconSvg('moon', 'aun-mode-moon'))}</div>`,
+	};
+}
+
 export interface PageHeaderOptions {
 	lang: HeaderLang;
 	/** The app's own home. */
@@ -80,15 +98,18 @@ export interface PageHeaderOptions {
  */
 export function pageHeaderHtml(o: PageHeaderOptions): string {
 	const account = o.account ?? (o.signInHref ? signInHtml({ lang: o.lang, href: o.signInHref }) : '');
+	const more = morePartsHtml(o.lang, o.langHref);
 	const row =
+		more.button +
 		brandHtml({ lang: o.lang, href: o.brandHref, app: o.app, name: BRAND.name[o.lang === 'ar' ? 'ar' : 'en'], logoSrc: LOGO_SRC }) +
 		envBadgeHtml(o.environment, o.lang) +
 		`<div class="aun-header-tools">` +
 		langButtonHtml({ lang: o.lang, href: o.langHref }) +
 		modeButtonBothHtml(o.lang) +
 		account +
-		`</div>`;
-	return `<header class="aun-header" data-testid="aun-header">${row}</header>`;
+		`</div>` +
+		more.panel;
+	return `<header class="aun-header aun-header-more" data-testid="aun-header">${row}</header>`;
 }
 
 /**
@@ -96,11 +117,13 @@ export function pageHeaderHtml(o: PageHeaderOptions): string {
  * on screen, and color-scheme following the chosen mode (the shared menus use light-dark()).
  */
 export const PAGE_HEADER_CSS =
-	`.aun-mode .aun-mode-sun{display:none}` +
-	`html.dark .aun-mode .aun-mode-sun{display:block}` +
-	`html.dark .aun-mode .aun-mode-moon{display:none}` +
+	`:is(.aun-mode,.aun-more-mode) .aun-mode-sun{display:none}` +
+	`html.dark :is(.aun-mode,.aun-more-mode) .aun-mode-sun{display:block}` +
+	`html.dark :is(.aun-mode,.aun-more-mode) .aun-mode-moon{display:none}` +
 	// no class yet (no script, or the admin's preview frame): the device's mode
-	`@media (prefers-color-scheme: dark){html:not(.light):not(.dark) .aun-mode .aun-mode-sun{display:block}html:not(.light):not(.dark) .aun-mode .aun-mode-moon{display:none}}` +
+	`@media (prefers-color-scheme: dark){html:not(.light):not(.dark) :is(.aun-mode,.aun-more-mode) .aun-mode-sun{display:block}html:not(.light):not(.dark) :is(.aun-mode,.aun-more-mode) .aun-mode-moon{display:none}}` +
+	// larger text: these bars have no search, so in English nothing leaves them before light/dark does, below 19rem
+	`@media (min-width:19rem){:is(.aun-header,.shell-rail):not(:lang(ar)) .aun-more-menu{display:none!important}}` +
 	`:root.dark{color-scheme:dark}:root.light{color-scheme:light}`;
 
 /**
@@ -122,6 +145,7 @@ export function scriptJson(value: unknown): string {
  * - A saved choice wins over the device: every `prefers-color-scheme` media rule in the page's
  *   stylesheets (nested ones too, and stylesheets that load later) is made to answer for the chosen
  *   mode, before first paint; `.dark` / `.light` on <html> say which mode is on screen.
- * - Any `.aun-mode` button switches to the other mode, and is named for the mode it switches to.
+ * - Any `.aun-mode` button, and the `.aun-more-mode` row in the menu, switches to the other mode, and is named for
+ *   the mode it switches to.
  */
-export const PAGE_MODE_SCRIPT = `(function(){var d=document.documentElement,k="theme",mem=null,L=${scriptJson(MODE_TOGGLE_LABELS)},q=window.matchMedia?window.matchMedia("(prefers-color-scheme: dark)"):null,keep=[];function saved(){if(mem)return mem;try{var v=localStorage.getItem(k);if(v==="system"){v=q&&q.matches?"dark":"light";localStorage.setItem(k,v)}return v==="light"||v==="dark"?v:null}catch(e){return null}}function fix(rules,m){for(var i=0;i<rules.length;i++){var r=rules[i];if(r.type===4&&r.media){if(r.__aunMq===undefined&&/prefers-color-scheme/.test(r.media.mediaText)){r.__aunMq=r.media.mediaText;keep.push(r)}if(r.__aunMq!==undefined){var t=m?r.__aunMq.replace(/\\(\\s*prefers-color-scheme\\s*:\\s*(dark|light)\\s*\\)/g,function(_,s){return s===m?"(min-width: 0px)":"(max-width: 0px)"}):r.__aunMq;if(r.media.mediaText!==t)r.media.mediaText=t}}if(r.cssRules)fix(r.cssRules,m)}}function label(){var l=L[d.lang==="ar"?"ar":"en"],t=d.classList.contains("dark")?l.toLight:l.toDark,b=document.querySelectorAll(".aun-mode");for(var i=0;i<b.length;i++){b[i].setAttribute("aria-label",t);b[i].setAttribute("title",t)}}function apply(){var m=saved(),dk=m?m==="dark":!!(q&&q.matches),c=d.classList;if(c.contains("dark")!==dk)c.toggle("dark",dk);if(c.contains("light")===dk)c.toggle("light",!dk);var ss=document.styleSheets;for(var i=0;i<ss.length;i++){var rs=null;try{rs=ss[i].cssRules}catch(e){}if(rs)fix(rs,m)}label()}apply();document.addEventListener("DOMContentLoaded",apply);window.addEventListener("load",apply);document.addEventListener("load",function(e){if(e.target&&e.target.tagName==="LINK")apply()},true);if(q){if(q.addEventListener)q.addEventListener("change",apply);else if(q.addListener)q.addListener(apply)}window.addEventListener("storage",function(e){if(e.key===k){mem=null;apply()}});window.__aunSetMode=function(m){mem=m;try{localStorage.setItem(k,m)}catch(e){}apply()};document.addEventListener("click",function(e){var b=e.target&&e.target.closest?e.target.closest(".aun-mode"):null;if(b)window.__aunSetMode(d.classList.contains("dark")?"light":"dark")})})();`;
+export const PAGE_MODE_SCRIPT = `(function(){var d=document.documentElement,k="theme",mem=null,L=${scriptJson(MODE_TOGGLE_LABELS)},q=window.matchMedia?window.matchMedia("(prefers-color-scheme: dark)"):null,keep=[];function saved(){if(mem)return mem;try{var v=localStorage.getItem(k);if(v==="system"){v=q&&q.matches?"dark":"light";localStorage.setItem(k,v)}return v==="light"||v==="dark"?v:null}catch(e){return null}}function fix(rules,m){for(var i=0;i<rules.length;i++){var r=rules[i];if(r.type===4&&r.media){if(r.__aunMq===undefined&&/prefers-color-scheme/.test(r.media.mediaText)){r.__aunMq=r.media.mediaText;keep.push(r)}if(r.__aunMq!==undefined){var t=m?r.__aunMq.replace(/\\(\\s*prefers-color-scheme\\s*:\\s*(dark|light)\\s*\\)/g,function(_,s){return s===m?"(min-width: 0px)":"(max-width: 0px)"}):r.__aunMq;if(r.media.mediaText!==t)r.media.mediaText=t}}if(r.cssRules)fix(r.cssRules,m)}}function label(){var l=L[d.lang==="ar"?"ar":"en"],t=d.classList.contains("dark")?l.toLight:l.toDark,b=document.querySelectorAll(".aun-mode");for(var i=0;i<b.length;i++){b[i].setAttribute("aria-label",t);b[i].setAttribute("title",t)}b=document.querySelectorAll(".aun-more-mode span");for(i=0;i<b.length;i++)b[i].textContent=t}function apply(){var m=saved(),dk=m?m==="dark":!!(q&&q.matches),c=d.classList;if(c.contains("dark")!==dk)c.toggle("dark",dk);if(c.contains("light")===dk)c.toggle("light",!dk);var ss=document.styleSheets;for(var i=0;i<ss.length;i++){var rs=null;try{rs=ss[i].cssRules}catch(e){}if(rs)fix(rs,m)}label()}apply();document.addEventListener("DOMContentLoaded",apply);window.addEventListener("load",apply);document.addEventListener("load",function(e){if(e.target&&e.target.tagName==="LINK")apply()},true);if(q){if(q.addEventListener)q.addEventListener("change",apply);else if(q.addListener)q.addListener(apply)}window.addEventListener("storage",function(e){if(e.key===k){mem=null;apply()}});window.__aunSetMode=function(m){mem=m;try{localStorage.setItem(k,m)}catch(e){}apply()};document.addEventListener("click",function(e){var b=e.target&&e.target.closest?e.target.closest(".aun-mode,.aun-more-mode"):null;if(b)window.__aunSetMode(d.classList.contains("dark")?"light":"dark")})})();`;

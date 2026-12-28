@@ -5,7 +5,7 @@
  * compares it with the builder's output, so this header can't drift from the other apps'.
  */
 import { BRAND } from "../../../../packages/ui/src/brand/index.ts";
-import { HEADER_LABELS, MENU_ICON_BODY } from "../../../../packages/ui/src/nav/header.js";
+import { HEADER_LABELS, LANG_ICON_BODY, MENU_ICON_BODY } from "../../../../packages/ui/src/nav/header.js";
 import { headerLogoSrc } from "../../../../packages/ui/src/nav/letter-mark.ts";
 import type { AdminLang } from "../lib/deletion-copy";
 
@@ -44,6 +44,35 @@ export function LangButton({ lang, href }: { lang: AdminLang; href: string }) {
     <a className="aun-lang" href={href} hrefLang={to}>
       <span className="aun-visually-hidden">{`${l.switchLang}: `}</span>
       <span lang={to}>{l.otherLang}</span>
+    </a>
+  );
+}
+
+/** The language button as a row of the drawer, where it goes with larger text on a phone (NAV.md "Larger text"). */
+export function LangRow({ lang, href, className }: { lang: AdminLang; href: string; className: string }) {
+  const l = labels(lang);
+  const to = lang === "ar" ? "en" : "ar";
+  return (
+    <a className={`${className} aun-more aun-more-lang`} href={href} hrefLang={to}>
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="24"
+        height="24"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="lucide lucide-languages"
+        aria-hidden="true"
+        focusable="false"
+        dangerouslySetInnerHTML={{ __html: LANG_ICON_BODY }}
+      />
+      <span>
+        {`${l.switchLang}: `}
+        <span lang={to}>{l.otherLang}</span>
+      </span>
     </a>
   );
 }
