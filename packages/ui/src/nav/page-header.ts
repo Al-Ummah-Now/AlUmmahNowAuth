@@ -126,8 +126,6 @@ export const PAGE_HEADER_CSS =
 	`@media (min-width:19rem){:is(.aun-header,.shell-rail):not(:lang(ar)) .aun-more-menu{display:none!important}}` +
 	// the admin's menu button is inside a wrapper, so the contract's own rule for the logo after it does not reach
 	`@media not all and (min-width:20rem){.shell-header.aun-header-more .aun-brand{margin-inline-start:0}}` +
-	// a menu taller than the phone scrolls; its rows keep the height of their words
-	`.aun-header-panel :is(a,button){flex:none}` +
 	`:root.dark{color-scheme:dark}:root.light{color-scheme:light}`;
 
 /**
