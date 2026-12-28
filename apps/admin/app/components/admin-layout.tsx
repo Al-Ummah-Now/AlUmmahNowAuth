@@ -196,8 +196,8 @@ export function AdminLayout({ children, user, authServerUrl, passkeyGraceUntil }
           // Desktop: show based on collapsed state
           "hidden lg:block",
           collapsed ? "lg:w-16" : "lg:w-56",
-          // Mobile: slide in/out
-          mobileOpen && "block w-56"
+          // Mobile: slide in/out; with larger text 14rem can be wider than the phone
+          mobileOpen && "block w-56 max-w-full"
         )}
       >
         <div className="flex flex-col h-full">
