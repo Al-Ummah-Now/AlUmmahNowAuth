@@ -1,9 +1,9 @@
 {
   "repo": "Al-Ummah-Now/AlUmmahNow",
-  "ref": "6b45581d38ab6d8bef7d1e9ff179e3f561ea62f6",
+  "ref": "274a029d3796430bc5240df5223f5d8b70db4525",
   "source": "packages/fanous-tokens/nav/aun-nav.css",
   "sourceSha256": "e73054f2c0a4225ac977fcd7ca5ff228aa283a841798167dae1a72fda69a85f2",
-  "output": "b7d4ed900ea5b62f52286b5f2f9a3b27c5c8fb13a693393f248fee7425387aa7",
+  "output": "6c2fd731a746b16d0ef430ff713c27b60003e441a6792805ce863d72553b5c68",
   "icons": {
     "apps/admin/public/aun-nav/icons/www.webp": "b0feb2c79ff71890862210489b49db96fb0d90f58d7818279f6bec53ae032b56",
     "apps/admin/public/aun-nav/icons/videos.webp": "856d631b870c5805002379271469e1dd475a23f3b07d61f5141b7f8149fd3366",
@@ -12,7 +12,7 @@
     "apps/admin/public/aun-nav/icons/admin.webp": "33d3ae62ec9a9cf98b65c3d04007c1cdbfd12a8633b506c0b610c35a43074c81",
     "apps/admin/public/aun-nav/icons/auth-admin.webp": "61f4fd5b7dc27ccc009d7dd0b8f8488d6a989800644d1f69fc5896ad1430764f",
     "apps/admin/public/brand/logo-64.webp": "c51a8d293fe139cf4682aace98b21c95bada76b69ba88dce7342f040712845a3",
-    "packages/ui/src/nav/aun-nav-icons.generated.ts": "419ea5b5282aa9ec0de7a61263479017754ba73b9ed4c7d5a3bc5b46fa78ce1d"
+    "packages/ui/src/nav/aun-nav-icons.generated.ts": "e69fb8e81f1f8f264fe6b32a39c11b196b18352d0ab289961e461713a9698aa4"
   },
   "files": {
     "packages/ui/src/nav/header.js": "410ece71a1c773949711f003a6f9fd04337403635fa8b1b3746a4a34650785c1",
@@ -31,6 +31,6 @@
     "apps/admin/public/aun-nav/fonts/source-serif-4-latin-400-normal.woff2": "02194deb92d3975dd30e11a3824a1f1db32b48c93654e60560cb81ce8e7b5f95",
     "apps/admin/public/aun-nav/fonts/source-serif-4-latin-600-normal.woff2": "f2b7e1cf1d277b7608231868135648f8ad8e2b58d8e97ca088bee15dc357bee7",
     "apps/admin/public/aun-nav/fonts/source-serif-4-latin-700-normal.woff2": "7691c51bc286a9014db0048277d2c3f2ad0a90b533dc8adfb16cb22a95390d39",
-    "packages/ui/src/nav/aun-nav-fonts.generated.ts": "0c65f48132f48cd4cbfddff3bfa1125e1cd457820270b4b61df467cef15855d3"
+    "packages/ui/src/nav/aun-nav-fonts.generated.ts": "6079865a7fbce6b6318f0a92caf5c2d820eca7092125192107837d5700c5201b"
   }
 }
