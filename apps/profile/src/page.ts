@@ -265,6 +265,18 @@ const STYLES = `
             .delete-stack .card-actions .btn { flex: 1 1 auto; text-align: center; justify-content: center; }
             .delete-stack .delete-note { font-size: 0.9rem; margin-bottom: 0.75rem; }
         }
+        /* Larger text on a phone (under 20rem: 320px at 150% and 200%): the page is never wider than the screen. The room
+           comes from the paddings; headings stop growing at a size their longest word fits */
+        @media not all and (min-width: 20rem) {
+            .container, .container:has(.delete-stack) { padding: 1rem .5rem; overflow-wrap: break-word; }
+            .footer { padding: 1rem .5rem; overflow-wrap: break-word; }
+            .profile-card, .delete-stack .profile-card, .welcome-message { padding: .75rem; }
+            .profile-field, .delete-stack .profile-field, .passkey-item { padding: .5rem; }
+            .hero h1, .delete-stack .hero h1 { font-size: min(2rem, 12vw); }
+            .profile-card h2, .delete-stack .profile-card h2, .welcome-message h3 { font-size: min(1.5rem, 11vw); }
+            .passkey-rename input { min-width: 0; }
+            .btn { max-width: 100%; }
+        }
 `;
 
 const ICON_SIGNIN = '<svg class="aun-menu-icon aun-flip" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg>';
