@@ -22,11 +22,14 @@ const measure = (page: Page) => page.evaluate(async () => {
   const header = document.querySelector<HTMLElement>(".aun-header")!;
   const shown = (e: Element | null | undefined): e is HTMLElement => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden";
   const controls = { menu: ".aun-menu-btn", logo: ".aun-brand", lang: ".aun-lang", mode: ".aun-mode", account: ".aun-acct-btn", signIn: ".aun-signin" };
+  // from the header's own edge: the page under it may be wider than the screen at 200% (as before this menu), and in
+  // Arabic it then opens scrolled sideways, the header with it
+  const edge = header.getBoundingClientRect();
   const bar = Object.entries(controls).flatMap(([name, selector]) => {
     const el = [...header.querySelectorAll(selector)].find(shown);
     if (!el) return [];
     const r = el.getBoundingClientRect();
-    return [{ name, left: r.left, right: r.right, height: r.height, cut: name !== "logo" && el.scrollWidth > el.clientWidth + 1 }];
+    return [{ name, left: r.left - edge.left, right: r.right - edge.left, height: r.height, cut: name !== "logo" && el.scrollWidth > el.clientWidth + 1 }];
   }).sort((a, b) => a.left - b.left);
   // The menu is closed: a row is in it when neither it nor the group that holds it is taken away
   const menu = ["mode", "lang"].filter((name) => {
@@ -34,7 +37,7 @@ const measure = (page: Page) => page.evaluate(async () => {
     return getComputedStyle(row).display !== "none";
   });
   return {
-    bar, menu, width: document.documentElement.clientWidth, height: header.getBoundingClientRect().height,
+    bar, menu, width: document.documentElement.clientWidth, headerWidth: edge.width, height: header.getBoundingClientRect().height,
     mark: header.querySelector(".aun-brand-mark")!.getBoundingClientRect().width, headerWide: header.scrollWidth - header.clientWidth, rem: parseFloat(getComputedStyle(document.documentElement).fontSize),
   };
 });
@@ -62,6 +65,7 @@ for (const text of [100, 130, 150, 200]) for (const lang of ["en", "ar"] as cons
           const inBar = s.bar.map((b) => b.name);
           const rem = zoom ? 16 : Math.round((16 * text) / 100);
           expect(s.rem, "the text size is the one under test").toBe(rem);
+          if (Math.abs(s.headerWidth - s.width) > 0.5) say(`the header is ${s.headerWidth}px of ${s.width}`);
           if (s.headerWide > 0) say(`the bar is ${s.headerWide}px too wide`);
           if (Math.abs(s.mark - 2 * rem) > 0.5) say(`the logo is ${s.mark.toFixed(0)}px of ${2 * rem}`);
           for (const need of ["logo", at.last]) if (!inBar.includes(need)) say(`no ${need}`);
@@ -72,14 +76,16 @@ for (const text of [100, 130, 150, 200]) for (const lang of ["en", "ar"] as cons
           if (text === 100 && s.menu.length) say(`left the bar at the normal size: ${s.menu.join(", ")}`);
           // the admin's drawer button is always there; the profile's only while something is in its menu
           if (inBar.includes("menu") !== (at.menu || s.menu.length > 0)) say(`menu button in the bar: ${inBar.includes("menu")}`);
+          // at the normal size the contract sets the logo's link against the menu button; its own 4px padding is the space seen
+          const menuGap = s.width >= 20 * rem ? -0.5 : 3;
           s.bar.forEach((b, i) => {
             if (b.left < -0.5 || b.right > s.width + 0.5) say(`${b.name} leaves the screen`);
             if (b.cut) say(`${b.name} is cut`);
             if (b.height < 40 || b.right - b.left < (s.width >= 20 * rem ? 36 : 40)) say(`${b.name} is ${(b.right - b.left).toFixed(0)}x${b.height.toFixed(0)}`);
             const next = s.bar[i + 1];
-            if (next && next.left - b.right < 3) say(`${b.name} and ${next.name} are ${(next.left - b.right).toFixed(1)}px apart`);
+            if (next && next.left - b.right < (b.name === "menu" || next.name === "menu" ? menuGap : 3)) say(`${b.name} and ${next.name} are ${(next.left - b.right).toFixed(1)}px apart`);
           });
-          if (theme === "fawanees") await page.screenshot({ path: `hydration-shots/${zoom ? "webkit-" : ""}${at.name}-${lang}-${width}-text${text}.png` });
+          if (theme === "fawanees") await page.screenshot({ path: `apps/admin/hydration-shots/${zoom ? "webkit-" : ""}${at.name}-${lang}-${width}-text${text}.png` });
         }
       }
       expect([...problems]).toEqual([]);
@@ -97,7 +103,7 @@ for (const text of [100, 130, 150, 200]) for (const lang of ["en", "ar"] as cons
         await expect(row.locator("svg:visible")).toHaveCount(1);
         expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(40);
       }
-      await page.screenshot({ path: `hydration-shots/${zoom ? "webkit-" : ""}${at.name}-${lang}-320-text${text}-menu.png` });
+      await page.screenshot({ path: `apps/admin/hydration-shots/${zoom ? "webkit-" : ""}${at.name}-${lang}-320-text${text}-menu.png` });
       if (menu.includes("mode")) {
         const row = page.locator(".aun-more-mode");
         const before = await row.innerText();
