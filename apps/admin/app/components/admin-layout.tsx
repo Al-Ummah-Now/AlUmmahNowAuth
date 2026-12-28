@@ -22,9 +22,9 @@ import { config } from "../lib/config";
 import { langOf } from "../lib/deletion-copy";
 import { langSwitchHref, shellCopy, withLang, type NavKey } from "../lib/shell-copy";
 import { adminCopy } from "../lib/admin-copy";
-import { Brand, EnvBadge, LangButton, MenuButton } from "./site-header";
+import { Brand, EnvBadge, LangButton, LangRow, MenuButton } from "./site-header";
 import { ConfirmDialog } from "./confirm-dialog";
-import { ThemeToggle } from "./theme-toggle";
+import { ThemeRow, ThemeToggle } from "./theme-toggle";
 import { releaseNotesCopy } from "../lib/release-notes-copy";
 import { cn } from "../lib/utils";
 import { useEffect, useState } from "react";
@@ -34,6 +34,9 @@ interface NavItem {
   href: string;
   icon: React.ReactNode;
 }
+
+/** A row of the drawer for a control that left the bar (larger text): looks like its links. */
+const moreRow = "shell-link flex min-h-10 w-full items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-start [&_svg]:size-5 [&_svg]:shrink-0";
 
 const navItems: NavItem[] = [
   { key: "dashboard", href: "/", icon: <LayoutDashboard className="h-5 w-5" /> },
@@ -144,7 +147,7 @@ export function AdminLayout({ children, user, authServerUrl, passkeyGraceUntil }
           badge, then language, light/dark and the account menu (no links to other sites: they are
           in the account menu's apps). Dark in every
           theme and mode; its band, edge and control font are the contract's for <html data-theme> */}
-      <header data-shell="header" data-testid="aun-header" className="aun-header shell-header" style={{ zIndex: 50 }}>
+      <header data-shell="header" data-testid="aun-header" className="aun-header aun-header-more shell-header" style={{ zIndex: 50 }}>
         {/* The drawer toggle (the videos site's: lucide menu in every state). Phones and tablets:
             open the drawer. Desktop: collapse the rail */}
         <span className="contents lg:hidden">
@@ -198,6 +201,11 @@ export function AdminLayout({ children, user, authServerUrl, passkeyGraceUntil }
         )}
       >
         <div className="flex flex-col h-full">
+          {/* Larger text on a phone (NAV.md "Larger text"): the controls that left the bar lead the drawer */}
+          <div className="aun-more-menu shrink-0 border-b border-[var(--color-border)] p-3 space-y-1" data-testid="header-more">
+            <ThemeRow lang={lang} className={moreRow} />
+            <LangRow lang={lang} href={langSwitchHref(location.pathname, location.search, lang)} className={moreRow} />
+          </div>
           {/* Navigation Items */}
           <nav aria-label={t.navLabel} className="flex-1 p-3 space-y-1 overflow-y-auto">
             {items.map((item) => (

@@ -25,7 +25,7 @@ const base = {
   environment: "qa",
 };
 
-const headerOf = (html: string) => html.slice(html.indexOf('<header class="aun-header"'), html.indexOf("</header>") + 9);
+const headerOf = (html: string) => html.slice(html.indexOf('<header class="aun-header aun-header-more"'), html.indexOf("</header>") + 9);
 /** The header's controls in reading order, by class. */
 const order = (header: string) =>
   [...header.matchAll(/class="(aun-brand|aun-env|aun-lang|aun-icon-btn aun-mode|account-switcher|aun-signin)"/g)].map((m) => m[1]);
@@ -42,7 +42,7 @@ describe("profile header", () => {
     expect(header).toContain(langButtonHtml({ lang: "en", href: "/?theme=fawanees&lang=ar" }));
     expect(header).toContain(modeButtonBothHtml("en"));
     // full width, like every app's header: no max width, no centred row
-    expect(header).toMatch(/^<header class="aun-header" data-testid="aun-header"><a class="aun-brand"/);
+    expect(header).toMatch(/^<header class="aun-header aun-header-more" data-testid="aun-header"><button type="button" class="aun-more-menu [^>]*>.*?<\/button><a class="aun-brand"/);
     expect(header).not.toContain("--aun-header-max");
     expect(header).not.toContain("aun-header-row");
   });
@@ -124,7 +124,17 @@ describe("shared page header (packages/ui/src/nav/page-header.ts)", () => {
     const html = pageHeaderHtml({ lang: "en", brandHref: "/", app: "Account", langHref: "/?lang=ar" });
     expect(html).not.toContain("aun-signin");
     expect(html).not.toContain("aun-acct-btn");
-    expect(html).toMatch(/^<header class="aun-header" data-testid="aun-header"><a class="aun-brand"/);
+    expect(html).toMatch(/^<header class="aun-header aun-header-more" data-testid="aun-header"><button type="button" class="aun-more-menu [^>]*>.*?<\/button><a class="aun-brand"/);
+  });
+
+  it("larger text (NAV.md \"Larger text\"): language and light/dark have a row each in a menu that is there only then", () => {
+    for (const lang of ["en", "ar"] as const) {
+      const html = pageHeaderHtml({ lang, brandHref: "/", app: "Account", langHref: "/?lang=x" });
+      expect(html).toMatch(/class="aun-more-menu [^"]*" popovertarget="header-more"/);
+      const panel = html.slice(html.indexOf('<div id="header-more" class="aun-header-panel aun-more-menu" popover>'));
+      expect(panel).toMatch(/aun-more-mode"[^>]*><svg[^>]*aun-mode-sun.*aun-mode-moon.*aun-more-lang" href="\/\?lang=x"/s);
+      expect(panel).not.toContain("aun-more-search");
+    }
   });
 
   it("the mode script is valid ES5-era JavaScript", () => {
