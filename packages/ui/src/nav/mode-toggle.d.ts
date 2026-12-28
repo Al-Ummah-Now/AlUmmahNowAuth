@@ -1,5 +1,6 @@
 export declare const MODE_ICON_ATTRS: string;
 export declare const SUN_ICON_BODY: string;
+export declare const MOON_ICON_PATH: string;
 export declare const MOON_ICON_BODY: string;
 export declare const MODE_TOGGLE_LABELS: {
   readonly en: { readonly toLight: string; readonly toDark: string };
