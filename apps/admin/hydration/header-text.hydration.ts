@@ -102,6 +102,8 @@ for (const text of [100, 130, 150, 200]) for (const lang of ["en", "ar"] as cons
         await expect(row).toHaveText(name === "lang" ? (lang === "ar" ? "التبديل إلى الإنجليزية: English" : "Switch to Arabic: العربية") : lang === "ar" ? /^التبديل إلى الوضع/ : /^Switch to (light|dark) mode$/);
         await expect(row.locator("svg:visible")).toHaveCount(1);
         expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+        // two lines of words stay in their own row
+        expect(await row.evaluate((el) => { const words = document.createRange(); words.selectNodeContents(el); return words.getBoundingClientRect().height - el.getBoundingClientRect().height; }), "words outside the row").toBeLessThanOrEqual(1);
       }
       await page.screenshot({ path: `apps/admin/hydration-shots/${zoom ? "webkit-" : ""}${at.name}-${lang}-320-text${text}-menu.png` });
       if (menu.includes("mode")) {
