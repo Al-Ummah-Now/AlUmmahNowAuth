@@ -30,13 +30,13 @@ import type { AuthThemeJson } from "../../../packages/ui/src/auth-theme/types.ts
 import { swatchesOf } from "../app/lib/theme-builder";
 
 export type PageName =
-  | "invites" | "deleted" | "users" | "passkeys" | "audit" | "sessions" | "clients"
+  | "invites" | "deleted" | "users" | "passkeys" | "audit" | "sessions" | "clients" | "clients-change"
   | "dashboard" | "roles" | "role" | "moderation" | "moderation-request" | "themes" | "theme" | "security" | "signing-keys" | "account-events" | "account-events-delivered" | "account-events-empty" | "release-notes" | "release-notes-empty" | "release-notes-loading";
 
 /** Every page's path in the admin (with ?lang= added by the server). */
 export const PAGE_PATHS: Record<PageName, string> = {
   "release-notes": "/release-notes", "release-notes-empty": "/release-notes", "release-notes-loading": "/release-notes",
-  invites: "/invites", deleted: "/deleted", users: "/users", passkeys: "/users/u-10/passkeys", audit: "/audit", sessions: "/sessions", clients: "/clients",
+  invites: "/invites", deleted: "/deleted", users: "/users", passkeys: "/users/u-10/passkeys", audit: "/audit", sessions: "/sessions", clients: "/clients", "clients-change": "/clients",
   dashboard: "/", roles: "/roles", role: "/roles/r-2", moderation: "/moderation", "moderation-request": "/moderation/mr-1",
   themes: "/themes", theme: "/themes/fawanees", security: "/security", "signing-keys": "/signing-keys", "account-events": "/account-events", "account-events-delivered": "/account-events", "account-events-empty": "/account-events",
 };
@@ -52,6 +52,7 @@ const PAGES = {
   audit: { path: "audit", Component: AuditLogs },
   sessions: { path: "sessions", Component: SessionsPage },
   clients: { path: "clients", Component: ClientsPage },
+  "clients-change": { path: "clients", Component: ClientsPage },
   dashboard: { path: "", Component: Dashboard },
   roles: { path: "roles", Component: Roles },
   role: { path: "roles/:id", Component: RoleDetail },
@@ -403,10 +404,14 @@ Object.assign(FIXTURES, {
   },
 });
 
+// An admin who may change clients: every dialog of the page, the new secret's too
+FIXTURES["clients-change"] = { ...(FIXTURES.clients as object), canChange: true, translate: true };
+
 const STUBS = Object.fromEntries(
   (Object.keys(PAGES) as PageName[]).map((name) => {
     const { path, Component } = PAGES[name];
-    return [name, createRoutesStub([{ id: "root", path: "/", Component: Outlet, children: [path ? { id: "page", path, Component, ...(name.startsWith("release-notes") ? { action: () => ({ result: "seen" }), loader: () => FIXTURES[name] } : {}) } : { id: "page", index: true, Component }] }])];
+    return [name, createRoutesStub([{ id: "root", path: "/", Component: Outlet, children: [path ? { id: "page", path, Component, ...(name.startsWith("release-notes") ? { action: () => ({ result: "seen" }), loader: () => FIXTURES[name] } : {}),
+      ...(name === "clients-change" ? { action: () => ({ success: true, newSecret: "3f9c1e7ab25d48c6903b7de1f45a82c07b6e19d3" }), loader: ({ request }: { request: Request }) => inLang(FIXTURES[name], new URL(request.url).searchParams.get("lang") === "ar" ? "ar" : "en") } : {}) } : { id: "page", index: true, Component }] }])];
   }),
 ) as Record<PageName, ReturnType<typeof createRoutesStub>>;
 

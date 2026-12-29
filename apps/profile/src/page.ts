@@ -276,6 +276,10 @@ const STYLES = `
             .profile-card h2, .delete-stack .profile-card h2, .welcome-message h3 { font-size: min(1.5rem, 11vw); }
             .passkey-rename input { min-width: 0; }
             .btn { max-width: 100%; }
+            .confirm-dialog { max-inline-size: calc(100vw - 1rem); }
+            .confirm-dialog form { padding: .75rem; overflow-wrap: break-word; }
+            .confirm-dialog h2 { font-size: min(1.125rem, 10vw); }
+            .confirm-actions .btn { padding-inline: .5rem; text-align: center; }
         }
 `;
 

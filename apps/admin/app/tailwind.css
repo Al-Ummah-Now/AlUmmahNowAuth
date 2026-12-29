@@ -268,40 +268,40 @@ h1, h2, h3 {
   main {
     overflow-wrap: break-word;
   }
-  main :is(.grid, .flex, .inline-flex) > :not(svg) {
+  :is(main, [role="dialog"], [role="alertdialog"]) :is(.grid, .flex, .inline-flex) > :not(svg) {
     min-width: 0;
   }
-  main :is(.grid, .flex, .inline-flex) > svg,
-  main :is(a, button).inline-flex:is(.w-7, .w-8, .w-9, .w-10) {
+  :is(main, [role="dialog"], [role="alertdialog"]) :is(.grid, .flex, .inline-flex) > svg,
+  :is(main, [role="dialog"], [role="alertdialog"]) :is(a, button).inline-flex:is(.w-7, .w-8, .w-9, .w-10) {
     flex: none;
   }
   /* a badge or a button beside text goes under it; a card's icon stays beside its title */
-  main .justify-between:not(:has(> svg)) {
+  :is(main, [role="dialog"], [role="alertdialog"]) .justify-between:not(:has(> svg)) {
     flex-wrap: wrap;
   }
   /* badges are never narrower than their longest word; two that do not fit side by side stand on two lines */
-  main .flex:has(> .inline-flex.py-0\.5) {
+  :is(main, [role="dialog"], [role="alertdialog"]) .flex:has(> .inline-flex.py-0\.5) {
     flex-wrap: wrap;
   }
-  main :is(.grid, .flex, .inline-flex) > .inline-flex.py-0\.5 {
+  :is(main, [role="dialog"], [role="alertdialog"]) :is(.grid, .flex, .inline-flex) > .inline-flex.py-0\.5 {
     min-width: min-content;
   }
-  main .whitespace-nowrap {
+  :is(main, [role="dialog"], [role="alertdialog"]) .whitespace-nowrap {
     white-space: normal;
   }
-  main .break-all {
+  :is(main, [role="dialog"], [role="alertdialog"]) .break-all {
     word-break: normal;
     overflow-wrap: anywhere;
   }
   /* a card's title goes under its icon when one line has no room for both */
-  main .tracking-tight.flex {
+  :is(main, [role="dialog"], [role="alertdialog"]) .tracking-tight.flex {
     flex-wrap: wrap;
   }
-  main .truncate {
+  :is(main, [role="dialog"], [role="alertdialog"]) .truncate {
     white-space: normal;
     overflow-wrap: anywhere;
   }
-  main :is(a, button).inline-flex:is(.h-8, .h-9, .h-10):not(.w-7, .w-8, .w-9, .w-10) {
+  :is(main, [role="dialog"], [role="alertdialog"]) :is(a, button).inline-flex:is(.h-8, .h-9, .h-10):not(.w-7, .w-8, .w-9, .w-10) {
     flex-shrink: 1;
     max-width: 100%;
     padding-inline: 0.5rem;
@@ -309,48 +309,77 @@ h1, h2, h3 {
     min-height: 2.25rem;
     padding-block: 0.25rem;
   }
-  main :is(input, select, textarea) {
+  :is(main, [role="dialog"], [role="alertdialog"]) :is(input, select, textarea) {
     min-width: 0;
     max-width: 100%;
   }
   /* a tab is never narrower than its longest word; a row holds as many as fit */
-  main [role="tablist"].grid {
+  :is(main, [role="dialog"], [role="alertdialog"]) [role="tablist"].grid {
     display: flex;
     flex-wrap: wrap;
   }
-  main [role="tablist"] > [role="tab"] {
+  :is(main, [role="dialog"], [role="alertdialog"]) [role="tablist"] > [role="tab"] {
     min-width: min-content;
   }
   /* a permission's name breaks after its colon, not in a word; the button beside it goes under it when both do not fit */
-  main [data-permission-name] {
+  :is(main, [role="dialog"], [role="alertdialog"]) [data-permission-name] {
     overflow-wrap: break-word;
   }
-  main .flex > :has(> [data-permission-name]) {
+  :is(main, [role="dialog"], [role="alertdialog"]) .flex > :has(> [data-permission-name]) {
     flex: 1 1 min-content;
   }
-  main :is(bdi, code) {
+  :is(main, [role="dialog"], [role="alertdialog"]) :is(bdi, code) {
     white-space: normal;
     overflow-wrap: anywhere;
   }
-  main dl.grid {
+  :is(main, [role="dialog"], [role="alertdialog"]) dl.grid {
     grid-template-columns: minmax(0, 1fr);
   }
-  main dl.grid > dd {
+  :is(main, [role="dialog"], [role="alertdialog"]) dl.grid > dd {
     margin-block-end: 0.5rem;
   }
-  main .p-4 {
+  :is(main, [role="dialog"], [role="alertdialog"]) .p-4 {
     padding: 0.5rem;
   }
-  main .p-6 {
+  :is(main, [role="dialog"], [role="alertdialog"]) .p-6 {
     padding: 0.75rem;
   }
-  main .p-6.pt-0 {
+  :is(main, [role="dialog"], [role="alertdialog"]) .p-6.pt-0 {
     padding-block-start: 0;
   }
-  main .text-3xl {
+  :is(main, [role="dialog"], [role="alertdialog"]) .text-3xl {
     font-size: min(1.875rem, 13vw);
   }
-  main .text-2xl {
+  :is(main, [role="dialog"], [role="alertdialog"]) .text-2xl {
     font-size: min(1.5rem, 10.5vw);
+  }
+  /* a search field or a list to pick from has a row of its own; its button goes under it */
+  main form.flex.flex-1 {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+  }
+  main form.flex.flex-1 > .w-full {
+    flex: 1 1 100%;
+  }
+  [role="dialog"] .flex:has(> [role="combobox"]) {
+    flex-wrap: wrap;
+  }
+  [role="dialog"] .flex > [role="combobox"] {
+    flex: 1 1 100%;
+  }
+  /* a dialog is outside main: the same rules, and its close button stands above the title, not on it */
+  [role="dialog"],
+  [role="alertdialog"] {
+    padding: 0.75rem;
+    overflow-wrap: break-word;
+  }
+  :is([role="dialog"], [role="alertdialog"]).grid > * {
+    min-width: 0;
+  }
+  [role="dialog"].grid > :first-child {
+    padding-block-start: 1.75rem;
+  }
+  [role="dialog"] .grid-cols-2 {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

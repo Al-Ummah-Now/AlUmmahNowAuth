@@ -11,6 +11,7 @@ import { confirmCopy } from "../lib/confirm-copy";
 import { Plus, Key, Trash2, RefreshCw, Copy, Check, Globe, Lock, Settings, Languages } from "lucide-react";
 import { AdminLayout } from "../components/admin-layout";
 import { LocalizedPair } from "../components/localized-pair";
+import { NameParts } from "../components/name-parts";
 import { TranslateMissingDialog, type MissingRow, type ReviewedRow } from "../components/translate-missing-dialog";
 import { translateEnabled, type TranslateEnv } from "../lib/translate.server";
 import { fieldTranslator } from "../lib/translate-client";
@@ -838,7 +839,7 @@ export default function ClientsPage() {
                       onChange={() => toggleScope(scope, newScopes, setNewScopes)}
                       className="rounded border-[var(--color-input)] accent-[var(--color-primary)]"
                     />
-                    <span className="min-w-0 break-all text-sm" dir="ltr">{scope}</span>
+                    <span className="min-w-0 break-all text-sm" dir="ltr" data-permission-name><NameParts name={scope} /></span>
                   </label>
                 ))}
               </div>
@@ -924,7 +925,7 @@ export default function ClientsPage() {
                       onChange={() => toggleScope(scope, editScopes, setEditScopes)}
                       className="rounded border-[var(--color-input)] accent-[var(--color-primary)]"
                     />
-                    <span className="min-w-0 break-all text-sm" dir="ltr">{scope}</span>
+                    <span className="min-w-0 break-all text-sm" dir="ltr" data-permission-name><NameParts name={scope} /></span>
                   </label>
                 ))}
               </div>

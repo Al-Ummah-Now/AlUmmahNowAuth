@@ -170,6 +170,19 @@ const server = createHttpServer(async (req, res) => {
         renderHomePage({ locale, apps: [], user: url.searchParams.get("signedOut") === "1" ? null : { id: "u-10", email: "yusuf.rahman@mail.alummahnow.net", roles: [] }, authServerUrl: origin, appUrl: origin, clientId: "profile", path: locale === "ar" ? "/profile?lang=ar" : "/profile" }).replace("</head>", versionScript("profile") + "</head>"),
       );
     }
+    if (url.pathname === "/delete-account") {
+      const { renderDeleteAccountPage } = await vite.ssrLoadModule(resolve(adminRoot, "../profile/src/page.ts"));
+      const locale = url.searchParams.get("lang") === "ar" ? "ar" : "en";
+      const state = url.searchParams.get("state");
+      const origin = `http://localhost:${port}`;
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      return res.end(renderDeleteAccountPage({
+        locale, authServerUrl: origin, path: "/delete-account",
+        user: state === "out" || state === "done" ? null : { id: "u-10", email: "yusuf.rahman@mail.alummahnow.net", roles: [] },
+        done: state === "done" ? { erased: true, leftover: null } : null, reauth: state === "reauth", stage: state === "started" ? "started" : null,
+      }));
+    }
+    if (url.pathname === "/api/translate") return json(res, { items: [{ text: "إدارة الحسابات", refused: null }] });
     if (url.pathname === "/api/passkeys") return json(res, { passkeys: [{ id: "pk-1", name: "Laptop", synced: true, deviceType: "multiDevice", createdAt: NOW - 10 * DAY, lastUsedAt: NOW - DAY }], max: 10, staff: false, signedInWithPasskey: false });
     if (url.pathname === "/session/accounts") {
       const ago = (m) => new Date(Date.now() - m * 60_000).toISOString();
