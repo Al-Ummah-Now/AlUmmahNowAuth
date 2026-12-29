@@ -1,9 +1,9 @@
 {
   "repo": "Al-Ummah-Now/AlUmmahNow",
-  "ref": "ce0790e7021f2400425a6c8d0471823dd110bf95",
+  "ref": "d7ad839ba85602599bbb38e331774ea1f118fecc",
   "source": "packages/fanous-tokens/nav/aun-nav.css",
   "sourceSha256": "719c5cac365bcad9f1d416035caf0dabe7062e93ecdce930530edb418aba4d94",
-  "output": "74ce8dbb8c4e8113c8070ddab529f8d83f0f842f1a53b9f343990dca23c0b626",
+  "output": "f4f006a3f8ca08325c4694e40f10070255262d3b596a03c9cbe1e3d594c77fcd",
   "icons": {
     "apps/admin/public/aun-nav/icons/www.webp": "b0feb2c79ff71890862210489b49db96fb0d90f58d7818279f6bec53ae032b56",
     "apps/admin/public/aun-nav/icons/videos.webp": "856d631b870c5805002379271469e1dd475a23f3b07d61f5141b7f8149fd3366",
@@ -12,10 +12,10 @@
     "apps/admin/public/aun-nav/icons/admin.webp": "33d3ae62ec9a9cf98b65c3d04007c1cdbfd12a8633b506c0b610c35a43074c81",
     "apps/admin/public/aun-nav/icons/auth-admin.webp": "61f4fd5b7dc27ccc009d7dd0b8f8488d6a989800644d1f69fc5896ad1430764f",
     "apps/admin/public/brand/logo-64.webp": "c51a8d293fe139cf4682aace98b21c95bada76b69ba88dce7342f040712845a3",
-    "packages/ui/src/nav/aun-nav-icons.generated.ts": "76c4525a6e3dc30bb1c9ab3197353b72fd5a20966575fc3c5968d91db853b000"
+    "packages/ui/src/nav/aun-nav-icons.generated.ts": "6b8d7ca2fbebe92b797a6e956ea83c80b32b13591e0e2bbed9b370922732bd2c"
   },
   "files": {
-    "packages/ui/src/nav/header.js": "410ece71a1c773949711f003a6f9fd04337403635fa8b1b3746a4a34650785c1",
+    "packages/ui/src/nav/header.js": "6728b194a65fbd0125e729a71ca490607eeb46d0548317b996bf3af8baa5de8b",
     "packages/ui/src/nav/header.d.ts": "ccb7ac4068b2e29994c48b7114bc3ac324f105c5d1d49918959ba5e3007e9dfd",
     "packages/ui/src/nav/mode-toggle.js": "87daa6ef56dd897e9b9d0d606e1d9eac2be4ec580aefaf453085efb87c63419f",
     "packages/ui/src/nav/mode-toggle.d.ts": "1ef35120a0f5776d4f4eb6f64bae75289a3083f2bbb0d74eb8354c6ea8885006"
@@ -31,6 +31,6 @@
     "apps/admin/public/aun-nav/fonts/source-serif-4-latin-400-normal.woff2": "02194deb92d3975dd30e11a3824a1f1db32b48c93654e60560cb81ce8e7b5f95",
     "apps/admin/public/aun-nav/fonts/source-serif-4-latin-600-normal.woff2": "f2b7e1cf1d277b7608231868135648f8ad8e2b58d8e97ca088bee15dc357bee7",
     "apps/admin/public/aun-nav/fonts/source-serif-4-latin-700-normal.woff2": "7691c51bc286a9014db0048277d2c3f2ad0a90b533dc8adfb16cb22a95390d39",
-    "packages/ui/src/nav/aun-nav-fonts.generated.ts": "53a7d53fcfedf46b6ebd82c30b826173dcce97b36d09aa75f814e3768f479a50"
+    "packages/ui/src/nav/aun-nav-fonts.generated.ts": "d3411949ae8cc6ab0039ee2b195185eec29fe588dc694451d868fc67faca5193"
   }
 }
