@@ -404,8 +404,13 @@ Object.assign(FIXTURES, {
   },
 });
 
-// An admin who may change clients: every dialog of the page, the new secret's too
-FIXTURES["clients-change"] = { ...(FIXTURES.clients as object), canChange: true, translate: true };
+// An admin who may change clients: every dialog of the page, the new secret's too, and "Translate missing" (the Arabic name is missing)
+FIXTURES["clients-change"] = {
+  ...(FIXTURES.clients as object),
+  clients: (FIXTURES.clients as { clients: object[] }).clients.map((client) => ({ ...client, name: "Accounts admin" })),
+  canChange: true,
+  translate: true,
+};
 
 const STUBS = Object.fromEntries(
   (Object.keys(PAGES) as PageName[]).map((name) => {
