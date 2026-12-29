@@ -367,6 +367,12 @@ h1, h2, h3 {
   [role="dialog"] .flex > [role="combobox"] {
     flex: 1 1 100%;
   }
+  dialog[open] {
+    width: calc(100vw - 1rem);
+  }
+  dialog[open] h2 {
+    font-size: min(1.125rem, 10vw);
+  }
   /* a dialog is outside main: the same rules, and its close button stands above the title, not on it */
   [role="dialog"],
   [role="alertdialog"] {
