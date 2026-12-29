@@ -43,6 +43,12 @@ async function flaws(page: Page, dialog = false): Promise<string[]> {
       out.push(`dialog runs off the screen: ${[edge.left, edge.top, edge.right, edge.bottom].map(Math.round)} of ${innerWidth}x${innerHeight}`);
     const boxes = [...root.querySelectorAll<HTMLElement>('.inline-flex[class~="py-0.5"], button, a.btn')].filter((b) => b.getClientRects().length && texts(b).some((node) => outside(node, b.getBoundingClientRect())));
     if (boxes.length) out.push(`words run out of a badge or button: ${boxes.map((b) => b.textContent!.trim()).join(", ")}`);
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const small = [...root.querySelectorAll<HTMLInputElement>('input[type="checkbox"], input[type="radio"]')].filter((b) => {
+      const r = b.getBoundingClientRect();
+      return r.width > 1 && Math.min(r.width, r.height) < rem - 0.5;
+    });
+    if (small.length) out.push(`${small.length} checkboxes smaller than the text: ${small[0].name || small[0].id || small[0].getAttribute("aria-label")}`);
     // a word of a tab, a button, a title, a label or a permission's name stands whole on one line
     const broken = new Set<string>();
     for (const part of root.querySelectorAll(':is([role="tab"], button, .btn, h1, h2, h3, label, [data-permission-name])')) {
