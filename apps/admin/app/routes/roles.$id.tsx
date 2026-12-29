@@ -1,4 +1,5 @@
-import { Fragment, useState } from "react";
+import { useState } from "react";
+import { NameParts } from "../components/name-parts";
 import { Email } from "../components/email";
 import { AdminTime, adminDate, useAdminTime } from "../components/admin-time";
 import type { MetaFunction, LoaderFunctionArgs, ActionFunctionArgs } from "react-router";
@@ -468,7 +469,7 @@ export default function RoleDetail() {
                           >
                             <div className="flex-1 min-w-0">
                               <p className="text-sm font-medium truncate rtl:text-right" dir="ltr" lang="en" data-permission-name>
-                                {permission.name.split(":").map((part, i) => <Fragment key={i}>{i > 0 && <>:<wbr /></>}{part}</Fragment>)}
+                                <NameParts name={permission.name} />
                               </p>
                               {permission.description && (
                                 <p className="text-xs opacity-80 truncate">
