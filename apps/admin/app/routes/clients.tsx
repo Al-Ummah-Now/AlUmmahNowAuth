@@ -835,6 +835,7 @@ export default function ClientsPage() {
                   <label key={scope} className="flex items-center gap-2" title={t.scopeHints[scope]}>
                     <input
                       type="checkbox"
+                      aria-label={scope}
                       checked={newScopes.includes(scope)}
                       onChange={() => toggleScope(scope, newScopes, setNewScopes)}
                       className="rounded border-[var(--color-input)] accent-[var(--color-primary)]"
@@ -921,6 +922,7 @@ export default function ClientsPage() {
                   <label key={scope} className="flex items-center gap-2" title={Object.hasOwn(t.scopeHints, scope) ? t.scopeHints[scope as ClientScope] : undefined}>
                     <input
                       type="checkbox"
+                      aria-label={scope}
                       checked={editScopes.includes(scope)}
                       onChange={() => toggleScope(scope, editScopes, setEditScopes)}
                       className="rounded border-[var(--color-input)] accent-[var(--color-primary)]"
