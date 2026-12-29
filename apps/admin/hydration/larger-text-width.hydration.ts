@@ -39,7 +39,7 @@ for (const text of [150, 200]) for (const lang of ["en", "ar"]) test(`no page is
         const broken: string[] = [];
         for (const part of document.querySelectorAll('main :is([role="tab"], button, h1, h2, h3, [data-permission-name])')) {
           const texts = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
-          for (let node = texts.nextNode(); node; node = texts.nextNode()) for (const word of node.textContent!.matchAll(/[^\s:@.\/-]+/g)) {
+          for (let node = texts.nextNode(); node; node = texts.nextNode()) for (const word of node.textContent!.matchAll(/[^\s:@./-]+/g)) {
             const range = document.createRange();
             range.setStart(node, word.index);
             range.setEnd(node, word.index + word[0].length);
