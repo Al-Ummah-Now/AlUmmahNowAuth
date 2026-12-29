@@ -143,7 +143,10 @@ export function menuButtonHtml({ lang, panel }) {
   );
 }
 
-/** "Sign in" when signed out: a solid pill, never hidden inside a menu. */
+/**
+ * "Sign in" when signed out: a solid pill in the bar. Only a scholar site with larger text may move it into its menu, when
+ * the site's own name has no room beside it (docs/design/NAV.md, "Larger text").
+ */
 export function signInHtml({ lang, href }) {
   return `<a class="aun-signin" href="${escapeHtml(href)}">${HEADER_LABELS[lc(lang)].signIn}</a>`;
 }
