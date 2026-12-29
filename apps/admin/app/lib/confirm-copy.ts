@@ -29,6 +29,9 @@ export interface ConfirmCopy {
   removeRole: Omit<DialogCopy, 'body'> & { body(email: string, role: string): string };
 }
 
+/** Keeps a name or an id in its own direction, so that quote marks and brackets between two of them stay in place. */
+const isolate = (text: string) => `\u2068${text}\u2069`;
+
 const en: ConfirmCopy = {
   cancel: 'Cancel',
   approve: {
@@ -53,7 +56,7 @@ const en: ConfirmCopy = {
   rotateSecret: {
     title: 'Rotate the client secret?',
     body: (name, clientId) =>
-      `The current secret of “${name}” (${clientId}) stops working at once. The app cannot get tokens until it is given the new secret.`,
+      `The current secret of “${isolate(name)}” (${isolate(clientId)}) stops working at once. The app cannot get tokens until it is given the new secret.`,
     confirm: 'Rotate secret',
   },
   removeFile: {
@@ -92,7 +95,7 @@ const ar: ConfirmCopy = {
   rotateSecret: {
     title: 'تغيير السر الخاص بالعميل؟',
     body: (name, clientId) =>
-      `يتوقف السر الحالي لـ «${name}» (${clientId}) عن العمل فورًا. لا يستطيع التطبيق الحصول على رموز حتى يُعطى السر الجديد.`,
+      `يتوقف السر الحالي لـ «${isolate(name)}» (${isolate(clientId)}) عن العمل فورًا. لا يستطيع التطبيق الحصول على رموز حتى يُعطى السر الجديد.`,
     confirm: 'تغيير السر',
   },
   removeFile: {
