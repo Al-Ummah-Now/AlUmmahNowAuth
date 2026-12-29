@@ -36,4 +36,11 @@ describe("direction and messages", () => {
       expect(MESSAGES.ar[key], key).toBeTruthy();
     }
   });
+
+  it("keeps a name or an email in an Arabic confirmation in its own direction", () => {
+    const ar = MESSAGES.ar;
+    for (const text of [ar.passkeyRemoveMessage, ar.connectionRevokeMessage, ar.connectionRevoked, ar.signOutAccountMessage, ar.deleteAccountDialogBody]) {
+      expect(text).toMatch(/\u2068\{(name|email)\}\u2069/);
+    }
+  });
 });

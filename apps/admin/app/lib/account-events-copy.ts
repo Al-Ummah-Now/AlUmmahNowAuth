@@ -4,7 +4,7 @@
  */
 import type { AdminLang } from "./deletion-copy";
 import { AR_ATTEMPTS, countOf } from "./admin-copy";
-import { formatNumber } from "../../../../packages/ui/src/format.ts";
+import { formatNumber, isolate } from "../../../../packages/ui/src/format.ts";
 
 export type EventStatus = "failed" | "pending" | "delivered";
 
@@ -171,7 +171,7 @@ const ar: AccountEventsCopy = {
   sendAgain: "إعادة الإرسال",
   sending: "جارٍ الإرسال…",
   confirmTitle: "إعادة إرسال هذا الحدث؟",
-  confirmBody: (event, app) => `يُرسَل حدث «${event}» إلى ${app} مرة أخرى. وإن كان التطبيق قد طبّق حدثًا أحدث للحساب نفسه فسيتجاهل هذا الحدث.`,
+  confirmBody: (event, app) => `يُرسَل حدث «${isolate(event)}» إلى ${isolate(app)} مرة أخرى. وإن كان التطبيق قد طبّق حدثًا أحدث للحساب نفسه فسيتجاهل هذا الحدث.`,
   confirm: "إعادة الإرسال",
   cancel: "إلغاء",
   queued: "أُضيف إلى قائمة الإرسال. يظهر ضمن «بالانتظار» حتى يردّ التطبيق.",

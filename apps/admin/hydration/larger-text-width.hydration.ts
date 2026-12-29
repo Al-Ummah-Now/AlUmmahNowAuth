@@ -2,6 +2,7 @@
  * Larger text on a phone: no accounts page or dialog is wider than a 320px screen at 150% or 200% (the browser's own text
  * size), so nothing is read by scrolling sideways, no tab, button or title is broken inside a word, and an Arabic page does
  * not open scrolled away from its start. A dialog stays on the screen whole and scrolls when it is taller.
+ * In the Arabic dialogs, also at the normal text size, the quote marks and brackets around a name stand on its two sides.
  * Pictures: apps/admin/hydration-shots/width-*.png and dialog-*.png.
  */
 import { devices, expect, test, type BrowserType, type Page } from "@playwright/test";
@@ -48,7 +49,7 @@ async function flaws(page: Page, dialog = false): Promise<string[]> {
       const r = b.getBoundingClientRect();
       return r.width > 1 && Math.min(r.width, r.height) < rem - 0.5;
     });
-    if (small.length) out.push(`${small.length} checkboxes smaller than the text: ${small[0].name || small[0].id || small[0].getAttribute("aria-label")}`);
+    if (small.length && !matchMedia("(min-width: 20rem)").matches) out.push(`${small.length} checkboxes smaller than the text: ${small[0].name || small[0].id || small[0].getAttribute("aria-label")}`);
     // a word of a tab, a button, a title, a label or a permission's name stands whole on one line
     const broken = new Set<string>();
     for (const part of root.querySelectorAll(':is([role="tab"], button, .btn, h1, h2, h3, label, [data-permission-name])')) {
@@ -59,6 +60,22 @@ async function flaws(page: Page, dialog = false): Promise<string[]> {
         range.setEnd(node, word.index + word[0].length);
         const lines = [...range.getClientRects()].filter((r) => r.width > 0);
         if (lines.some((r) => r.top > lines[0].top + lines[0].height / 2)) broken.add(word[0]);
+      }
+    }
+    // in a right-to-left sentence, the marks around a name stand on its outer sides: the opening one right, the closing one left
+    if (getComputedStyle(root).direction === "rtl") for (const node of texts(root)) {
+      const at = (from: number, to: number) => {
+        const range = document.createRange();
+        range.setStart(node, from);
+        range.setEnd(node, to);
+        return [...range.getClientRects()].filter((r) => r.width > 0);
+      };
+      for (const m of node.textContent!.matchAll(/«[^«»]+»|\(\u2068[^()]+\)/g)) {
+        const end = m.index + m[0].length;
+        const [open, close, inside] = [at(m.index, m.index + 1)[0], at(end - 1, end)[0], at(m.index + 1, end - 1)];
+        if (!open || !close) continue;
+        const beside = (mark: DOMRect) => inside.filter((r) => Math.abs(r.top - mark.top) < mark.height / 2);
+        if (beside(open).some((r) => r.right > open.left + 1) || beside(close).some((r) => r.left < close.right - 1)) out.push(`marks not around the name: ${m[0]}`);
       }
     }
     if (broken.size) out.push(`broken inside a word: ${[...broken].join(", ")}`);
@@ -72,7 +89,7 @@ const DIALOGS: Record<string, number> = {
   "clients-change": 7, profile: 2, "delete-account-ready": 1,
 };
 
-for (const text of [150, 200]) for (const lang of ["en", "ar"]) {
+for (const text of [100, 150, 200]) for (const lang of ["en", "ar"]) {
   const phone = async (chromium: BrowserType, baseURL: string | undefined, look: (page: Page) => Promise<void>) => {
     const { defaultBrowserType: _type, ...device } = devices["Pixel 7"];
     const browser = await chromium.launch({ args: [`--blink-settings=defaultFontSize=${(16 * text) / 100}`] });
@@ -84,7 +101,10 @@ for (const text of [150, 200]) for (const lang of ["en", "ar"]) {
     }
   };
 
-  test(`no page is wider than the phone at ${text}%: ${lang}`, async ({ playwright, baseURL }, info) => {
+  // at the normal text size only the Arabic dialogs: a name's quote marks and brackets
+  if (text === 100 && lang === "en") continue;
+
+  if (text > 100) test(`no page is wider than the phone at ${text}%: ${lang}`, async ({ playwright, baseURL }, info) => {
     test.skip(info.project.name !== "chromium", "only Chrome takes the reader's text size as a setting");
     test.setTimeout(180_000);
     await phone(playwright.chromium, baseURL, async (page) => {
