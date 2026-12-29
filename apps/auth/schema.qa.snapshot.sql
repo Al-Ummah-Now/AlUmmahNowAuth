@@ -63,6 +63,7 @@
 --   migrations-qa/0065_admin_release_notes.sql
 --   migrations-qa/0066_platform_admin_role.sql
 --   migrations-qa/0067_role_grants_default_tenant.sql
+--   migrations-qa/0068_agent_consents_last_used.sql
 
 CREATE TABLE _openauth_migrations (name TEXT PRIMARY KEY, applied_at INTEGER NOT NULL, checksum TEXT);
 CREATE TABLE account_event_deliveries (jti TEXT PRIMARY KEY, seq INTEGER NOT NULL, client_id TEXT NOT NULL, user_id TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'delivered', 'failed')), attempts INTEGER NOT NULL DEFAULT 0, error TEXT, next_at INTEGER NOT NULL, created_at INTEGER NOT NULL, settled_at INTEGER);
@@ -74,7 +75,7 @@ CREATE TABLE admin_release_edits (id INTEGER PRIMARY KEY, repo TEXT NOT NULL, ta
 CREATE TABLE admin_release_jobs (repo TEXT NOT NULL, tag TEXT NOT NULL, payload TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'queued', attempts INTEGER NOT NULL DEFAULT 0, available_at INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0, logs TEXT NOT NULL DEFAULT '', PRIMARY KEY (repo, tag));
 CREATE TABLE admin_release_notes (repo TEXT NOT NULL, tag TEXT NOT NULL, product TEXT NOT NULL, published_at TEXT NOT NULL, notes TEXT NOT NULL, editorial TEXT, PRIMARY KEY (repo, tag, product));
 CREATE TABLE admin_release_seen (admin_id TEXT PRIMARY KEY, seen_at TEXT NOT NULL);
-CREATE TABLE alummahnow_agent_consents (user_id TEXT NOT NULL, client_id TEXT NOT NULL, resource TEXT NOT NULL, scope TEXT NOT NULL, client_name TEXT NOT NULL, granted_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY (user_id, client_id, resource)) WITHOUT ROWID;
+CREATE TABLE alummahnow_agent_consents (user_id TEXT NOT NULL, client_id TEXT NOT NULL, resource TEXT NOT NULL, scope TEXT NOT NULL, client_name TEXT NOT NULL, granted_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, last_used_at INTEGER, PRIMARY KEY (user_id, client_id, resource)) WITHOUT ROWID;
 CREATE TABLE app_sessions (id TEXT PRIMARY KEY, app TEXT NOT NULL, user_json TEXT NOT NULL, access_token TEXT NOT NULL, refresh_token TEXT, expires_at INTEGER NOT NULL, revoked_at INTEGER, refresh_lock TEXT, refresh_lock_until INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
 CREATE TABLE audit_daily_counts (day TEXT NOT NULL, event_type TEXT NOT NULL, severity TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, event_type, severity));
 CREATE TABLE audit_events (id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))), timestamp TEXT NOT NULL, event_type TEXT NOT NULL, severity TEXT NOT NULL DEFAULT 'info', user_id TEXT, ip_address TEXT, user_agent TEXT, request_id TEXT, metadata TEXT, success INTEGER NOT NULL DEFAULT 1, error_message TEXT, tenant_id TEXT NOT NULL DEFAULT 'default', FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE);
