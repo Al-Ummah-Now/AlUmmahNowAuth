@@ -138,7 +138,7 @@ const STYLES = `
 
         .btn {
             padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: 600; transition: all 0.3s ease;
-            cursor: pointer; border: none; font-size: 14px; display: inline-flex; align-items: center; gap: 8px; font-family: inherit;
+            cursor: pointer; border: none; font-size: .875rem; display: inline-flex; align-items: center; gap: 8px; font-family: inherit;
         }
         /* display: inline-flex above would otherwise show a button the page hid (e.g. Add a passkey) */
         .btn[hidden] { display: none; }

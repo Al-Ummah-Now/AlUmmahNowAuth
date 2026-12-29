@@ -313,6 +313,21 @@ h1, h2, h3 {
     min-width: 0;
     max-width: 100%;
   }
+  /* a tab is never narrower than its longest word; a row holds as many as fit */
+  main [role="tablist"].grid {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  main [role="tablist"] > [role="tab"] {
+    min-width: min-content;
+  }
+  /* a permission's name breaks after its colon, not in a word; the button beside it goes under it when both do not fit */
+  main [data-permission-name] {
+    overflow-wrap: break-word;
+  }
+  main .flex > :has(> [data-permission-name]) {
+    flex: 1 1 min-content;
+  }
   main :is(bdi, code) {
     white-space: normal;
     overflow-wrap: anywhere;
