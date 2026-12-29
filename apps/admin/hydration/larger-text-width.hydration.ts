@@ -69,7 +69,7 @@ async function flaws(page: Page, dialog = false): Promise<string[]> {
 /** The dialogs each page opens (one per kind of button). */
 const DIALOGS: Record<string, number> = {
   users: 4, invites: 1, roles: 1, role: 4, sessions: 1, themes: 2, deleted: 2, security: 1, "signing-keys": 1, passkeys: 1,
-  "clients-change": 6, profile: 2, "delete-account-ready": 1,
+  "clients-change": 7, profile: 2, "delete-account-ready": 1,
 };
 
 for (const text of [150, 200]) for (const lang of ["en", "ar"]) {
@@ -125,7 +125,10 @@ for (const text of [150, 200]) for (const lang of ["en", "ar"]) {
           await page.waitForLoadState("networkidle");
           if (path.startsWith("/admin/")) await page.waitForFunction(() => (window as unknown as { __hydrated?: boolean }).__hydrated === true);
           // the filter that offers "Translate missing"
-          if (name === "clients-change") await page.locator("main button[aria-pressed]").nth(lang === "en" ? 1 : 2).click();
+          if (name === "clients-change") {
+            await page.locator("main button[aria-pressed]").nth(lang === "en" ? 1 : 2).click();
+            await expect(page.locator("main button[aria-pressed] ~ button:not([aria-pressed])")).toBeVisible();
+          }
         };
         await open();
         // one button of each kind: its icon and its words, the row's own name left out
@@ -142,6 +145,7 @@ for (const text of [150, 200]) for (const lang of ["en", "ar"]) {
           if (i !== kinds[0]) await open();
           await buttons.nth(i).click();
           if (!(await dialog.last().waitFor({ timeout: 500 }).then(() => true, () => false))) continue;
+          await expect(dialog.last().locator(".animate-spin")).toHaveCount(0);
           await shoot(name, ++n);
           // a confirmation opened from inside the dialog (a person's roles)
           const inner = dialog.last().locator("button.h-8.w-8");
