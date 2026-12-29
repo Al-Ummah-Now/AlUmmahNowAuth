@@ -126,7 +126,7 @@ for (const text of [150, 200]) for (const lang of ["en", "ar"]) {
           if (path.startsWith("/admin/")) await page.waitForFunction(() => (window as unknown as { __hydrated?: boolean }).__hydrated === true);
           // the filter that offers "Translate missing"
           if (name === "clients-change") {
-            await page.locator("main button[aria-pressed]").nth(lang === "en" ? 1 : 2).click();
+            await page.locator("main button[aria-pressed]").nth(1).click();
             await expect(page.locator("main button[aria-pressed] ~ button:not([aria-pressed])")).toBeVisible();
           }
         };
