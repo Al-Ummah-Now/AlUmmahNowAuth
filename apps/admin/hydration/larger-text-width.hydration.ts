@@ -1,6 +1,6 @@
 /**
  * Larger text on a phone: no accounts page is wider than a 320px screen at 150% or 200% (the browser's own text size), so
- * nothing is read by scrolling sideways, and an Arabic page does not open scrolled away from its start.
+ * nothing is read by scrolling sideways, no tab, button or title is broken inside a word, and an Arabic page does not open scrolled away from its start.
  * Pictures: apps/admin/hydration-shots/width-*.png.
  */
 import { devices, expect, test } from "@playwright/test";
@@ -35,9 +35,22 @@ for (const text of [150, 200]) for (const lang of ["en", "ar"]) test(`no page is
           if (r.width > 1 && (r.right > edge.right + 1 || r.left < edge.left - 1)) words.push(`«${node.textContent!.trim().slice(0, 30)}» ${Math.round(r.left - edge.left)}..${Math.round(r.right - edge.left)}`);
         }
         const badges = [...document.querySelectorAll<HTMLElement>('main .inline-flex[class~="py-0.5"]')].filter((b) => b.getClientRects().length && b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent!.trim());
-        return { by: root.scrollWidth - root.clientWidth, words: words.slice(0, 5), badges };
+        // a word of a tab, a button, a title or a permission's name stands whole on one line
+        const broken: string[] = [];
+        for (const part of document.querySelectorAll('main :is([role="tab"], button, h1, h2, h3, [data-permission-name])')) {
+          const texts = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
+          for (let node = texts.nextNode(); node; node = texts.nextNode()) for (const word of node.textContent!.matchAll(/[^\s:@.\/-]+/g)) {
+            const range = document.createRange();
+            range.setStart(node, word.index);
+            range.setEnd(node, word.index + word[0].length);
+            const lines = [...range.getClientRects()].filter((r) => r.width > 0);
+            if (lines.some((r) => r.top > lines[0].top + lines[0].height / 2)) broken.push(word[0]);
+          }
+        }
+        return { broken: [...new Set(broken)], by: root.scrollWidth - root.clientWidth, words: words.slice(0, 5), badges };
       });
       if (over.badges.length) problems.push(`${name}: words run out of a badge: ${over.badges.join(", ")}`);
+      if (over.broken.length) problems.push(`${name}: broken inside a word: ${over.broken.join(", ")}`);
       if (over.by > 0) problems.push(`${name}: ${over.by}px too wide ${over.words.join(", ")}`);
       await page.screenshot({ path: `apps/admin/hydration-shots/width-${name}-${lang}-text${text}.png`, fullPage: true });
     }

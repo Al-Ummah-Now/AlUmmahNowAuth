@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Email } from "../components/email";
 import { AdminTime, adminDate, useAdminTime } from "../components/admin-time";
 import type { MetaFunction, LoaderFunctionArgs, ActionFunctionArgs } from "react-router";
@@ -467,8 +467,8 @@ export default function RoleDetail() {
                             className={`flex items-center justify-between p-3 rounded-md border ${getResourceColor(permission.resource)}`}
                           >
                             <div className="flex-1 min-w-0">
-                              <p className="text-sm font-medium truncate rtl:text-right" dir="ltr" lang="en">
-                                {permission.name}
+                              <p className="text-sm font-medium truncate rtl:text-right" dir="ltr" lang="en" data-permission-name>
+                                {permission.name.split(":").map((part, i) => <Fragment key={i}>{i > 0 && <>:<wbr /></>}{part}</Fragment>)}
                               </p>
                               {permission.description && (
                                 <p className="text-xs opacity-80 truncate">
