@@ -5,7 +5,7 @@
  * is the default; ?lang=ar shows Arabic (right-to-left).
  */
 import { RETENTION_DAYS, type AdminLang } from './deletion-copy';
-import { formatNumber } from '../../../../packages/ui/src/format.ts';
+import { formatNumber, isolate } from '../../../../packages/ui/src/format.ts';
 
 export { dirOf, langOf, type AdminLang } from './deletion-copy';
 
@@ -28,9 +28,6 @@ export interface ConfirmCopy {
   removeFile: Omit<DialogCopy, 'body'> & { body(file: string): string };
   removeRole: Omit<DialogCopy, 'body'> & { body(email: string, role: string): string };
 }
-
-/** Keeps a name or an id in its own direction, so that quote marks and brackets between two of them stay in place. */
-const isolate = (text: string) => `\u2068${text}\u2069`;
 
 const en: ConfirmCopy = {
   cancel: 'Cancel',
@@ -84,10 +81,10 @@ const ar: ConfirmCopy = {
     confirm: 'تشغيل الإجراء مرة أخرى',
   },
   deletesAccount: (email) =>
-    `يحذف هذا حساب ${email}: يُسجَّل خروجه من كل مكان وينتقل إلى المحذوفات مؤخرًا، ويمكن استعادته خلال ${formatNumber(RETENTION_DAYS, 'ar')} يومًا.`,
+    `يحذف هذا حساب ${isolate(email)}: يُسجَّل خروجه من كل مكان وينتقل إلى المحذوفات مؤخرًا، ويمكن استعادته خلال ${formatNumber(RETENTION_DAYS, 'ar')} يومًا.`,
   endSession: {
     title: 'إنهاء هذه الجلسة؟',
-    body: (email) => `يُسجَّل خروج ${email} على ذلك الجهاز ويلزمه تسجيل الدخول مجددًا هناك.`,
+    body: (email) => `يُسجَّل خروج ${isolate(email)} على ذلك الجهاز ويلزمه تسجيل الدخول مجددًا هناك.`,
     confirm: 'إنهاء الجلسة',
   },
   endSessionButton: 'إنهاء هذه الجلسة',
@@ -100,12 +97,12 @@ const ar: ConfirmCopy = {
   },
   removeFile: {
     title: 'إزالة هذا الملف؟',
-    body: (file) => `يُزال ${file} من السمة. كل ما يستخدمه يتوقف عن عرضه.`,
+    body: (file) => `يُزال ${isolate(file)} من السمة. كل ما يستخدمه يتوقف عن عرضه.`,
     confirm: 'إزالة الملف',
   },
   removeRole: {
     title: 'إزالة هذا الدور؟',
-    body: (email, role) => `يفقد ${email} الدور «${role}» وكل صلاحية يمنحها.`,
+    body: (email, role) => `يفقد ${isolate(email)} الدور «${isolate(role)}» وكل صلاحية يمنحها.`,
     confirm: 'إزالة الدور',
   },
 };

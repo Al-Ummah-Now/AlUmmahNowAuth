@@ -4,7 +4,7 @@
  * default; ?lang=ar shows Arabic (right-to-left).
  */
 
-import { formatNumber } from '../../../../packages/ui/src/format.ts';
+import { formatNumber, isolate } from '../../../../packages/ui/src/format.ts';
 
 export type AdminLang = 'en' | 'ar';
 
@@ -120,18 +120,18 @@ const ar: DeletionCopy = {
   reasonPlaceholder: 'لماذا يُحذف هذا العنصر؟',
   deleteTitle: (k) => `حذف ${KIND.ar[k]}`,
   deleteBody: (k, label) =>
-    `ينتقل «${label}» إلى المحذوفات مؤخرًا ويتوقف عن العمل فورًا. يمكن استعادته خلال ${N(RETENTION_DAYS)} يومًا، وبعدها يُحذف نهائيًا.` +
+    `ينتقل «${isolate(label)}» إلى المحذوفات مؤخرًا ويتوقف عن العمل فورًا. يمكن استعادته خلال ${N(RETENTION_DAYS)} يومًا، وبعدها يُحذف نهائيًا.` +
     (k === 'user' ? ' ويُسجَّل خروج المستخدم من كل الأجهزة.' : ''),
   deleteConfirm: 'حذف',
   roleHolders: (n) => ` يحمل هذا الدور ${n === 1 ? 'مستخدم واحد' : `${N(n)} من المستخدمين`}؛ يفقدونه الآن ويستعيدونه إذا استُعيد الدور.`,
   restoreTitle: (k) => `استعادة ${KIND.ar[k]}`,
   restoreBody: (label, kind) => kind === 'tenant'
-    ? `استعادة «${label}» وتفعيل المستأجر؟`
-    : `استعادة «${label}»؟ سيعود كما كان قبل حذفه تمامًا.`,
+    ? `استعادة «${isolate(label)}» وتفعيل المستأجر؟`
+    : `استعادة «${isolate(label)}»؟ سيعود كما كان قبل حذفه تمامًا.`,
   restoreConfirm: 'استعادة',
   purgeTitle: 'حذف نهائي',
-  purgeBody: (label) => `سيُحذف «${label}» نهائيًا في تشغيل التنظيف التالي (خلال ساعة). لا يمكن التراجع عن ذلك بعد تشغيل التنظيف.`,
-  purgeTypeLabel: (label) => `اكتب «${label}» للتأكيد`,
+  purgeBody: (label) => `سيُحذف «${isolate(label)}» نهائيًا في تشغيل التنظيف التالي (خلال ساعة). لا يمكن التراجع عن ذلك بعد تشغيل التنظيف.`,
+  purgeTypeLabel: (label) => `اكتب «${isolate(label)}» للتأكيد`,
   purgeConfirm: 'حذف نهائي',
   pageTitle: 'المحذوفات مؤخرًا',
   pageIntro: `تبقى العناصر المحذوفة هنا ${N(RETENTION_DAYS)} يومًا ويمكن استعادتها. بعد ذلك، أو عند اختيار «حذف نهائي»، يزيلها التنظيف الذي يعمل كل ساعة نهائيًا.`,

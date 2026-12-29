@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "./ui/button";
 import { cn } from "../lib/utils";
+import { withoutDirectionMarks } from "../../../../packages/ui/src/format.ts";
 
 /**
  * In-app confirmation for destructive actions (never a browser prompt): a
@@ -64,7 +65,9 @@ function OpenConfirmDialog({
     };
   }, []);
 
-  const matches = !typeToConfirm || typed.trim() === typeToConfirm.expected.trim();
+  // a name copied from the sentence above may bring its direction marks along
+  const bare = (text: string) => withoutDirectionMarks(text).trim();
+  const matches = !typeToConfirm || bare(typed) === bare(typeToConfirm.expected);
 
   return (
     <dialog
@@ -84,7 +87,7 @@ function OpenConfirmDialog({
         className="flex flex-col gap-4 p-6"
         onSubmit={(e) => {
           e.preventDefault();
-          if (matches && !busy) onConfirm({ reason: reasonText.trim(), typed: typed.trim() });
+          if (matches && !busy) onConfirm({ reason: reasonText.trim(), typed: typeToConfirm ? typeToConfirm.expected.trim() : typed.trim() });
         }}
       >
         <h2 id={`${id}-title`} className={cn("text-lg font-semibold", danger && "text-[var(--color-destructive-text)]")}>

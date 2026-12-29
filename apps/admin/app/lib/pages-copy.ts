@@ -8,7 +8,7 @@ import type { ClientScope } from "../../../../packages/auth-contract/client-scop
  * «عملاء OAuth», «سجل التدقيق», «مفاتيح المرور». Protocol names (OAuth, OpenID, grant and
  * scope values, event types) stay as they are: they are code.
  */
-import { formatCompact, formatNumber } from "../../../../packages/ui/src/format.ts";
+import { formatCompact, formatNumber, isolate } from "../../../../packages/ui/src/format.ts";
 import type { AdminLang } from "./deletion-copy";
 
 const n = (value: number, lang: AdminLang) => formatNumber(value, lang);
@@ -147,7 +147,7 @@ const roleManager = {
     system: "(System)",
   },
   ar: {
-    title: (who: string) => `أدوار ${who}`,
+    title: (who: string) => `أدوار ${isolate(who)}`,
     intro: "أضف أدوار هذا المستخدم أو أزلها.",
     current: "الأدوار الحالية",
     none: "لا أدوار بعد.",
@@ -219,7 +219,7 @@ const passkeys = {
     remove: "إزالة",
     removeOf: (name: string) => `إزالة ${name}`,
     removeTitle: "إزالة مفتاح المرور هذا؟",
-    removeBody: (name: string) => `لن يتمكن «${name}» من تسجيل الدخول إلى هذا الحساب بعد الآن. تصل المستخدمَ رسالة بذلك.`,
+    removeBody: (name: string) => `لن يتمكن «${isolate(name)}» من تسجيل الدخول إلى هذا الحساب بعد الآن. تصل المستخدمَ رسالة بذلك.`,
     linkTitle: "إرسال رابط إعداد",
     linkIntro: (hours: number) =>
       `لمن فقد مفتاح مروره: رابط لمرة واحدة (${n(hours, "ar")} ساعة) يتيح له إضافة مفتاح مرور جديد بعد تسجيل الدخول، دون الرمز الإضافي بالبريد. يُسجَّل في سجل التدقيق وتصل المستخدمَ رسالة.`,
@@ -448,7 +448,7 @@ const clients = perBrand(() => ({
     invalidMetadataJson: "البيانات الوصفية ليست JSON صحيحًا.",
     creating: "جارٍ الإنشاء…",
     createButton: "إنشاء العميل",
-    editTitle: (name: string) => `تعديل ${name}`,
+    editTitle: (name: string) => `تعديل ${isolate(name)}`,
     editIntro: "تحديث إعدادات العميل",
     allowedGrants: "أنواع المنح المسموح بها",
     saveChanges: "حفظ التغييرات",

@@ -11,7 +11,7 @@
  * stays as it is.
  */
 import { BRAND, perBrand } from "../../../../packages/ui/src/brand/index.ts";
-import { formatCompact, formatNumber } from "../../../../packages/ui/src/format.ts";
+import { formatCompact, formatNumber, isolate } from "../../../../packages/ui/src/format.ts";
 import type { AdminLang } from "./deletion-copy";
 import { shellCopy, type NavKey } from "./shell-copy";
 
@@ -301,10 +301,10 @@ const role = {
     selectPermission: "اختر صلاحية",
     removePermissionTitle: "إزالة الصلاحية",
     removePermissionBody: (p: string) =>
-      `هل تريد إزالة الصلاحية «${p}» من هذا الدور؟ سيفقدها كل من يحمل هذا الدور.`,
+      `هل تريد إزالة الصلاحية «${isolate(p)}» من هذا الدور؟ سيفقدها كل من يحمل هذا الدور.`,
     removeUserTitle: "إزالة الدور من المستخدم",
     removeUserBody: (role: string, email: string) =>
-      `هل تريد إزالة الدور «${role}» من المستخدم «${email}»؟ سيفقد كل الصلاحيات التي يمنحها هذا الدور.`,
+      `هل تريد إزالة الدور «${isolate(role)}» من المستخدم «${isolate(email)}»؟ سيفقد كل الصلاحيات التي يمنحها هذا الدور.`,
     idRequired: "لم يُحدَّد الدور.",
     nameRequired: "أدخل اسم الدور.",
     permissionRequired: "لم تُحدَّد الصلاحية.",
@@ -604,7 +604,7 @@ const themes = {
     colApp: "التطبيق",
     colTheme: "السمة",
     themeFor: (app: string) => `سمة ${app}`,
-    duplicateTitle: (name: string) => `نسخ ${name}`,
+    duplicateTitle: (name: string) => `نسخ ${isolate(name)}`,
     duplicateIntro: "النسخة مسودة يمكنك تعديلها؛ لا يتغير شيء في الصفحات المنشورة حتى تنشرها.",
     themeId: "معرّف السمة",
     themeIdHelp: "حروف إنجليزية صغيرة وأرقام وشَرطات. تستخدمه التطبيقات في الروابط (?theme=…).",

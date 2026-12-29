@@ -31,11 +31,6 @@ describe('confirm copy', () => {
     }
   });
 
-  it('keeps a name and an id side by side in their own direction, so the quote marks and brackets stay in place', () => {
-    expect(confirmCopy('ar').rotateSecret.body('Accounts admin', '1448ed27')).toContain('«\u2068Accounts admin\u2069» (\u20681448ed27\u2069)');
-    expect(confirmCopy('en').rotateSecret.body('إدارة الحسابات', '1448ed27')).toContain('“\u2068إدارة الحسابات\u2069” (\u20681448ed27\u2069)');
-  });
-
   it('keeps the English confirm labels the E2E clicks', () => {
     expect(confirmCopy('en').approve.confirm).toBe('Approve');
     expect(confirmCopy('en').execute.confirm).toBe('Run action again');

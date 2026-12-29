@@ -18,6 +18,15 @@ export const intlLocale = (lang: Lang | string, en: EnglishTag = 'en-GB'): strin
 /** The English tag a page already uses: 'en-GB' by default; a few pages keep 'en-US' so English stays as it was. */
 export type EnglishTag = 'en-GB' | 'en-US' | 'en';
 
+/**
+ * A name, an id or an email inside a sentence, kept in its own direction (Unicode isolates): in an Arabic sentence the
+ * quote marks and brackets around a Latin name then stay where they belong, whatever stands next to it.
+ */
+export const isolate = (text: string): string => `\u2068${text}\u2069`;
+
+/** What a person typed or pasted, without the marks that only set its direction. */
+export const withoutDirectionMarks = (text: string): string => text.replace(/[\u200e\u200f\u061c\u2066-\u2069]/g, '');
+
 const isAr = (lang: Lang | string) => lang === 'ar';
 
 /**

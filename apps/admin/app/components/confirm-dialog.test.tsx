@@ -67,4 +67,11 @@ describe("ConfirmDialog", () => {
     fireEvent.click(action);
     expect(onConfirm).toHaveBeenCalledWith({ reason: "", typed: "user@example.com" });
   });
+
+  it("accepts the text copied from an Arabic label with its direction marks", () => {
+    const { onConfirm } = setup({ typeToConfirm: { expected: "user@example.com", label: "Type the email" } });
+    fireEvent.change(screen.getByLabelText("Type the email"), { target: { value: "\u2068user@example.com\u2069" } });
+    fireEvent.click(screen.getByRole("button", { name: "Rotate secret" }));
+    expect(onConfirm).toHaveBeenCalledWith({ reason: "", typed: "user@example.com" });
+  });
 });
