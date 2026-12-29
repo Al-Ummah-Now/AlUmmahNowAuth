@@ -260,6 +260,14 @@ h1, h2, h3 {
   background-color: var(--fanous-c-nav-bg);
 }
 
+/* A long email address breaks inside its dialog, it does not make the dialog's content wider than a 320px phone */
+:is([role="dialog"], [role="alertdialog"]) {
+  overflow-wrap: break-word;
+}
+:is([role="dialog"], [role="alertdialog"]).grid > * {
+  min-width: 0;
+}
+
 /* Larger text on a phone: under 20rem (a 320px phone at 150% counts as 213px, at 200% as 160px) a page is never wider
    than the screen. Text is not made smaller, only the page titles stop growing at a size their longest word fits; the
    room comes from the paddings, dates and buttons may take two lines, and a list of facts puts each value under its
@@ -383,10 +391,6 @@ h1, h2, h3 {
   [role="dialog"],
   [role="alertdialog"] {
     padding: 0.75rem;
-    overflow-wrap: break-word;
-  }
-  :is([role="dialog"], [role="alertdialog"]).grid > * {
-    min-width: 0;
   }
   [role="dialog"].grid > :first-child {
     padding-block-start: 1.75rem;
