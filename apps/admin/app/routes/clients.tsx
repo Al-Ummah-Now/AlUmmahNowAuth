@@ -830,7 +830,7 @@ export default function ClientsPage() {
             </div>
             <div className="space-y-2">
               <Label>{t.scopes}</Label>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 gap-2 min-[26rem]:grid-cols-2">
                 {CLIENT_SCOPES.map((scope) => (
                   <label key={scope} className="flex items-center gap-2" title={t.scopeHints[scope]}>
                     <input
@@ -840,7 +840,7 @@ export default function ClientsPage() {
                       onChange={() => toggleScope(scope, newScopes, setNewScopes)}
                       className="rounded border-[var(--color-input)] accent-[var(--color-primary)]"
                     />
-                    <span className="min-w-0 break-all text-sm" dir="ltr" data-permission-name><NameParts name={scope} /></span>
+                    <span className="min-w-0 break-words text-sm" dir="ltr" data-permission-name><NameParts name={scope} /></span>
                   </label>
                 ))}
               </div>
@@ -917,7 +917,7 @@ export default function ClientsPage() {
             </div>
             <div className="space-y-2">
               <Label>{t.scopes}</Label>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 gap-2 min-[26rem]:grid-cols-2">
                 {editAvailableScopes.map((scope) => (
                   <label key={scope} className="flex items-center gap-2" title={Object.hasOwn(t.scopeHints, scope) ? t.scopeHints[scope as ClientScope] : undefined}>
                     <input
@@ -927,7 +927,7 @@ export default function ClientsPage() {
                       onChange={() => toggleScope(scope, editScopes, setEditScopes)}
                       className="rounded border-[var(--color-input)] accent-[var(--color-primary)]"
                     />
-                    <span className="min-w-0 break-all text-sm" dir="ltr" data-permission-name><NameParts name={scope} /></span>
+                    <span className="min-w-0 break-words text-sm" dir="ltr" data-permission-name><NameParts name={scope} /></span>
                   </label>
                 ))}
               </div>
