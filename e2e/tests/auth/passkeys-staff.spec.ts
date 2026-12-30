@@ -33,7 +33,9 @@ import { TEST_PASSWORD } from '../../utils/test-credentials';
 import { TEST_URLS, generateTestEmail } from '../../utils/test-data';
 
 test.use({ trace: 'off' });
-test.skip(({ browserName }) => browserName !== 'chromium' || !isLocalStack, 'virtual authenticator: Chromium on the local stack only');
+// A plain condition, not a callback: Playwright runs afterAll even when a callback skipped every test of the file
+test.skip(!isLocalStack, 'gives its account a role in the local D1: local stack only');
+test.skip(({ browserName }) => browserName !== 'chromium', 'virtual authenticator: Chromium only');
 test.describe.configure({ mode: 'serial' });
 
 const THEMES = ['fawanees', 'lantern', 'classic', 'nahas', 'zujaj'] as const;
@@ -62,6 +64,8 @@ test.beforeAll(() => {
 });
 
 test.afterAll(() => {
+  // Nothing to put back: beforeAll did not run (another browser), or failed before it wrote
+  if (!settingWrittenAt) return;
   if (previousSetting === null) localSql(`DELETE FROM auth_settings WHERE key = 'staff_passkeys'`);
   else localSql(`UPDATE auth_settings SET value = '${previousSetting.replace(/'/g, "''")}' WHERE key = 'staff_passkeys'`);
 });
