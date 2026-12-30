@@ -494,6 +494,16 @@ $ pnpm test:e2e:report                 # View results
 - Write tests for new features
 - Check CI/CD workflow in `.github/workflows/test.yml`
 
+## Specs that need the local stack
+
+The passkey specs use a virtual authenticator and the local database, so they skip on QA and stage. This starts Auth and Profile with secrets made up for the run, runs the command and stops them:
+
+```bash
+scripts/e2e/with-local-stack.sh pnpm exec playwright test e2e/tests/auth/passkeys.spec.ts e2e/tests/auth/passkeys-staff.spec.ts
+```
+
+CI runs the same on pull requests that touch passkey, sign-in or E2E files (`.github/workflows/passkeys-e2e.yml`).
+
 ## Verification codes (E2E code sink)
 
 Test users get `@e2e.alummahnow.net` addresses (`generateTestEmail`). On local, QA and stage, auth does not email codes for that domain. It stores them in KV, and the helpers read them through `GET /test/email/<addr>?consume=1` with the `X-E2E-Secret` header (`e2e/utils/email-interceptor.ts`).

@@ -13,7 +13,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { register } from '../../fixtures/auth';
 import { addVirtualAuthenticator, deleteLocalAccount, isLocalStack, signOutClean, signUpToCard } from '../../utils/passkey-local';
-import { generateTestEmail } from '../../utils/test-data';
+import { TEST_URLS, generateTestEmail } from '../../utils/test-data';
 
 test.use({ trace: 'off' });
 
@@ -42,7 +42,7 @@ test.describe('Passkeys', () => {
   test('the after-sign-in card adds a passkey, then the passkey signs in alone', async ({ page, context }) => {
     const email = generateTestEmail('pk-card');
     accounts.push(email);
-    await addVirtualAuthenticator(context, page);
+    const authenticator = await addVirtualAuthenticator(context, page);
 
     await signUpToCard(page, email);
     await page.locator('[data-page="passkey"] [data-action="add"]').click();
@@ -58,7 +58,7 @@ test.describe('Passkeys', () => {
     // Autofill (conditional UI): signed out with no cookies, the sign-in page offers the
     // passkey and the virtual authenticator (automatic presence) picks it, so the user is
     // back in the app with no password and no card
-    await signOutClean(page, context);
+    await signOutClean(page, context, authenticator);
     await expect(page.locator('#loggedInView')).toBeVisible({ timeout: 20000 });
     await expect(page.locator('[data-page="passkey"]')).toHaveCount(0);
 
@@ -66,7 +66,7 @@ test.describe('Passkeys', () => {
     await context.addInitScript(() => {
       if (window.PublicKeyCredential) PublicKeyCredential.isConditionalMediationAvailable = () => Promise.resolve(false);
     });
-    await signOutClean(page, context);
+    await signOutClean(page, context, authenticator);
     await expect(page.locator('input[type="email"]')).toBeVisible({ timeout: 15000 });
     await page.locator('[data-passkey-button]').click();
     await expect(page.locator('#loggedInView')).toBeVisible({ timeout: 20000 });
@@ -87,18 +87,32 @@ test.describe('Passkeys', () => {
     const callbacks: string[] = [];
     await page.route(/\/callback\?/, async (route) => {
       callbacks.push(route.request().url());
-      await new Promise((r) => setTimeout(r, 2500));
+      await new Promise((r) => setTimeout(r, 3000));
       await route.continue();
+    });
+    // The taps come from inside the page: Playwright's own locators wait while a navigation is open
+    const taps: { callbacks: number; disabled: boolean }[] = [];
+    await page.exposeFunction('reportTap', (disabled: boolean) => taps.push({ callbacks: callbacks.length, disabled }));
+    await page.evaluate(() => {
+      const button = (action: string) => document.querySelector<HTMLButtonElement>(`[data-page="passkey"] [data-action="${action}"]`)!;
+      const [done, skip] = [button('done'), button('skip')];
+      const shown = new MutationObserver(() => {
+        if (done.hidden) return;
+        shown.disconnect();
+        // Well after the card's 1.5 s, while the callback is held
+        setTimeout(() => {
+          (window as unknown as { reportTap: (disabled: boolean) => void }).reportTap(done.disabled);
+          done.click();
+          for (const b of [done, skip]) b.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        }, 2500);
+      });
+      shown.observe(done, { attributes: true });
     });
     await page.locator('[data-page="passkey"] [data-action="add"]').click();
     await expect(page.locator('[data-page="passkey"] [data-slot="status"]')).toContainText('Passkey added', { timeout: 15000 });
-    const done = page.locator('[data-page="passkey"] [data-action="done"]');
-    await expect(done).toBeVisible();
+    await expect(page.locator('[data-page="passkey"] [data-action="done"]')).toBeVisible();
     // The timer has started the callback; then the user taps Continue
-    await expect.poll(() => callbacks.length, { timeout: 10000 }).toBe(1);
-    await expect(done).toBeDisabled();
-    await done.dispatchEvent('click');
-    await page.locator('[data-page="passkey"] [data-action="skip"]').dispatchEvent('click');
+    await expect.poll(() => taps, { timeout: 10000 }).toEqual([{ callbacks: 1, disabled: true }]);
 
     await expect(page.locator('#loggedInView')).toBeVisible({ timeout: 20000 });
     expect(callbacks).toHaveLength(1);

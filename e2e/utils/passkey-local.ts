@@ -15,8 +15,13 @@ const AUTH_APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../
 
 export const isLocalStack = /^http:\/\/localhost[:/]/.test(TEST_URLS.authServer);
 
+export interface VirtualAuthenticator {
+  cdp: CDPSession;
+  authenticatorId: string;
+}
+
 /** A platform authenticator with user verification, as a phone or laptop has. */
-export async function addVirtualAuthenticator(context: BrowserContext, page: Page): Promise<{ cdp: CDPSession; authenticatorId: string }> {
+export async function addVirtualAuthenticator(context: BrowserContext, page: Page): Promise<VirtualAuthenticator> {
   const cdp = await context.newCDPSession(page);
   await cdp.send('WebAuthn.enable');
   const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', {
@@ -79,12 +84,19 @@ export async function signUpToCard(page: Page, email: string): Promise<void> {
   await expect(page.locator('[data-page="passkey"]')).toBeVisible({ timeout: 20000 });
 }
 
-/** Sign out of the profile app, drop every cookie and open it again (it sends the browser to sign-in). */
-export async function signOutClean(page: Page, context: BrowserContext): Promise<void> {
+/**
+ * Sign out of the profile app, drop every cookie and open it again (it sends the browser to sign-in).
+ * The sign-in page that sign-out ends on offers the passkey too, and the virtual authenticator would answer
+ * at once, while the cookies of that sign-in are being dropped: it only answers again on the fresh page.
+ */
+export async function signOutClean(page: Page, context: BrowserContext, { cdp, authenticatorId }: VirtualAuthenticator): Promise<void> {
+  await cdp.send('WebAuthn.setAutomaticPresenceSimulation', { authenticatorId, enabled: false });
   await Promise.all([
     page.waitForURL(new RegExp(TEST_URLS.authServer), { timeout: 15000, waitUntil: 'commit' }),
     page.locator('#loggedInView button:has-text("Sign Out")').first().click(),
   ]);
+  await page.goto('about:blank');
   await context.clearCookies();
+  await cdp.send('WebAuthn.setAutomaticPresenceSimulation', { authenticatorId, enabled: true });
   await page.goto(TEST_URLS.profileApp);
 }
