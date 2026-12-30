@@ -1,0 +1,80 @@
+name: Passkeys E2E (local stack)
+
+# The passkey specs need a virtual authenticator and the local database, so stage and QA skip them.
+# Here Auth and Profile run inside the runner on their dev configs: nothing deployed is reached, and
+# every secret is made up for the run. Only on pull requests that can break them.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/auth/src/passkeys/**'
+      - 'apps/auth/src/sign-in-link/**'
+      - 'apps/auth/src/handlers/**'
+      - 'apps/auth/src/security/**'
+      - 'apps/auth/src/ui/**'
+      - 'apps/auth/src/index.ts'
+      - 'apps/auth/src/router.ts'
+      - 'apps/auth/src/session.ts'
+      - 'apps/auth/migrations/**'
+      - 'apps/auth/wrangler.dev.json'
+      # The openauth version: sign-in and the passkey provider live there
+      - 'apps/auth/package.json'
+      - 'apps/profile/src/index.ts'
+      - 'apps/profile/src/page.ts'
+      - 'apps/profile/src/sign-in.ts'
+      - 'apps/profile/src/session-store.ts'
+      - 'apps/profile/wrangler.dev.json'
+      - 'e2e/**'
+      - 'playwright.config.ts'
+      - 'scripts/e2e/**'
+      - '.github/workflows/passkeys-e2e.yml'
+
+# packages: read is required for GITHUB_TOKEN to pull @al-ummah-now/* from GitHub Packages
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: passkeys-e2e-${{ github.head_ref }}
+  cancel-in-progress: true
+
+jobs:
+  passkeys:
+    name: Passkeys E2E (local stack)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Setup GitHub Packages
+        run: |
+          echo "@al-ummah-now:registry=https://npm.pkg.github.com" >> .npmrc
+          echo "//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }}" >> .npmrc
+
+      - name: Install dependencies
+        run: pnpm install
+
+      - name: Install Chromium
+        uses: ./.github/actions/playwright-install
+        with:
+          browsers: chromium
+
+      # No retries: a test that passes only the second time is a fault to look at
+      - name: Passkey specs
+        run: >-
+          scripts/e2e/with-local-stack.sh pnpm exec playwright test
+          e2e/tests/auth/passkeys.spec.ts e2e/tests/auth/passkeys-staff.spec.ts
+          --project=chromium --retries=0 --reporter=list
