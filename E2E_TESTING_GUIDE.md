@@ -496,13 +496,13 @@ $ pnpm test:e2e:report                 # View results
 
 ## Specs that need the local stack
 
-The passkey specs use a virtual authenticator and the local database, so they skip on QA and stage. This starts Auth and Profile with secrets made up for the run, runs the command and stops them:
+`passkeys`, `passkeys-staff`, `invites`, `sign-in-no-method`, `email-unconfigured` and `field-errors` use the local database, a virtual authenticator or their own Auth worker, so they skip on QA and stage. This starts Auth and Profile with secrets made up for the run, runs the command and stops them:
 
 ```bash
 scripts/e2e/with-local-stack.sh pnpm exec playwright test e2e/tests/auth/passkeys.spec.ts e2e/tests/auth/passkeys-staff.spec.ts
 ```
 
-CI runs the same on pull requests that touch passkey, sign-in or E2E files (`.github/workflows/passkeys-e2e.yml`).
+CI runs all six on pull requests that touch passkey, sign-in, invite, email or E2E files (`.github/workflows/local-stack-e2e.yml`).
 
 ## Verification codes (E2E code sink)
 

@@ -24,6 +24,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
+import { localSql as d1 } from '../../utils/passkey-local';
 import { TEST_URLS } from '../../utils/test-data';
 
 test.use({ trace: 'off' });
@@ -35,22 +36,6 @@ test.skip(!isLocal, 'writes invites straight into the local D1: local stack only
 
 const hex = (n: number) => randomBytes(n).toString('hex');
 const sql = (s: string) => `'${s.replace(/'/g, "''")}'`;
-
-function d1(command: string): string {
-  // The running issuer holds the same local SQLite file: a write can meet SQLITE_BUSY, so retry a few times
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return execFileSync('npx', ['wrangler', 'd1', 'execute', 'AUTH_DB', '--local', '-c', 'wrangler.dev.json', '--json', '--command', command], {
-        cwd: AUTH_APP,
-        stdio: 'pipe',
-      }).toString();
-    } catch (err) {
-      const busy = /SQLITE_BUSY|database is locked/.test(String((err as { stderr?: Buffer }).stderr ?? err));
-      if (!busy || attempt >= 10) throw err;
-      execFileSync('sleep', [String(Math.min(attempt, 4))]);
-    }
-  }
-}
 
 interface Seeded {
   email: string;
