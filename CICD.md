@@ -9,7 +9,7 @@ How a change reaches users. [docs/release-pipeline.md](docs/release-pipeline.md)
 | Workflow | Runs on | Does |
 |---|---|---|
 | `test.yml` | Pull requests, pushes to `main` | Lint, types, dependency audit, unit tests, release gates (below), Arabic hydration. On `main` it also calls `qa-e2e.yml` |
-| `passkeys-e2e.yml` | Pull requests that touch passkey, sign-in or E2E files | The passkey specs on a local stack in the runner (`scripts/e2e/with-local-stack.sh`): they need a virtual authenticator and the local database, so stage and QA skip them. No secrets, no deployed environment |
+| `local-stack-e2e.yml` | Pull requests that touch passkey, sign-in, invite, email or E2E files | The specs that skip on stage and QA (passkeys, invites, accounts with no sign-in method, no email key, messages at the box) on a local stack in the runner (`scripts/e2e/with-local-stack.sh`): they need the local database, a virtual authenticator or their own Auth worker. No secrets, no deployed environment |
 | `qa-e2e.yml` | From `test.yml` on `main` | Deploys QA under a lock and runs the specs stage E2E leaves out. Never on a pull request (owner rule 2026-11-13) |
 | `release.yml` | Every push to `main`, or by hand | Build once → stage → production (below) |
 | `rollback.yml` | By hand | Puts workers back on an earlier version (below) |

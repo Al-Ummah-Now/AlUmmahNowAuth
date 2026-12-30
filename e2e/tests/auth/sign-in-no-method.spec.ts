@@ -22,6 +22,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect, type Page } from '@playwright/test';
+import { localSql as d1 } from '../../utils/passkey-local';
 import { TEST_URLS } from '../../utils/test-data';
 
 test.use({ trace: 'off' });
@@ -36,17 +37,6 @@ const hex = (n: number) => randomBytes(n).toString('hex');
 const sql = (s: string) => `'${s.replace(/'/g, "''")}'`;
 const wrangler = (args: string[]) => execFileSync('npx', ['wrangler', ...args, '--local', '-c', 'wrangler.dev.json'], { cwd: AUTH_APP, stdio: 'pipe' }).toString();
 
-function d1(command: string): string {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return wrangler(['d1', 'execute', 'AUTH_DB', '--json', '--command', command]);
-    } catch (err) {
-      const busy = /SQLITE_BUSY|database is locked/.test(String((err as { stderr?: Buffer }).stderr ?? err));
-      if (!busy || attempt >= 10) throw err;
-      execFileSync('sleep', [String(Math.min(attempt, 4))]);
-    }
-  }
-}
 const d1Rows = <T>(command: string): T[] => (JSON.parse(d1(command)) as Array<{ results: T[] }>)[0]?.results ?? [];
 const kvGet = (key: string): string | null => {
   try {

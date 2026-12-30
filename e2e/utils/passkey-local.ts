@@ -37,9 +37,22 @@ export async function addVirtualAuthenticator(context: BrowserContext, page: Pag
   return { cdp, authenticatorId };
 }
 
-/** Runs SQL on the local D1 (keyed statements only). */
+/**
+ * Runs SQL on the local D1 (keyed statements only). The running issuer holds the same SQLite file, so a
+ * write can meet SQLITE_BUSY: it is sent again. With --json wrangler prints that error on stdout.
+ */
 export function localSql(sql: string): string {
-  return execFileSync('npx', ['wrangler', 'd1', 'execute', 'AUTH_DB', '--local', '-c', 'wrangler.dev.json', '--json', '--command', sql], { cwd: AUTH_APP, stdio: 'pipe' }).toString();
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return execFileSync('npx', ['wrangler', 'd1', 'execute', 'AUTH_DB', '--local', '-c', 'wrangler.dev.json', '--json', '--command', sql], { cwd: AUTH_APP, stdio: 'pipe' }).toString();
+    } catch (err) {
+      const { stdout, stderr } = err as { stdout?: Buffer; stderr?: Buffer };
+      const output = `${stdout ?? ''}${stderr ?? ''}`;
+      if (!/SQLITE_BUSY|database is locked/.test(output)) throw new Error(`Local SQL failed: ${output.trim().slice(0, 600) || String(err)}`, { cause: err });
+      if (attempt >= 10) throw new Error('The local database stayed locked', { cause: err });
+      execFileSync('sleep', [String(Math.min(attempt, 4))]);
+    }
+  }
 }
 
 /** Keyed deletes of one account and everything passkey-related on the local D1. */

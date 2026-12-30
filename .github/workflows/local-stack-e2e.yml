@@ -1,6 +1,7 @@
-name: Passkeys E2E (local stack)
+name: Local stack E2E
 
-# The passkey specs need a virtual authenticator and the local database, so stage and QA skip them.
+# These specs need the local database, a virtual authenticator or an Auth worker of their own, so stage
+# and QA skip them: passkeys, invites, accounts with no sign-in method, no email key, messages at the box.
 # Here Auth and Profile run inside the runner on their dev configs: nothing deployed is reached, and
 # every secret is made up for the run. Only on pull requests that can break them.
 
@@ -10,6 +11,10 @@ on:
     paths:
       - 'apps/auth/src/passkeys/**'
       - 'apps/auth/src/sign-in-link/**'
+      - 'apps/auth/src/invites/**'
+      - 'apps/auth/src/email/**'
+      - 'apps/auth/src/email*.ts'
+      - 'apps/auth/src/utils/**'
       - 'apps/auth/src/handlers/**'
       - 'apps/auth/src/security/**'
       - 'apps/auth/src/ui/**'
@@ -28,7 +33,7 @@ on:
       - 'e2e/**'
       - 'playwright.config.ts'
       - 'scripts/e2e/**'
-      - '.github/workflows/passkeys-e2e.yml'
+      - '.github/workflows/local-stack-e2e.yml'
 
 # packages: read is required for GITHUB_TOKEN to pull @al-ummah-now/* from GitHub Packages
 permissions:
@@ -36,12 +41,12 @@ permissions:
   packages: read
 
 concurrency:
-  group: passkeys-e2e-${{ github.head_ref }}
+  group: local-stack-e2e-${{ github.head_ref }}
   cancel-in-progress: true
 
 jobs:
-  passkeys:
-    name: Passkeys E2E (local stack)
+  local-stack:
+    name: Local stack E2E
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -73,8 +78,10 @@ jobs:
           browsers: chromium
 
       # No retries: a test that passes only the second time is a fault to look at
-      - name: Passkey specs
+      - name: Local-stack specs
         run: >-
           scripts/e2e/with-local-stack.sh pnpm exec playwright test
           e2e/tests/auth/passkeys.spec.ts e2e/tests/auth/passkeys-staff.spec.ts
+          e2e/tests/auth/invites.spec.ts e2e/tests/auth/sign-in-no-method.spec.ts
+          e2e/tests/auth/email-unconfigured.spec.ts e2e/tests/auth/field-errors.spec.ts
           --project=chromium --retries=0 --reporter=list
