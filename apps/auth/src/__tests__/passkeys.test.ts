@@ -21,6 +21,7 @@ import { clearPolicyCache, deadlineFor, isStaff, passkeyBlocked, passkeyDeadline
 import { createSetupTicket, peekSetupTicket, useSetupTicket, defaultPasskeyName, cleanPasskeyName } from '../passkeys/store';
 import { cardEnabledFor } from '../passkeys/card';
 import { markRunUser, RUN_USERS_FLAG } from '../utils/e2e-sink';
+import { PASSKEY_CODES_PER_HOUR } from '../security/passkey-codes';
 import { safeReturnTo, signRegistration, readRegistration, staffWithoutPasskey, STAFF_OF_ROLE_SQL } from '../passkeys/routes';
 
 const ISSUER = 'http://localhost:3301';
@@ -377,6 +378,51 @@ describe('passkeys (worker)', () => {
 		expect(del.status).toBe(409);
 		expect(((await del.json()) as any).error).toBe('last_staff_passkey');
 	});
+
+	it('emailed codes: five an hour for an account, also at the same time; one too many says how long to wait and leaves the last code working', async () => {
+		const staff = async () => {
+			const email = `pk-codes-${unique()}@example.com`;
+			await makeUser(email);
+			const first = new Browser();
+			await first.exchange((await cardContinue(await first.passwordSignIn(email))).location);
+			await grant(await userIdOf(email), 'role_admin');
+			const browser = new Browser();
+			await cardContinue(await browser.passwordSignIn(email));
+			const ask = async (lang = 'en') => {
+				const res = await browser.api(`/passkeys/email-code?lang=${lang}`);
+				return { status: res.status, body: (await res.json()) as { sent: boolean; error?: string; message?: string } };
+			};
+			const row = () => E.AUTH_DB.prepare('SELECT code_hash, attempts, expires_at FROM password_codes WHERE email = ?').bind(`passkey:${email}`).first();
+			return { email, ask, row };
+		};
+		const one = await staff();
+		expect(await one.ask()).toEqual({ status: 200, body: { sent: true } });
+		const code = await one.row();
+		// An email that does not go out does not count, and leaves the code before it as it was
+		const down = mockResend(() => new Response(JSON.stringify({ statusCode: 500, name: 'internal_server_error', message: 'x' }), { status: 500 }));
+		down.install();
+		try {
+			for (let i = 0; i < 6; i++) expect(await one.ask()).toEqual({ status: 502, body: { sent: false, error: 'code_failed' } });
+		} finally {
+			down.restore();
+		}
+		expect(await one.row()).toEqual(code);
+
+		const before = resend.sends.length;
+		const together = await Promise.all(Array.from({ length: 10 }, () => one.ask()));
+		expect(together.filter((r) => r.body.sent)).toHaveLength(PASSKEY_CODES_PER_HOUR - 1);
+		expect(resend.sends.length - before).toBe(PASSKEY_CODES_PER_HOUR - 1);
+
+		const last = await one.row();
+		expect(await one.ask()).toEqual({ status: 429, body: { sent: false, error: 'code_limit', message: 'Too many codes requested. Try again in 60 minutes.' } });
+		expect((await one.ask('ar')).body.message).toBe('طُلبت رموز كثيرة جدًا. يُرجى الانتظار ٦٠ دقيقة ثم المحاولة مرة أخرى.');
+		expect(await one.row()).toEqual(last);
+		// Another account has its own five
+		expect((await (await staff()).ask()).body.sent).toBe(true);
+		// The next hour starts again
+		await E.AUTH_DB.prepare('UPDATE openauth_atomic SET expires_at = ? WHERE key = ?').bind(Date.now() - 1, `passkey_codes::${await userIdOf(one.email)}`).run();
+		expect((await one.ask()).body.sent).toBe(true);
+	}, 60_000);
 
 	it('enforcement: staff tokens carry passkey_deadline; existing staff get 7 days', async () => {
 		const email = `pk-deadline-${unique()}@example.com`;

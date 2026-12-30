@@ -116,7 +116,8 @@ same audit event (`user.invite.resent`, `by: invitee`), expiry extended. It
 emails a fresh single-use link to the invited address only; the page never
 shows it. The email is sent first and the new hash stored only after it was
 delivered. Limits: one per invite every 5 minutes (any send, admin or
-invitee), `SEND_CODE_LIMITER` per IP, and every `/invite/*` request counts
+invitee; taken before the email goes out and given back when it does not, so
+several requests at once send one), `SEND_CODE_LIMITER` per IP, and every `/invite/*` request counts
 against `PASSWORD_IP_LIMITER` per IP. For an accepted account without a
 password or passkey the new link signs in again the same way (the inbox is
 still the only way in).

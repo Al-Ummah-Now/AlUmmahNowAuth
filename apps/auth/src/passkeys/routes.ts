@@ -39,7 +39,9 @@ import { flagSystemAccountAttempt, isSystemUserId, type SystemAccountEnv } from 
 import { getClientIP, withinRateLimit } from '../rate-limit';
 import { coarseAgent, failureReason } from './agent';
 import { verifyUserAccessToken } from '../routes/account-routes';
-import { checkCode, recordCode } from '../security/password-attempts';
+import { takePasskeyCode } from '../security/passkey-codes';
+import { checkCode, replaceCode } from '../security/password-attempts';
+import { sendCodeRateLimitMessage } from '../ui/copy';
 import { generateUnbiasedCode } from './util';
 import type { RunUsersEnv } from '../utils/e2e-sink';
 import { sendPasskeyEmail } from './email';
@@ -370,9 +372,20 @@ async function handleEmailCode(rctx: PasskeyRouteContext): Promise<Response> {
 	if ('error' in g) return json({ error: g.error }, g.error === 'not_signed_in' ? 401 : 403);
 	if (!rctx.emailAvailable) return notFound();
 	if (!g.needsCode) return json({ sent: false, error: 'code_failed' }, 400);
+	const locale = pageLocale(new URL(request.url));
+	// One too many: the code sent before goes on working
+	const counted = await takePasskeyCode(env.AUTH_DB, account!.userId);
+	if ('waitSeconds' in counted) return json({ sent: false, error: 'code_limit', message: sendCodeRateLimitMessage(locale, counted.waitSeconds) }, 429);
 	const code = generateUnbiasedCode(6);
-	await recordCode(env.AUTH_DB, 'passkey', g.email, code);
-	const sent = await sendPasskeyEmail(env, g.email, { kind: 'code', code }, pageLocale(new URL(request.url)));
+	let recorded: Awaited<ReturnType<typeof replaceCode>> | undefined;
+	let sent = false;
+	try {
+		recorded = await replaceCode(env.AUTH_DB, 'passkey', g.email, code);
+		sent = await sendPasskeyEmail(env, g.email, { kind: 'code', code }, locale);
+	} finally {
+		// It did not go out: it does not count, and the one before it still works
+		if (!sent) await Promise.allSettled([counted.giveBack(), recorded?.putBack()]);
+	}
 	return sent ? json({ sent: true }) : json({ sent: false, error: 'code_failed' }, 502);
 }
 

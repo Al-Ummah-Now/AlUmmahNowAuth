@@ -399,8 +399,7 @@ async function linkState(env: Env, service: InviteService, token: string, signed
  *
  * Used by a link we can't match ("enter the invited address", by: invitee_request) and by the
  * sign-in page's "Email me a sign-in link" (by: sign_in_page, its own email wording). A link was
- * emailed in the last few minutes: no second one (SELF_SEND_COOLDOWN_MS). Deliver first, store
- * after: a link that never reached the inbox is never valid. Audited like an admin's resend.
+ * emailed in the last few minutes: no second one (SELF_SEND_COOLDOWN_MS). Audited like an admin's resend.
  */
 export async function emailLinkIfWaiting(
 	env: Env,
@@ -420,25 +419,50 @@ export async function emailLinkIfWaiting(
 		(account.status === 'invited' || (account.status === 'active' && !(await hasSignInMethod(env.AUTH_DB, authStorage(env), account))));
 	if (!waiting) return 'not_waiting';
 	if (row!.last_sent_at !== null && Date.now() - row!.last_sent_at < SELF_SEND_COOLDOWN_MS) return 'cooldown';
-	const ttl = Number(env.INVITE_TTL_DAYS) || undefined;
-	const fresh = await newInviteToken();
-	const scoped = new InviteService(env.AUTH_DB, { tenantId: row!.tenant_id, defaultTtlDays: ttl });
-	const planned = InviteService.view({ ...row!, locale: lang, expires_at: scoped.extendedExpiry(row!.expires_at) });
-	const delivery = await deliverInvite(env, planned, inviteLink(issuerOf(env, request), fresh.token, lang), { purpose: by === 'sign_in_page' ? 'sign-in' : 'invite' });
-	await emitAuditEvent({
-		timestamp: new Date().toISOString(),
-		eventType: AuditEventType.USER_INVITE_RESENT,
-		severity: AuditEventSeverity.INFO,
-		userId: row!.user_id,
-		ipAddress: getClientIP(request),
-		userAgent: request.headers.get('User-Agent'),
-		requestId,
-		success: true,
-		errorMessage: null,
-		metadata: { inviteId: row!.id, clientId: row!.client_id, by, emailSent: delivery.sent, via: delivery.via, targetEmail: row!.email },
-	}).catch(() => undefined);
-	if (!delivery.sent) return 'send_failed';
-	return (await saveEmailedLink(scoped, row!, lang, fresh)) ? 'sent' : 'send_failed';
+	return emailFreshLink(env, request, row!, lang, by === 'sign_in_page' ? 'sign-in' : 'invite', (delivery) =>
+		emitAuditEvent({
+			timestamp: new Date().toISOString(),
+			eventType: AuditEventType.USER_INVITE_RESENT,
+			severity: AuditEventSeverity.INFO,
+			userId: row!.user_id,
+			ipAddress: getClientIP(request),
+			userAgent: request.headers.get('User-Agent'),
+			requestId,
+			success: true,
+			errorMessage: null,
+			metadata: { inviteId: row!.id, clientId: row!.client_id, by, emailSent: delivery.sent, via: delivery.via, targetEmail: row!.email },
+		}).catch(() => undefined)
+	);
+}
+
+/**
+ * Emails `row`'s invited inbox a fresh link and saves it. The send is claimed first, so of several
+ * requests at once one emails and the others are in the cooldown; a claim whose email did not go out,
+ * or whose link could not be saved, is given back. Deliver first, store after: a link that never
+ * reached the inbox is never valid.
+ */
+async function emailFreshLink(
+	env: Env,
+	request: Request,
+	row: InviteRow,
+	lang: 'en' | 'ar',
+	purpose: 'invite' | 'sign-in',
+	audited: (delivery: Awaited<ReturnType<typeof deliverInvite>>) => unknown
+): Promise<'sent' | 'cooldown' | 'send_failed'> {
+	const service = new InviteService(env.AUTH_DB, { tenantId: row.tenant_id, defaultTtlDays: Number(env.INVITE_TTL_DAYS) || undefined });
+	const claim = await service.claimSend(row);
+	if (!claim) return 'cooldown';
+	let saved = false;
+	try {
+		const fresh = await newInviteToken();
+		const planned = InviteService.view({ ...row, locale: lang, expires_at: service.extendedExpiry(row.expires_at) });
+		const delivery = await deliverInvite(env, planned, inviteLink(issuerOf(env, request), fresh.token, lang), { purpose });
+		await audited(delivery);
+		saved = delivery.sent && (await saveEmailedLink(service, row, lang, fresh));
+	} finally {
+		if (!saved) await claim.giveBack().catch((error) => logger.warn('[invites] Could not give back a send', { error: String(error) }));
+	}
+	return saved ? 'sent' : 'send_failed';
 }
 
 /** Saves a link that was just emailed. False: the invite got another address meanwhile, and the link stays invalid. */
@@ -546,17 +570,15 @@ export async function routeInvitePage(request: Request, env: Env, ctx: Execution
 		// link's token, so one old link can never send twice.)
 		// A replaced or unmatched link isn't the latest link, so its use says nothing: any recent send counts.
 		const sentSinceUse = row.last_sent_at !== null && (by !== 'invitee' || row.token_used_at === null || row.last_sent_at > row.token_used_at);
-		if (sentSinceUse && Date.now() - row.last_sent_at! < SELF_SEND_COOLDOWN_MS) return shown === undefined && by === 'invitee_request' ? null : page({ kind: 'cooldown', email: shown });
-		// Deliver first, store after: a link that never reached the inbox is never valid, and the
-		// page never shows the new token (only the invited inbox gets it)
-		const ttl = Number(env.INVITE_TTL_DAYS) || undefined;
-		const fresh = await newInviteToken();
-		const scoped = new InviteService(env.AUTH_DB, { tenantId: row.tenant_id, defaultTtlDays: ttl });
-		const planned = InviteService.view({ ...row, locale: lang, expires_at: scoped.extendedExpiry(row.expires_at) });
-		const delivery = await deliverInvite(env, planned, inviteLink(issuerOf(env, request), fresh.token, lang));
+		const cooldown = () => (shown === undefined && by === 'invitee_request' ? null : page({ kind: 'cooldown', email: shown }));
+		if (sentSinceUse && Date.now() - row.last_sent_at! < SELF_SEND_COOLDOWN_MS) return cooldown();
+		// The page never shows the new token (only the invited inbox gets it).
 		// Same event as an admin's resend; the invitee asked for it
-		audit(AuditEventType.USER_INVITE_RESENT, row, { by, emailSent: delivery.sent, via: delivery.via, targetEmail: row.email });
-		if (!delivery.sent || !(await saveEmailedLink(scoped, row, lang, fresh))) {
+		const result = await emailFreshLink(env, request, row, lang, 'invite', (delivery) =>
+			audit(AuditEventType.USER_INVITE_RESENT, row, { by, emailSent: delivery.sent, via: delivery.via, targetEmail: row.email })
+		);
+		if (result === 'cooldown') return cooldown();
+		if (result === 'send_failed') {
 			if (by === 'invitee_request') return null;
 			const csrf = csrfFor(request);
 			return page({ kind: 'send-failed', email: shown, action: again, csrf: csrf.token }, 502, csrf.cookies);

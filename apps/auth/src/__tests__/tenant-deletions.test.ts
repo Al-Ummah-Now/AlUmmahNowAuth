@@ -49,7 +49,7 @@ it('protects default and deletes, lists, restores and purges a tenant in the mig
 	];
 	await db.batch([
 		db.prepare("INSERT INTO browser_sessions (id, tenant_id, active_user_id, created_at, last_activity) VALUES ('control-browser', 'default', 'tenant-user', 1, 1)"),
-		db.prepare("INSERT INTO openauth_atomic (key, value) VALUES ('oauth:refresh::tenant', json_object('properties', json_object('id', 'tenant-user'))), ('oauth:refresh::default', json_object('properties', json_object('id', 'default-user'))), ('sign_up_codes::user@example.com::all', '1'), ('sign_up_codes::default@example.com::all', '1')"),
+		db.prepare("INSERT INTO openauth_atomic (key, value) VALUES ('oauth:refresh::tenant', json_object('properties', json_object('id', 'tenant-user'))), ('oauth:refresh::default', json_object('properties', json_object('id', 'default-user'))), ('sign_up_codes::user@example.com::all', '1'), ('sign_up_codes::default@example.com::all', '1'), ('passkey_codes::tenant-user', '1'), ('passkey_codes::default-user', '1')"),
 		db.prepare("INSERT INTO password_login_attempts (email, window_start) VALUES ('user@example.com', 1), ('default@example.com', 1)"),
 		db.prepare("INSERT INTO password_codes (email, code_hash, expires_at, created_at) VALUES ('user@example.com', 'h', 1, 1), ('sign_up:user@example.com:b1', 'h', 1, 1), ('sign_up:default@example.com:b1', 'h', 1, 1), ('reset:user@example.com', 'h', 1, 1), ('passkey:user@example.com', 'h', 1, 1), ('reset:default@example.com', 'h', 1, 1)"),
 	]);
@@ -119,7 +119,7 @@ it('protects default and deletes, lists, restores and purges a tenant in the mig
 	expect(await db.prepare("SELECT active_user_id FROM browser_sessions WHERE id = 'control-browser'").first()).toEqual({ active_user_id: null });
 	expect(await tracesOf(bindings, 'user@example.com')).toEqual([]);
 	expect(await Storage.get(storage, ['email', 'default@example.com', 'password'])).toEqual({ hash: 'h' });
-	expect((await db.prepare("SELECT key FROM openauth_atomic WHERE key NOT LIKE '%password%' ORDER BY key").all()).results).toEqual([{ key: 'oauth:refresh::default' }, { key: 'sign_up_codes::default@example.com::all' }]);
+	expect((await db.prepare("SELECT key FROM openauth_atomic WHERE key NOT LIKE '%password%' ORDER BY key").all()).results).toEqual([{ key: 'oauth:refresh::default' }, { key: 'passkey_codes::default-user' }, { key: 'sign_up_codes::default@example.com::all' }]);
 	expect((await db.prepare("SELECT email FROM password_login_attempts ORDER BY email").all()).results).toEqual([{ email: 'default@example.com' }]);
 	expect((await db.prepare("SELECT email FROM password_codes ORDER BY email").all()).results).toEqual([{ email: 'reset:default@example.com' }, { email: 'sign_up:default@example.com:b1' }]);
 	expect(await db.prepare("SELECT seq FROM account_events WHERE id = 'shared-event'").first()).toEqual({ seq: 1 });

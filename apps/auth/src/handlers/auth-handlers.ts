@@ -13,7 +13,7 @@ import { createLoginSuccessEvent, createLoginFailedEvent } from '../audit-events
 import { trackEvent } from '../utils/analytics';
 import { sinkDecision, sinkKey, storeSinkCode, markRunUser, type RunUsersEnv } from '../utils/e2e-sink';
 import { CODE_TTL_SECONDS, replaceCode, reserveCode } from '../security/password-attempts';
-import { signUpIn, takeSignUpCode } from '../security/sign-up-codes';
+import { MOST_CODES_PER_DAY, signUpIn, takeResetCode, takeSignUpCode } from '../security/sign-up-codes';
 import type { RBACServiceImpl } from '@al-ummah-now/openauth/rbac/index';
 import { Storage, type StorageAdapter } from '@al-ummah-now/openauth/storage/storage';
 import type { PasswordSendCodeError } from '@al-ummah-now/openauth/provider/password';
@@ -612,6 +612,27 @@ export function createSendCodeHandler(
 		return;
 
 		async function deliver(): Promise<void | PasswordSendCodeError> {
+			// Forgot password: counted before anything is looked up, whatever the address. One too many: no
+			// email, and the code sent before goes on working. The page has answered already, the same as ever
+			if (!isRegistration) {
+				const asked = await takeResetCode(env.AUTH_DB, email, clientIP);
+				if (!asked) {
+					logger.warn('Too many reset codes for one address today');
+					recordRateLimitDenial(handlerCtx, '/sendCode', `reset-day:${email.toLowerCase()}`, email);
+					return;
+				}
+				if (asked.last) {
+					reportNeedsAction(env, ctx, {
+						key: 'auth-reset-codes-day',
+						source: 'other',
+						title: 'Forgot password: one address reached the most codes a day',
+						message: `Forgot password was used ${MOST_CODES_PER_DAY} times in a day for one email address, from many networks. The address gets no more codes until the day is over; its last code, its password and its passkeys go on working.`,
+						route: url.pathname,
+						method: request.method,
+						requestId,
+					});
+				}
+			}
 			// A reset code's row is there before anything is looked up, whatever the address
 			const reserved = isRegistration ? null : await reserveCode(env.AUTH_DB, 'reset', email);
 			const d1User = await d1Account(email);

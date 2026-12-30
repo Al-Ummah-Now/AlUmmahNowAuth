@@ -23,10 +23,12 @@ import type { D1UserAdapter } from '@al-ummah-now/openauth';
 const sent = vi.hoisted(() => [] as Array<{ to: string; subject: string; html: string; text?: string }>);
 vi.mock('../email', () => ({
 	default: vi.fn(async (opts: { to: string; subject: string; html: string; text?: string }) => {
+		if (mail.fails) throw new Error('mail is down');
 		sent.push(opts);
 		return { success: true, emailId: `email-${sent.length}` };
 	}),
 }));
+const mail = vi.hoisted(() => ({ fails: false }));
 const audit = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 vi.mock('../audit-emitter', async (importOriginal) => ({
 	...(await importOriginal<typeof import('../audit-emitter')>()),
@@ -411,6 +413,37 @@ describe('the invite link', () => {
 		expect(stateOf(oldAgain)).toBe('superseded');
 		expect(stateOf(await oldSend!.text())).toBe('cooldown');
 		expect(sent).toHaveLength(2);
+	});
+
+	it('asked for several times at once: one email, and the link in it works', async () => {
+		const { body } = await invite();
+		const link = linkOf(sent[0].html);
+		await openAndSubmit(link);
+		sent.length = 0;
+		const clicks = await Promise.all(Array.from({ length: 8 }, () => openAndSubmit(link)));
+		const states = await Promise.all(clicks.map(async ({ res }) => stateOf(await res!.text())));
+		expect(states.sort()).toEqual([...Array<string>(7).fill('cooldown'), 'sent']);
+		expect(sent).toHaveLength(1);
+		expect(stateOf(await (await page('GET', linkOf(sent[0].html))).text())).toBe('ready');
+		expect(await DB().prepare('SELECT send_count FROM user_invites WHERE id = ?').bind(body.inviteId).first()).toEqual({ send_count: 2 });
+	});
+
+	it('an email that does not go out can be asked for again at once', async () => {
+		const { body } = await invite();
+		const link = linkOf(sent[0].html);
+		await openAndSubmit(link);
+		sent.length = 0;
+		const row = () => DB().prepare('SELECT token_hash, last_sent_at, send_count FROM user_invites WHERE id = ?').bind(body.inviteId).first();
+		const before = await row();
+		mail.fails = true;
+		try {
+			expect(stateOf(await (await openAndSubmit(link)).res!.text())).toBe('send-failed');
+		} finally {
+			mail.fails = false;
+		}
+		expect(await row()).toEqual(before);
+		expect(stateOf(await (await openAndSubmit(link)).res!.text())).toBe('sent');
+		expect(sent).toHaveLength(1);
 	});
 
 	it('an unused link whose email went out minutes ago only says "we just sent you a link"', async () => {
