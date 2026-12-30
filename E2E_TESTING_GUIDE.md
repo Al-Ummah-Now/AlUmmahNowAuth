@@ -506,7 +506,7 @@ CI runs all six on pull requests that touch passkey, sign-in, invite, email or E
 
 ## Verification codes (E2E code sink)
 
-Test users get `@e2e.alummahnow.net` addresses (`generateTestEmail`). On local, QA and stage, auth does not email codes for that domain. It stores them in KV, and the helpers read them through `GET /test/email/<addr>?consume=1` with the `X-E2E-Secret` header (`e2e/utils/email-interceptor.ts`).
+Test users get `@e2e.alummahnow.net` addresses (`generateTestEmail`). On local, QA and stage, auth sends no email of any kind to that domain (`apps/auth/src/email/send.ts`). It stores codes and invite links in KV, and the helpers read them through `GET /test/email/<addr>?consume=1` with the `X-E2E-Secret` header (`e2e/utils/email-interceptor.ts`).
 
 - Local: set `E2E_CODE_SINK_SECRET` in `apps/auth/.dev.vars` and export the same value before `pnpm test:e2e`.
 - QA: the worker binds Secrets Store `E2E_CODE_SINK_SECRET_QA`; CI passes GitHub secret `E2E_CODE_SINK_SECRET_QA` to the E2E jobs.

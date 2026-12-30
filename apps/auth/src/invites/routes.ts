@@ -31,10 +31,10 @@ import { rolesOf } from '../security/role-changes';
 import { highestRank } from '../../../../packages/ui/src/role-rank.ts';
 import { logger } from '../logger';
 import { isAllowedOrigin } from '../utils/cors';
-import { markRunUser, sinkDecision, SINK_TTL_SECONDS, type RunUsersEnv } from '../utils/e2e-sink';
+import { markRunUser, type RunUsersEnv } from '../utils/e2e-sink';
 import { requireSecret } from '../utils/secrets';
 import { signInFallbackUrl } from '../utils/sign-in-restart';
-import SendEmail from '../email';
+import { sendAuthEmail } from '../email/send';
 import { inviteChannels, inviteVideo, parseInviteCopy, renderInviteEmail, renderSignInLinkEmail } from './email';
 import { inviteCopy, pageLocale, renderInviteState, type InvitePageState } from './page';
 import { claimInvitedAccount, InviteError, InviteService, newInviteToken, normalizeInviteEmail, type Invite, type InviteActor, type InviteRow, type SupersededReason } from './service';
@@ -124,7 +124,7 @@ export function safeContinueUrl(value: unknown, env: Env): string | null {
 }
 
 /**
- * Emails the invite (or, for QA/stage E2E addresses, keeps the link in the test sink). `opts.video`, when
+ * Emails the invite (or, for a test address, keeps the link for the test: email/send.ts). `opts.video`, when
  * given (null too), is the video for this email instead of the one in the invite's details.
  * `opts.emailCopy` is the admin's wording from the request (videos admin › Settings › Emails); without
  * usable copy the built-in words are sent and that is logged, so a missing template is noticed.
@@ -135,24 +135,12 @@ export async function deliverInvite(
 	link: string,
 	opts: { video?: unknown; emailCopy?: unknown; purpose?: 'invite' | 'sign-in' } = {}
 ): Promise<{ sent: boolean; via: 'email' | 'e2e_sink' | 'none'; error?: string }> {
-	const sink = await sinkDecision(env, invite.email);
-	// An E2E address whose sink is unavailable (QA/stage, warned) is never mailed
-	if (sink === 'unavailable') return { sent: false, via: 'none', error: 'e2e_sink_unavailable' };
-	if (sink === 'sink') {
-		await env.AUTH_STORAGE.put(`test:invite:${invite.email}`, JSON.stringify({ link, at: Date.now(), purpose: opts.purpose ?? 'invite' }), { expirationTtl: SINK_TTL_SECONDS });
-		return { sent: true, via: 'e2e_sink' };
-	}
-	try {
-		const apiKey = await requireSecret(env.RESEND_API_KEY as never, 'RESEND_API_KEY', env as unknown as Record<string, unknown>);
-		if (opts.purpose === 'sign-in') {
-			// The sign-in page's "Email me a sign-in link": its own short email, never the invite wording
-			const email = renderSignInLinkEmail({ email: invite.email, link, expiresAt: invite.expiresAt, locale: invite.locale });
-			const result = await SendEmail({ apiKey, from: BRAND.email.from, to: invite.email, subject: email.subject, html: email.html, text: email.text });
-			return result.success ? { sent: true, via: 'email' } : { sent: false, via: 'none', error: 'send_failed' };
-		}
+	const render = () => {
+		// The sign-in page's "Email me a sign-in link": its own short email, never the invite wording
+		if (opts.purpose === 'sign-in') return renderSignInLinkEmail({ email: invite.email, link, expiresAt: invite.expiresAt, locale: invite.locale });
 		const parsed = parseInviteCopy(opts.emailCopy, invite.locale);
 		if ('reason' in parsed) logger.warn('[invites] Built-in invite copy used', { inviteId: invite.id, locale: invite.locale, reason: parsed.reason });
-		const email = renderInviteEmail({
+		return renderInviteEmail({
 			email: invite.email,
 			name: invite.name,
 			link,
@@ -162,9 +150,20 @@ export async function deliverInvite(
 			channels: inviteChannels(invite.details),
 			video: inviteVideo('video' in opts ? opts.video : invite.details?.video),
 		}, 'copy' in parsed ? parsed.copy : undefined);
-		const result = await SendEmail({ apiKey, from: BRAND.email.from, to: invite.email, subject: email.subject, html: email.html, text: email.text });
-		if (!result.success) return { sent: false, via: 'none', error: 'send_failed' };
-		return { sent: true, via: 'email' };
+	};
+	try {
+		const result = await sendAuthEmail(env, {
+			to: invite.email,
+			keep: { key: `test:invite:${invite.email}`, value: { link, purpose: opts.purpose ?? 'invite' } },
+			build: async () => {
+				const apiKey = await requireSecret(env.RESEND_API_KEY as never, 'RESEND_API_KEY', env as unknown as Record<string, unknown>);
+				const { subject, html, text } = render();
+				return { apiKey, from: BRAND.email.from, subject, html, text };
+			},
+		});
+		if (result.via === 'unavailable') return { sent: false, via: 'none', error: 'e2e_sink_unavailable' };
+		if (result.via === 'sink') return { sent: true, via: 'e2e_sink' };
+		return result.success ? { sent: true, via: 'email' } : { sent: false, via: 'none', error: 'send_failed' };
 	} catch (error) {
 		logger.error('[invites] Invite email failed', { inviteId: invite.id, error: error instanceof Error ? error.message : String(error) });
 		return { sent: false, via: 'none', error: 'send_failed' };
