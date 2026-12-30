@@ -34,13 +34,14 @@ export async function addVirtualAuthenticator(context: BrowserContext, page: Pag
 
 /** Runs SQL on the local D1 (keyed statements only). */
 export function localSql(sql: string): string {
-  return execFileSync('npx', ['wrangler', 'd1', 'execute', 'AUTH_DB', '--local', '--json', '--command', sql], { cwd: AUTH_APP, stdio: 'pipe' }).toString();
+  return execFileSync('npx', ['wrangler', 'd1', 'execute', 'AUTH_DB', '--local', '-c', 'wrangler.dev.json', '--json', '--command', sql], { cwd: AUTH_APP, stdio: 'pipe' }).toString();
 }
 
 /** Keyed deletes of one account and everything passkey-related on the local D1. */
 export function deleteLocalAccount(email: string): void {
   const e = email.replace(/'/g, "''");
   const uid = `(SELECT id FROM users WHERE email = '${e}')`;
+  // sign_up:<email>:<browser> keys as a range: D1 refuses a LIKE pattern over 50 bytes
   const sql = [
     `DELETE FROM webauthn_credentials WHERE user_id = ${uid}`,
     `DELETE FROM webauthn_prompts WHERE user_id = ${uid}`,
@@ -50,7 +51,7 @@ export function deleteLocalAccount(email: string): void {
     `DELETE FROM user_identities WHERE user_id = ${uid}`,
     `DELETE FROM rbac_user_roles WHERE user_id = ${uid}`,
     `DELETE FROM users WHERE email = '${e}'`,
-    `DELETE FROM password_codes WHERE email IN ('${e}', 'reset:${e}', 'passkey:${e}') OR email LIKE 'sign_up:${e}:%'`,
+    `DELETE FROM password_codes WHERE email IN ('${e}', 'reset:${e}', 'passkey:${e}') OR (email >= 'sign_up:${e}:' AND email < 'sign_up:${e};')`,
   ].join('; ');
   try {
     localSql(sql);
