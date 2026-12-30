@@ -5,11 +5,11 @@
  */
 import { formatNumber } from '../../../../packages/ui/src/format.ts';
 import { CODE_TTL_SECONDS } from '../security/password-attempts';
-import SendEmail from '../email';
+import { sendAuthEmail } from '../email/send';
 import { formatEmailDate, renderEmail, type EmailDoc, type EmailLocale } from '../email/layout';
 import { logger } from '../logger';
 import { requireSecret } from '../utils/secrets';
-import { sinkDecision, storeSinkCode, type E2ESinkEnv } from '../utils/e2e-sink';
+import { sinkDecision, sinkKey, type E2ESinkEnv } from '../utils/e2e-sink';
 import { BRAND, sentenceStart, perBrand } from '../../../../packages/ui/src/brand/index.ts';
 
 
@@ -124,27 +124,28 @@ export interface PasskeyEmailEnv extends E2ESinkEnv {
 }
 
 /**
- * Sends one passkey email. A code to an E2E address (QA/stage) goes to the
- * test sink instead. Failures are logged, never thrown, except for codes
+ * Sends one passkey email. None of them is mailed to a test address (email/send.ts):
+ * a code is kept for the test instead. Failures are logged, never thrown, except for codes
  * (the page must say the code was not sent).
  */
 export async function sendPasskeyEmail(env: PasskeyEmailEnv, to: string, email: PasskeyEmail, locale: EmailLocale): Promise<boolean> {
 	try {
-		const sink = await sinkDecision(env, to);
-		// An E2E address whose sink is unavailable (QA/stage, warned) is never mailed
-		if (sink === 'unavailable') return false;
-		if (email.kind === 'code' && sink === 'sink') {
-			await storeSinkCode(env, to, email.code);
-			return true;
-		}
-		if (!env.RESEND_API_KEY && env.ENVIRONMENT === 'development') {
+		const decision = await sinkDecision(env, to);
+		if (decision === 'email' && !env.RESEND_API_KEY && env.ENVIRONMENT === 'development') {
 			logger.info('[passkeys] Email not sent (no RESEND_API_KEY in development)', { kind: email.kind, to, ...(email.kind === 'code' ? { devCode: email.code } : {}) });
 			return true;
 		}
-		const apiKey = await requireSecret(env.RESEND_API_KEY as never, 'RESEND_API_KEY', env as unknown as Record<string, unknown>);
-		const doc = renderEmail(passkeyEmailDoc(email, locale));
-		const result = await SendEmail({ apiKey, from: BRAND.email.from, to, subject: doc.subject, html: doc.html, text: doc.text });
-		return result.success;
+		const result = await sendAuthEmail(env, {
+			to,
+			decision,
+			...(email.kind === 'code' ? { keep: { key: sinkKey(to), value: { code: email.code } } } : {}),
+			build: async () => {
+				const apiKey = await requireSecret(env.RESEND_API_KEY as never, 'RESEND_API_KEY', env as unknown as Record<string, unknown>);
+				const doc = renderEmail(passkeyEmailDoc(email, locale));
+				return { apiKey, from: BRAND.email.from, subject: doc.subject, html: doc.html, text: doc.text };
+			},
+		});
+		return result.via === 'email' ? result.success : result.via === 'sink';
 	} catch (error) {
 		logger.error('[passkeys] Could not send email', { kind: email.kind, error: error instanceof Error ? error.message : String(error) });
 		return false;

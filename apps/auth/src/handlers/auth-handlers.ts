@@ -11,7 +11,7 @@ import { getClientIP, RATE_LIMIT_PERIOD_SECONDS } from '../rate-limit';
 import { getAuditEmitter } from '../audit-emitter';
 import { createLoginSuccessEvent, createLoginFailedEvent } from '../audit-events';
 import { trackEvent } from '../utils/analytics';
-import { sinkDecision, sinkKey, storeSinkCode, markRunUser, type RunUsersEnv } from '../utils/e2e-sink';
+import { sinkDecision, sinkKey, markRunUser, type RunUsersEnv } from '../utils/e2e-sink';
 import { CODE_TTL_SECONDS, replaceCode, reserveCode } from '../security/password-attempts';
 import { MOST_CODES_PER_DAY, signUpIn, takeResetCode, takeSignUpCode } from '../security/sign-up-codes';
 import type { RBACServiceImpl } from '@al-ummah-now/openauth/rbac/index';
@@ -535,7 +535,7 @@ export function createSendCodeHandler(
 
 	// Import dependencies at handler creation time
 	const withinRateLimitPromise = import('../rate-limit').then((m) => m.withinRateLimit);
-	const sendEmailPromise = import('../email').then((m) => m.default);
+	const sendEmailPromise = import('../email/send').then((m) => m.sendAuthEmail);
 	const emailTemplatesPromise = import('../email-templates');
 	const requireSecretPromise = import('../utils/secrets').then((m) => m.requireSecret);
 
@@ -564,7 +564,7 @@ export function createSendCodeHandler(
 		// Resolve all imports
 		const [
 			withinRateLimit,
-			SendEmail,
+			sendAuthEmail,
 			emailTemplates,
 			requireSecret,
 		] = await Promise.all([
@@ -702,20 +702,6 @@ export function createSendCodeHandler(
 
 				logger.debug('Using RESEND_API_KEY from environment');
 
-				// QA/stage E2E addresses: store the code for the test instead of emailing it.
-				// Runs after RESEND_API_KEY resolves, so a missing secret still fails here.
-				// The sink secret did not resolve (warned in sinkDecision): fail closed, never
-				// mail an E2E address, so the test reads "code not sent" instead of an empty sink.
-				if (sink === 'unavailable') {
-					await notSent();
-					return CODE_SEND_FAILED;
-				}
-				if (sinkThisCode) {
-					await storeSinkCode(env, email, code);
-					logger.info('Verification code stored in E2E sink');
-					return;
-				}
-
 				// Generate email content from professional template
 				// One language: the page the user asked from (?lang=ar, else English;
 				// the form posts to its own URL, so the query is still here). Never Accept-Language.
@@ -726,16 +712,27 @@ export function createSendCodeHandler(
 					locale: url.searchParams.get('lang') === 'ar' ? ('ar' as const) : ('en' as const),
 					purpose: emailTemplates.codePurposeOf(url.pathname),
 				};
-				const { html: htmlContent, text: textContent, subject } = emailTemplates.renderVerificationCodeEmail(emailData, handlerCtx.emailTheme);
 
-				const emailResult = await staged(timer, 'sendcode.email', () => SendEmail({
-					apiKey,
-					from: BRAND.email.from,
+				// A test address gets no email: its code is kept for the test (email/send.ts). Runs after
+				// RESEND_API_KEY resolves, so a missing secret still fails here.
+				const emailResult = await staged(timer, 'sendcode.email', () => sendAuthEmail(env, {
 					to: email,
-					subject,
-					html: htmlContent,
-					text: textContent,
+					keep: { key: sinkKey(email), value: { code } },
+					decision: sink,
+					build: () => {
+						const { html, text, subject } = emailTemplates.renderVerificationCodeEmail(emailData, handlerCtx.emailTheme);
+						return { apiKey, from: BRAND.email.from, subject, html, text };
+					},
 				}));
+				// Fail closed: the test reads "code not sent" instead of an empty sink
+				if (emailResult.via === 'unavailable') {
+					await notSent();
+					return CODE_SEND_FAILED;
+				}
+				if (emailResult.via === 'sink') {
+					logger.info('Verification code stored in E2E sink');
+					return;
+				}
 				logger.info('Login code sent successfully', { emailId: emailResult.emailId });
 
 				// For E2E tests, store the email ID in KV so tests can retrieve it

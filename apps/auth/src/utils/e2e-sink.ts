@@ -88,11 +88,11 @@ export function isE2EAddress(email: string): boolean {
 }
 
 /**
- * Where a code (or link) for `email` goes:
+ * Where any email for `email` goes (email/send.ts applies it to every kind):
  * - 'sink': an E2E address on QA/stage with the secret: stored for the test, not emailed;
  * - 'email': every other address, production, and deployments with no secret bound at all;
  * - 'unavailable': an E2E address on QA/stage whose bound secret did not resolve. Fail closed:
- *   never mailed (the domain has no MX, so the code would just vanish) and never sinked; the
+ *   never mailed (the domain has no MX, so it would just vanish) and never sinked; the
  *   caller reports "code not sent", so the test fails with that instead of waiting on an empty sink.
  */
 export type SinkDecision = 'sink' | 'email' | 'unavailable';
@@ -102,14 +102,8 @@ export async function sinkDecision(env: E2ESinkEnv, email: string): Promise<Sink
 	const resolved = await resolveSecret(env.E2E_CODE_SINK_SECRET);
 	if (resolved.secret) return 'sink';
 	if (!resolved.bound) return 'email';
-	warnUnresolved(resolved, 'code not sent');
+	warnUnresolved(resolved, 'email not sent');
 	return 'unavailable';
-}
-
-export async function storeSinkCode(env: E2ESinkEnv, email: string, code: string): Promise<void> {
-	await env.AUTH_STORAGE.put(sinkKey(email), JSON.stringify({ code, at: Date.now() }), {
-		expirationTtl: SINK_TTL_SECONDS,
-	});
 }
 
 export function constantTimeEqual(a: string, b: string): boolean {
