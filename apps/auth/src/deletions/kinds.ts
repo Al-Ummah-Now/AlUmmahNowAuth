@@ -256,8 +256,9 @@ const user: KindHandler = {
 			db.prepare('DELETE FROM refresh_tokens WHERE user_id = ?').bind(userId),
 			// Profile/admin sessions of the user; idx_app_sessions_user (migration 0032) serves this
 			db.prepare(`DELETE FROM app_sessions WHERE json_extract(user_json, '$.id') = ?`).bind(userId),
-			// What the profile app kept while the account was being deleted (apps/profile/src/delete-progress.ts progressKey)
-			db.prepare('DELETE FROM openauth_atomic WHERE key = ?').bind(`profile:delete-account::${userId}`),
+			// What the profile app kept while the account was being deleted (apps/profile/src/delete-progress.ts progressKey),
+			// and how many passkey codes it got (security/passkey-codes.ts)
+			db.prepare('DELETE FROM openauth_atomic WHERE key IN (?, ?)').bind(`profile:delete-account::${userId}`, `passkey_codes::${userId}`),
 			// OpenAuth refresh tokens (key oauth:refresh/<subject>/<token>); the value names the user.
 			// idx_openauth_atomic_refresh_user (migration 0031) serves this; it was a scan of every token (#804)
 			db.prepare(
@@ -517,7 +518,7 @@ const tenant: KindHandler = {
 				prepare(`DELETE FROM ${table} WHERE user_id IN (${users}) AND ${eligible}`)),
 			prepare(`DELETE FROM app_sessions WHERE json_extract(user_json, '$.id') IN (${users}) AND ${eligible}`),
 			prepare(`UPDATE browser_sessions SET active_user_id = NULL WHERE active_user_id IN (${users}) AND ${eligible}`),
-			prepare(`DELETE FROM openauth_atomic WHERE key IN (SELECT 'profile:delete-account::' || id FROM users WHERE tenant_id = ?1) AND ${eligible}`),
+			prepare(`DELETE FROM openauth_atomic WHERE key IN (SELECT 'profile:delete-account::' || id FROM users WHERE tenant_id = ?1 UNION ALL SELECT 'passkey_codes::' || id FROM users WHERE tenant_id = ?1) AND ${eligible}`),
 			prepare(`DELETE FROM openauth_atomic WHERE key >= 'oauth:refresh' AND key < 'oauth:refresi'
 				AND json_extract(value, '$.properties.id') IN (${users}) AND ${eligible}`),
 			prepare(`DELETE FROM openauth_atomic WHERE key >= '${CODE_RANGE[0]}' AND key < '${CODE_RANGE[1]}'

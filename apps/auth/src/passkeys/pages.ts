@@ -360,7 +360,7 @@ if(skip)skip.addEventListener('click',function(){
  if(dismiss){post('/passkeys/prompt/dismiss').then(go,go);}else{go();}
 });
 function sendCode(btn,again){btn.disabled=true;post('/passkeys/email-code').then(function(j){btn.disabled=false;
- if(j.sent){held=null;setStep(2);say(again?C.t.codeResent:'');codeInput.value='';codeInput.focus();}else{say(C.t[j.error]||C.t.code_failed,'error');}
+ if(j.sent){held=null;setStep(2);say(again?C.t.codeResent:'');codeInput.value='';codeInput.focus();}else{say(j.message||C.t[j.error]||C.t.code_failed,'error');}
 },function(){btn.disabled=false;say(C.t.network,'error');});}
 if(sendBtn)sendBtn.addEventListener('click',function(){sendCode(sendBtn,false);});
 if(resendBtn)resendBtn.addEventListener('click',function(){sendCode(resendBtn,true);});

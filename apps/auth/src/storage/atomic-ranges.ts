@@ -10,8 +10,10 @@ export const NATIVE_PASSKEY_RANGE = ['oauth:native-passkey::', 'oauth:native-pas
 /** The hash of a password saved in the last two minutes (storage/auth-storage.ts), and the lock while one is saved. */
 export const RECENT_PASSWORD_RANGE = ['recent_password::', 'recent_password:;'] as const;
 export const PASSWORD_LOCK_RANGE = ['password_lock::', 'password_lock:;'] as const;
-/** How many sign-up codes an address got, for a day (security/sign-up-codes.ts). */
+/** How many sign-up and Forgot password codes an address got, for a day (security/sign-up-codes.ts). */
 export const SIGN_UP_CODES_RANGE = ['sign_up_codes::', 'sign_up_codes:;'] as const;
+/** How many passkey codes an account got, for an hour (security/passkey-codes.ts). */
+export const PASSKEY_CODES_RANGE = ['passkey_codes::', 'passkey_codes:;'] as const;
 /** When an email's password last changed, for 15 minutes (openauth's password provider). */
 export const PASSWORD_CHANGED_RANGE = ['password:changed::', 'password:changed:;'] as const;
 /** The account that is getting an address, while its records are deleted (services/d1-user-service.ts). */

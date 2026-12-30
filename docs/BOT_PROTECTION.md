@@ -17,6 +17,16 @@ Forgot password answers with the code page as soon as these limits pass. Looking
 sending the code happen after the answer; a send that fails is an item on the admin Errors page
 (`auth-email-delivery:<reason>`), and the page itself says what to do when no email comes.
 
+Emailed codes are also counted exactly, in D1:
+
+- Sign-up and Forgot password, each with its own count per address and day (`security/sign-up-codes.ts`):
+  5 for one network (10 for an IPv6 /48); after 20 in all, 2 more for each network, up to 100. One person who asks again
+  and again does not use up the codes of whoever has the address. Sign-up says so on the page. Forgot
+  password answers the same as ever, for every address; the code sent before goes on working. An
+  address that reaches 100 on Forgot password is an item on the admin Errors page
+  (`auth-reset-codes-day`), without the address.
+- The code for a first passkey (`security/passkey-codes.ts`): 5 an hour for an account; the page says how long to wait.
+
 The widget is Cloudflare Turnstile in *managed* mode, rendered with
 `appearance: "interaction-only"`: almost every visitor sees nothing; only a visitor
 Cloudflare is unsure about gets a one-click check. A form submitted before the token is

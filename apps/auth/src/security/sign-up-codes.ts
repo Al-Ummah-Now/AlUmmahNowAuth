@@ -10,6 +10,9 @@
  *   a code, that maximum also limits the guesses for an address, whatever number of browsers.
  *
  * The counts are in openauth_atomic for a day from the first code; a code that was not sent does not count.
+ *
+ * - `takeResetCode`: the same limits for Forgot password, with counts of their own: asking for one kind
+ *   of code uses up nothing of the other.
  */
 import { FLOW_BIND_COOKIE } from '@al-ummah-now/openauth/flow';
 import { D1AtomicStorage } from '../storage/d1-atomic';
@@ -47,9 +50,23 @@ const countsOf = (email: string) => ['sign_up_codes', email.toLowerCase()];
 
 /** Counts a code about to be sent; null when there are too many today. `giveBack` when it was not sent. */
 export async function takeSignUpCode(db: D1Database, email: string, ip: string): Promise<{ giveBack(): Promise<void> } | null> {
+	return takeCode(db, email, ip, '');
+}
+
+/**
+ * Counts a Forgot password request; null when there are too many today. `last`: the address has no more
+ * today, from any network. Nothing is given back when no email goes out: an address without an account
+ * never gets one, and the two must look the same from outside.
+ */
+export async function takeResetCode(db: D1Database, email: string, ip: string): Promise<{ last: boolean } | null> {
+	const taken = await takeCode(db, email, ip, 'reset:');
+	return taken && { last: taken.total === MOST_CODES_PER_DAY };
+}
+
+async function takeCode(db: D1Database, email: string, ip: string, kind: '' | 'reset:'): Promise<{ total: number; giveBack(): Promise<void> } | null> {
 	const store = D1AtomicStorage(db);
 	const until = new Date(Date.now() + SIGN_UP_DAY_SECONDS * 1000);
-	const counter = async (name: string) => [...countsOf(email), await shortHash(`${email.toLowerCase()}\n${name}`)];
+	const counter = async (name: string) => [...countsOf(email), await shortHash(`${email.toLowerCase()}\n${kind}${name}`)];
 	const taken: string[][] = [];
 	const take = (key: string[]) => {
 		taken.push(key);
@@ -66,7 +83,7 @@ export async function takeSignUpCode(db: D1Database, email: string, ip: string):
 	const here = await take(await counter(networkOf(ip)));
 	if (here > CODES_PER_NETWORK) return refuse();
 	if (ip.includes(':') && (await take(await counter(`${networkOf(ip, 3)}/48`))) > CODES_PER_SITE) return refuse();
-	const total = await take([...countsOf(email), 'all']);
-	if (total <= CODES_PER_DAY || (here <= LATE_CODES_PER_NETWORK && total <= MOST_CODES_PER_DAY)) return { giveBack };
+	const total = await take([...countsOf(email), `${kind}all`]);
+	if (total <= CODES_PER_DAY || (here <= LATE_CODES_PER_NETWORK && total <= MOST_CODES_PER_DAY)) return { total, giveBack };
 	return refuse();
 }

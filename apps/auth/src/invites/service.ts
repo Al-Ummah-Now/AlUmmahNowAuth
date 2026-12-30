@@ -569,6 +569,25 @@ export class InviteService {
 		return Math.max(current, this.now() + this.defaultTtl * DAY_MS);
 	}
 
+	/**
+	 * Takes the send of a new link the invitee asked for, before the email goes out: null when somebody
+	 * else sent, or took it, since `row` was read. `giveBack` when it was not sent.
+	 */
+	async claimSend(row: InviteRow): Promise<{ giveBack(): Promise<void> } | null> {
+		const now = this.now();
+		const set = (to: number | null, from: number | null) =>
+			this.db
+				.prepare('UPDATE user_invites SET last_sent_at = ?4 WHERE tenant_id = ?1 AND id = ?2 AND email = ?3 AND deleted_at IS NULL AND last_sent_at IS ?5')
+				.bind(this.tenantId, row.id, row.email, to, from)
+				.run();
+		if (!(await set(now, row.last_sent_at)).meta.changes) return null;
+		return {
+			giveBack: async () => {
+				await set(row.last_sent_at, now);
+			},
+		};
+	}
+
 	async markSent(id: string): Promise<void> {
 		const now = this.now();
 		await this.db

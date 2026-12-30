@@ -349,6 +349,12 @@ describe('"Email me a sign-in link"', () => {
 		expect(sent).toHaveLength(1);
 	});
 
+	it('asked for several times at once: one email', async () => {
+		const { email } = await invitedAccount({ active: true });
+		await Promise.all(Array.from({ length: 6 }, () => ask(new Browser(), email)));
+		expect(sent).toHaveLength(1);
+	});
+
 	it('needs the page\'s CSRF token, and is rate limited per IP and per email (SEND_CODE_LIMITER)', async () => {
 		const b = new Browser();
 		const { path } = await b.signInPage();

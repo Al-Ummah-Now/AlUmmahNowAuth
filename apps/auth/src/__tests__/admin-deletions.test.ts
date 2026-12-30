@@ -9,7 +9,8 @@ import { Hono } from 'hono';
 import { Storage } from '@al-ummah-now/openauth/storage/storage';
 import { setupDatabase } from '../test-setup';
 import { recordCode } from '../security/password-attempts';
-import { takeSignUpCode } from '../security/sign-up-codes';
+import { takePasskeyCode } from '../security/passkey-codes';
+import { takeResetCode, takeSignUpCode } from '../security/sign-up-codes';
 import { authStorage } from '../storage/auth-storage';
 import { LEGACY_USER_KEYS } from '../services/d1-user-service';
 import { DeletionError, listDeleted, requestPurge, restore, softDelete } from '../deletions/service';
@@ -199,6 +200,9 @@ describe('cleanup', () => {
 		await db().prepare(`INSERT INTO password_login_attempts (email, window_start, failures) VALUES ('del-u4@example.com', 1, 1)`).run();
 		for (const purpose of ['sign_up:b1', 'reset', 'passkey'] as const) await recordCode(db(), purpose, 'del-u4@example.com', '123456');
 		await takeSignUpCode(db(), 'del-u4@example.com', '203.0.113.9');
+		await takeResetCode(db(), 'del-u4@example.com', '203.0.113.9');
+		await takePasskeyCode(db(), 'del-u4');
+		await takePasskeyCode(db(), 'del-u40');
 		await Storage.set(storage, LEGACY_USER_KEYS.user('default', 'del-u4'), { id: 'del-u4' });
 		await Storage.set(storage, LEGACY_USER_KEYS.email('default', 'del-u4@example.com'), { userId: 'del-u4' });
 
@@ -224,6 +228,8 @@ describe('cleanup', () => {
 		expect(await db().prepare(`SELECT 1 FROM password_login_attempts WHERE email = 'del-u4@example.com'`).first()).toBeNull();
 		expect(await db().prepare(`SELECT 1 FROM password_codes WHERE email LIKE '%del-u4@example.com%'`).first()).toBeNull();
 		expect(await db().prepare(`SELECT 1 FROM openauth_atomic WHERE key LIKE 'sign_up_codes%del-u4@%'`).first()).toBeNull();
+		expect((await db().prepare(`SELECT key FROM openauth_atomic WHERE key LIKE 'passkey_codes::del-u4%'`).all()).results).toEqual([{ key: 'passkey_codes::del-u40' }]);
+		await db().prepare(`DELETE FROM openauth_atomic WHERE key = 'passkey_codes::del-u40'`).run();
 		expect(await db().prepare(`SELECT 1 FROM user_invites WHERE user_id = 'del-u4'`).first()).toBeNull();
 		// The revocation that outlives the account names the user by id only, never the email
 		const revocations = (await db().prepare(`SELECT * FROM user_revocations WHERE user_id = 'del-u4'`).all()).results;
