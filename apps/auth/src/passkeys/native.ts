@@ -359,7 +359,7 @@ export async function handleNativeRegisterVerify(rctx: NativeRouteContext): Prom
 			.catch(() => undefined)
 	);
 	const locale = /^ar\b/i.test(request.headers.get('Accept-Language') ?? '') ? 'ar' : 'en';
-	rctx.ctx.waitUntil(sendPasskeyEmail(env as never, c.email, { kind: 'added', name, hubUrl: hubUrl(env) }, locale));
+	rctx.ctx.waitUntil(sendPasskeyEmail(env as never, rctx.ctx, c.email, { kind: 'added', name, hubUrl: hubUrl(env) }, locale));
 	return json({ id: reg.id, name, created_at: now });
 }
 

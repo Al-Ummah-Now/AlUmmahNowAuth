@@ -361,7 +361,7 @@ async function handleRegisterVerify(rctx: PasskeyRouteContext): Promise<Response
 	audit(rctx, AuditEventType.PASSKEY_ADDED, account.userId, { credentialId: reg.id, deviceType: reg.deviceType, viaSetupLink: !!claims.k });
 	const email = await userEmail(env.AUTH_DB, account.userId);
 	const locale = pageLocale(new URL(request.url));
-	if (email) rctx.ctx.waitUntil(sendPasskeyEmail(env, email, { kind: 'added', name, hubUrl: hubUrl(env) }, locale));
+	if (email) rctx.ctx.waitUntil(sendPasskeyEmail(env, rctx.ctx, email, { kind: 'added', name, hubUrl: hubUrl(env) }, locale));
 	return json({ ok: true, passkey: { id: reg.id, name } });
 }
 
@@ -381,7 +381,7 @@ async function handleEmailCode(rctx: PasskeyRouteContext): Promise<Response> {
 	let sent = false;
 	try {
 		recorded = await replaceCode(env.AUTH_DB, 'passkey', g.email, code);
-		sent = await sendPasskeyEmail(env, g.email, { kind: 'code', code }, locale);
+		sent = await sendPasskeyEmail(env, rctx.ctx, g.email, { kind: 'code', code }, locale);
 	} finally {
 		// It did not go out: it does not count, and the one before it still works
 		if (!sent) await Promise.allSettled([counted.giveBack(), recorded?.putBack()]);
@@ -456,7 +456,7 @@ async function handleAccountPasskeys(rctx: PasskeyRouteContext, path: string): P
 		audit(rctx, AuditEventType.PASSKEY_REMOVED, user.userId, { credentialId: id, by: 'user' });
 		const email = await userEmail(db, user.userId);
 		const locale = new URL(request.url).searchParams.get('lang') === 'ar' ? 'ar' : 'en';
-		if (email) rctx.ctx.waitUntil(sendPasskeyEmail(env, email, { kind: 'removed', name: row.name, byAdmin: false, hubUrl: hubUrl(env) }, locale));
+		if (email) rctx.ctx.waitUntil(sendPasskeyEmail(env, rctx.ctx, email, { kind: 'removed', name: row.name, byAdmin: false, hubUrl: hubUrl(env) }, locale));
 		return json({ ok: true });
 	}
 	return json({ error: 'method_not_allowed' }, 405);
@@ -563,7 +563,7 @@ async function handleAdmin(rctx: PasskeyRouteContext, path: string): Promise<Res
 		const link = new URL('/passkeys/setup', issuerOrigin(env, request));
 		link.searchParams.set('ticket', token);
 		if (locale === 'ar') link.searchParams.set('lang', 'ar');
-		const sent = await sendPasskeyEmail(env, email, { kind: 'setup-link', link: link.toString(), expiresAt }, locale);
+		const sent = await sendPasskeyEmail(env, rctx.ctx, email, { kind: 'setup-link', link: link.toString(), expiresAt }, locale);
 		audit(rctx, AuditEventType.PASSKEY_SETUP_LINK_SENT, userId, { by: actor.id, expiresAt, sent });
 		return json({ ok: true, sent, expiresAt });
 	}
@@ -574,7 +574,7 @@ async function handleAdmin(rctx: PasskeyRouteContext, path: string): Promise<Res
 	await removeCredential(db, userId, row.id);
 	audit(rctx, AuditEventType.PASSKEY_REMOVED, userId, { credentialId: row.id, by: actor.id });
 	const email = await userEmail(db, userId);
-	if (email) rctx.ctx.waitUntil(sendPasskeyEmail(env, email, { kind: 'removed', name: row.name, byAdmin: true, hubUrl: hubUrl(env) }, 'en'));
+	if (email) rctx.ctx.waitUntil(sendPasskeyEmail(env, rctx.ctx, email, { kind: 'removed', name: row.name, byAdmin: true, hubUrl: hubUrl(env) }, 'en'));
 	return json({ ok: true });
 }
 

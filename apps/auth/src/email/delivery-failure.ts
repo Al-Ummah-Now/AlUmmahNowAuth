@@ -4,7 +4,7 @@
  * Only a rejected address is the user's to fix ("Check the address"). A revoked
  * RESEND_API_KEY, a sender Resend refuses, a Resend outage, a timeout, a missing
  * secret or a bad request of ours is ours: the page says so, and an admin gets a
- * needs-action item (handlers/auth-handlers.ts).
+ * needs-action item (codes: handlers/auth-handlers.ts; every other email: email/send.ts).
  *
  * SendEmail (email.ts) throws `Invalid email address` before calling Resend, and
  * otherwise an Error whose `cause` is Resend's error body (`statusCode`, `name`,
@@ -37,6 +37,21 @@ export interface DeliveryFailure {
 	/** Resend's error name (e.g. `validation_error`), never its message (it can quote the address) */
 	providerError: string | null;
 }
+
+/** What an admin sees for each failure (needs-action item title). */
+export const DELIVERY_FAILURE_TITLES: Record<DeliveryFailureReason, string> = {
+	address: 'the address is malformed or Resend refuses it',
+	'missing-key': 'RESEND_API_KEY is not bound',
+	'key-rejected': 'Resend rejects RESEND_API_KEY (invalid, revoked, inactive or suspended)',
+	sender: 'Resend refuses our sender (from domain not verified, or the account can only send test emails)',
+	'rate-limited': 'Resend is rate-limiting our account (rate limit or sending quota)',
+	'provider-error': 'Resend is failing (5xx)',
+	network: 'Resend does not answer (timeout or network)',
+	other: 'the send request failed on our side (Resend found it malformed, or the email could not be built)',
+};
+
+/** The reason in one line, for an admin: never the address, Resend's message or the key. */
+export const deliveryFailureText = ({ reason, status, providerError }: DeliveryFailure): string => [reason, ...(status ? [`HTTP ${status}`] : []), ...(providerError ? [providerError] : [])].join(', ');
 
 const KEY_ERRORS = new Set(['missing_api_key', 'invalid_api_key', 'restricted_api_key', 'suspended_api_key']);
 const QUOTA_ERRORS = new Set(['rate_limit_exceeded', 'daily_quota_exceeded', 'monthly_quota_exceeded']);

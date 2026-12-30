@@ -6,6 +6,7 @@
 import { formatNumber } from '../../../../packages/ui/src/format.ts';
 import { CODE_TTL_SECONDS } from '../security/password-attempts';
 import { sendAuthEmail } from '../email/send';
+import type { ErrorReportEnv } from '../errors/report';
 import { formatEmailDate, renderEmail, type EmailDoc, type EmailLocale } from '../email/layout';
 import { logger } from '../logger';
 import { requireSecret } from '../utils/secrets';
@@ -118,17 +119,17 @@ export function passkeyEmailDoc(email: PasskeyEmail, locale: EmailLocale): Email
 	}
 }
 
-export interface PasskeyEmailEnv extends E2ESinkEnv {
+export interface PasskeyEmailEnv extends E2ESinkEnv, ErrorReportEnv {
 	RESEND_API_KEY?: unknown;
 	ENVIRONMENT?: string;
 }
 
 /**
  * Sends one passkey email. None of them is mailed to a test address (email/send.ts):
- * a code is kept for the test instead. Failures are logged, never thrown, except for codes
- * (the page must say the code was not sent).
+ * a code is kept for the test instead. A failure is logged and reported to the admin Errors page,
+ * never thrown: false (the page says a code was not sent).
  */
-export async function sendPasskeyEmail(env: PasskeyEmailEnv, to: string, email: PasskeyEmail, locale: EmailLocale): Promise<boolean> {
+export async function sendPasskeyEmail(env: PasskeyEmailEnv, ctx: { waitUntil(p: Promise<unknown>): void } | undefined, to: string, email: PasskeyEmail, locale: EmailLocale): Promise<boolean> {
 	try {
 		const decision = await sinkDecision(env, to);
 		if (decision === 'email' && !env.RESEND_API_KEY && env.ENVIRONMENT === 'development') {
@@ -138,6 +139,7 @@ export async function sendPasskeyEmail(env: PasskeyEmailEnv, to: string, email: 
 		const result = await sendAuthEmail(env, {
 			to,
 			decision,
+			report: { kind: `passkey-${email.kind}`, ctx },
 			...(email.kind === 'code' ? { keep: { key: sinkKey(to), value: { code: email.code } } } : {}),
 			build: async () => {
 				const apiKey = await requireSecret(env.RESEND_API_KEY as never, 'RESEND_API_KEY', env as unknown as Record<string, unknown>);
@@ -145,7 +147,7 @@ export async function sendPasskeyEmail(env: PasskeyEmailEnv, to: string, email: 
 				return { apiKey, from: BRAND.email.from, subject: doc.subject, html: doc.html, text: doc.text };
 			},
 		});
-		return result.via === 'email' ? result.success : result.via === 'sink';
+		return result.via !== 'unavailable';
 	} catch (error) {
 		logger.error('[passkeys] Could not send email', { kind: email.kind, error: error instanceof Error ? error.message : String(error) });
 		return false;
