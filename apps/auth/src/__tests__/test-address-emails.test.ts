@@ -20,9 +20,9 @@ const environment = (where: Where) => ({ AUTH_STORAGE: env.AUTH_STORAGE, AUTH_DB
 const LINK = 'https://auth.qa.alummahnow.net/invite/abc';
 const hubUrl = 'https://profile.qa.alummahnow.net/';
 
-const passkey = (email: PasskeyEmail) => (where: Where, to: string) => sendPasskeyEmail(environment(where) as never, to, email, 'en');
+const passkey = (email: PasskeyEmail) => (where: Where, to: string) => sendPasskeyEmail(environment(where) as never, undefined, to, email, 'en');
 const invite = (purpose: 'invite' | 'sign-in') => async (where: Where, to: string) =>
-	(await deliverInvite(environment(where) as never, { id: 'inv_1', email: to, name: 'Maryam', locale: 'en', expiresAt: Date.now() + 86_400_000, note: null, details: {} } as never, LINK, { purpose })).sent;
+	(await deliverInvite(environment(where) as never, undefined, { id: 'inv_1', email: to, name: 'Maryam', locale: 'en', expiresAt: Date.now() + 86_400_000, note: null, details: {} } as never, LINK, { purpose })).sent;
 let ip = 0;
 const code = (page: 'register' | 'change') => async (where: Where, to: string) => {
 	const url = new URL(`https://auth.qa.alummahnow.net/password/${page}`);

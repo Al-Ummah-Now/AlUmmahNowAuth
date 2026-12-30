@@ -131,6 +131,7 @@ export function safeContinueUrl(value: unknown, env: Env): string | null {
  */
 export async function deliverInvite(
 	env: Env,
+	ctx: ExecutionContext | undefined,
 	invite: Invite,
 	link: string,
 	opts: { video?: unknown; emailCopy?: unknown; purpose?: 'invite' | 'sign-in' } = {}
@@ -154,6 +155,7 @@ export async function deliverInvite(
 	try {
 		const result = await sendAuthEmail(env, {
 			to: invite.email,
+			report: { kind: opts.purpose === 'sign-in' ? 'sign-in-link' : 'invite', ctx },
 			keep: { key: `test:invite:${invite.email}`, value: { link, purpose: opts.purpose ?? 'invite' } },
 			build: async () => {
 				const apiKey = await requireSecret(env.RESEND_API_KEY as never, 'RESEND_API_KEY', env as unknown as Record<string, unknown>);
@@ -163,7 +165,7 @@ export async function deliverInvite(
 		});
 		if (result.via === 'unavailable') return { sent: false, via: 'none', error: 'e2e_sink_unavailable' };
 		if (result.via === 'sink') return { sent: true, via: 'e2e_sink' };
-		return result.success ? { sent: true, via: 'email' } : { sent: false, via: 'none', error: 'send_failed' };
+		return { sent: true, via: 'email' };
 	} catch (error) {
 		logger.error('[invites] Invite email failed', { inviteId: invite.id, error: error instanceof Error ? error.message : String(error) });
 		return { sent: false, via: 'none', error: 'send_failed' };
@@ -245,7 +247,7 @@ export async function routeInviteProvisioning(request: Request, env: Env, ctx: E
 				);
 				let delivery: Awaited<ReturnType<typeof deliverInvite>> = { sent: false, via: 'none' };
 				if (result.created && result.token && body.sendEmail !== false) {
-					delivery = await deliverInvite(env, result.invite, inviteLink(issuer, result.token, result.invite.locale), { emailCopy: body.emailCopy });
+					delivery = await deliverInvite(env, ctx, result.invite, inviteLink(issuer, result.token, result.invite.locale), { emailCopy: body.emailCopy });
 					if (delivery.sent) await service.markSent(result.invite.id);
 				}
 				if (result.created) {
@@ -261,7 +263,7 @@ export async function routeInviteProvisioning(request: Request, env: Env, ctx: E
 			case 'resend': {
 				await service.requireOwned(id!, client.id);
 				const { invite, token } = await service.rotateToken(id!, { extend: true, locale: str(body.locale) });
-				const delivery = await deliverInvite(env, invite, inviteLink(issuer, token, invite.locale), { ...('video' in body ? { video: body.video } : {}), emailCopy: body.emailCopy });
+				const delivery = await deliverInvite(env, ctx, invite, inviteLink(issuer, token, invite.locale), { ...('video' in body ? { video: body.video } : {}), emailCopy: body.emailCopy });
 				if (delivery.sent) await service.markSent(invite.id);
 				audit(AuditEventType.USER_INVITE_RESENT, invite, { emailSent: delivery.sent, via: delivery.via });
 				return json({ invite: await service.requireOwned(id!, client.id), emailSent: delivery.sent, emailError: delivery.error ?? null });
@@ -402,6 +404,7 @@ async function linkState(env: Env, service: InviteService, token: string, signed
  */
 export async function emailLinkIfWaiting(
 	env: Env,
+	ctx: ExecutionContext,
 	request: Request,
 	requestId: string,
 	email: string,
@@ -418,7 +421,7 @@ export async function emailLinkIfWaiting(
 		(account.status === 'invited' || (account.status === 'active' && !(await hasSignInMethod(env.AUTH_DB, authStorage(env), account))));
 	if (!waiting) return 'not_waiting';
 	if (row!.last_sent_at !== null && Date.now() - row!.last_sent_at < SELF_SEND_COOLDOWN_MS) return 'cooldown';
-	return emailFreshLink(env, request, row!, lang, by === 'sign_in_page' ? 'sign-in' : 'invite', (delivery) =>
+	return emailFreshLink(env, ctx, request, row!, lang, by === 'sign_in_page' ? 'sign-in' : 'invite', (delivery) =>
 		emitAuditEvent({
 			timestamp: new Date().toISOString(),
 			eventType: AuditEventType.USER_INVITE_RESENT,
@@ -442,6 +445,7 @@ export async function emailLinkIfWaiting(
  */
 async function emailFreshLink(
 	env: Env,
+	ctx: ExecutionContext,
 	request: Request,
 	row: InviteRow,
 	lang: 'en' | 'ar',
@@ -455,7 +459,7 @@ async function emailFreshLink(
 	try {
 		const fresh = await newInviteToken();
 		const planned = InviteService.view({ ...row, locale: lang, expires_at: service.extendedExpiry(row.expires_at) });
-		const delivery = await deliverInvite(env, planned, inviteLink(issuerOf(env, request), fresh.token, lang), { purpose });
+		const delivery = await deliverInvite(env, ctx, planned, inviteLink(issuerOf(env, request), fresh.token, lang), { purpose });
 		await audited(delivery);
 		saved = delivery.sent && (await saveEmailedLink(service, row, lang, fresh));
 	} finally {
@@ -573,7 +577,7 @@ export async function routeInvitePage(request: Request, env: Env, ctx: Execution
 		if (sentSinceUse && Date.now() - row.last_sent_at! < SELF_SEND_COOLDOWN_MS) return cooldown();
 		// The page never shows the new token (only the invited inbox gets it).
 		// Same event as an admin's resend; the invitee asked for it
-		const result = await emailFreshLink(env, request, row, lang, 'invite', (delivery) =>
+		const result = await emailFreshLink(env, ctx, request, row, lang, 'invite', (delivery) =>
 			audit(AuditEventType.USER_INVITE_RESENT, row, { by, emailSent: delivery.sent, via: delivery.via, targetEmail: row.email })
 		);
 		if (result === 'cooldown') return cooldown();
@@ -610,7 +614,7 @@ export async function routeInvitePage(request: Request, env: Env, ctx: Execution
 			return page({ kind: 'busy' }, 429);
 		}
 		// Look up and send after the answer, so the response time doesn't tell either
-		ctx.waitUntil(emailLinkIfWaiting(env, request, requestId, email, lang, 'invitee_request').catch((error) => logger.error('invite link request failed', { requestId, error: String(error) })));
+		ctx.waitUntil(emailLinkIfWaiting(env, ctx, request, requestId, email, lang, 'invitee_request').catch((error) => logger.error('invite link request failed', { requestId, error: String(error) })));
 		return page({ kind: 'requested', signInUrl: homeUrl });
 	}
 

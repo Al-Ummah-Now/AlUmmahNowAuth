@@ -278,7 +278,7 @@ export async function routeSignInLink(request: Request, env: Env, ctx: Execution
 	}
 	// After the answer: the same page whether or not a link went out, in the same time
 	ctx.waitUntil(
-		emailLinkIfWaiting(env, request, requestId, email, lang, 'sign_in_page')
+		emailLinkIfWaiting(env, ctx, request, requestId, email, lang, 'sign_in_page')
 			.then((outcome) => logger.info('[sign-in-link] request handled', { requestId, outcome }))
 			.catch((error) => logger.error('[sign-in-link] send failed', { requestId, error: String(error) }))
 	);
