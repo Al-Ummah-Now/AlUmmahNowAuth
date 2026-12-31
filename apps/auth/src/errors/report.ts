@@ -87,7 +87,8 @@ export function resetErrorReporter(): void {
 	warnedDisabled = false;
 }
 
-const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+// Bounded (an address has at most 64 characters before the @), so a long message takes no longer than its length
+const EMAIL = /[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,255}\.[A-Za-z]{2,}/g;
 const TOKENISH = /\b(?:eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]*|[A-Za-z0-9_-]{40,})\b/g;
 const scrub = (s: string | undefined, max: number) => s?.replace(EMAIL, '[email]').replace(TOKENISH, '[token]').slice(0, max);
 

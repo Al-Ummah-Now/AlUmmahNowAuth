@@ -196,7 +196,8 @@ describe('show/hide password', () => {
 				expect(html.match(/<span data-aun-password><input\b[^>]*type="password"[^>]*><\/span>/g)).toHaveLength(boxes);
 				expect(html).toContain(PASSWORD_TOGGLE[lang ?? 'en'].password.show);
 				expect(html).toContain(PASSWORD_TOGGLE[lang ?? 'en'].repeat.hide);
-				expect(html.replace(/<script\b[\s\S]*?<\/script>/g, '')).not.toContain(PASSWORD_TOGGLE[lang ?? 'en'].password.show);
+				const outsideScripts = html.split('<script').map((part, i) => (i ? part.slice(part.indexOf('</script>')) : part)).join('');
+				expect(outsideScripts).not.toContain(PASSWORD_TOGGLE[lang ?? 'en'].password.show);
 			}
 		}
 	});
