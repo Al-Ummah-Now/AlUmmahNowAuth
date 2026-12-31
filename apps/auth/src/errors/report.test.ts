@@ -67,3 +67,15 @@ describe('auth error reporter', () => {
 		expect(buildErrorEvent(new Error('D1_ERROR: x'), { context: { upstream: { service: 'kv' } } }, env).context).toEqual({ upstream: { service: 'kv' } });
 	});
 });
+
+describe('the words of an error', () => {
+	it('lose every address, and a very long message takes no longer than its length', () => {
+		const event = (message: string) => buildErrorEvent(new Error(message), {}, { ENVIRONMENT: 'qa' });
+		expect(event('no user a.b+c@mail.example.co.uk, x@y.com').message).toBe('no user [email], [email]');
+		const started = performance.now();
+		event('%'.repeat(100_000));
+		event(`a@${'a.'.repeat(50_000)}`);
+		// Unbounded, these took several seconds
+		expect(performance.now() - started).toBeLessThan(1_000);
+	});
+});
